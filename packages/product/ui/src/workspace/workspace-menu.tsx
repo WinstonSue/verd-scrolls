@@ -3,7 +3,7 @@ import { WorkspaceButton } from '../shared/workspace-design';
 import { useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
 import {
   ChevronDown,
-  ArrowUpRight,
+  Bot,
   Command,
   FolderOpen,
   House,
@@ -84,7 +84,7 @@ export function WorkspaceMenu({
       id: 'agent',
       action: agent,
       label: agentLaunchLabel(locale),
-      icon: ArrowUpRight,
+      icon: Bot,
       testId: 'workspace-agent-open',
       onSelect: () => {},
     });

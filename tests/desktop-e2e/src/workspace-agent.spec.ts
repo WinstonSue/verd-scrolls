@@ -1,5 +1,9 @@
 import { electron, writeDesktopLauncher } from './desktop-launcher';
-import { openWorkspaceMenu } from '../../web-e2e/src/app-actions';
+import {
+  openWorkspaceMenu,
+  selectHistoryAction,
+} from '../../web-e2e/src/app-actions';
+import { folderIdentityWrite } from '../../../packages/workspace/core/src/host/folder-identity';
 import { prepareFakeCodex } from '../../fixtures/codex-test-cli';
 import { test, expect, type ElectronApplication } from '@playwright/test';
 import {
@@ -28,6 +32,11 @@ test('new Desktop workspace exposes project context and built-in tools to an ext
     const codex = await prepareFakeCodex(directory);
     await mkdir(userData);
     await mkdir(project);
+    const folder = '选中的文件夹 & 草稿';
+    await mkdir(path.join(project, folder));
+    const folderId = 'c88c7b95-5dcf-49ad-8a08-52bb4c2ee0bd';
+    const marker = folderIdentityWrite(folder, folderId);
+    await writeFile(path.join(project, marker.path), marker.content);
     await writeFile(
       path.join(project, 'AGENTS.md'),
       '# Existing project\nPreserve this.\n',
@@ -149,75 +158,66 @@ test('new Desktop workspace exposes project context and built-in tools to an ext
         '.file-tree-file[data-file-id="project-overview"] .file-tree-main',
       )
       .click();
-    await page
-      .locator('.workspace-pane.is-active')
-      .getByTestId('document-agent-launch')
-      .click();
-    const agent = page.getByTestId('workspace-agent-dialog');
-    await agent
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('fixture-answer');
-    await agent.getByRole('button', { name: '快速执行', exact: true }).click();
-    await expect(
-      agent.getByText('Codex ran in ' + (await realpath(project)), {
-        exact: true,
-      }),
-    ).toBeVisible();
     await desktop.evaluate(({ shell }) => {
       shell.openExternal = async (target) => {
         (globalThis as { codexHandoff?: string }).codexHandoff = target;
       };
     });
-    const task = agent.getByRole('textbox', { name: '任务', exact: true });
-    await task.fill('继续处理任务 & 附件');
-    await agent
-      .getByRole('button', { name: '在 Codex 中继续', exact: true })
-      .click();
-    const projectRoot = await realpath(project);
-    await expect
-      .poll(() =>
-        desktop!.evaluate(
-          () => (globalThis as { codexHandoff?: string }).codexHandoff,
-        ),
-      )
-      .toMatch(/^codex:\/\/threads\/new\?/);
-    const handoff = new URL(
-      (await desktop.evaluate(
+    const lastHandoff = () =>
+      desktop!.evaluate(
         () => (globalThis as { codexHandoff?: string }).codexHandoff,
-      ))!,
-    );
-    expect(handoff.searchParams.get('path')).toBe(projectRoot);
-    expect(handoff.searchParams.get('prompt')).toContain('继续处理任务 & 附件');
-    expect(handoff.searchParams.get('prompt')).toContain(
-      'project-overview.verd-doc.json',
-    );
-
-    await agent.getByRole('button', { name: '关闭', exact: true }).click();
+      );
     await page
-      .locator('.file-tree-file[data-file-id="project-home"] .file-tree-main')
+      .locator(`.file-tree-dir[data-entry-path=${JSON.stringify(folder)}]`)
+      .getByRole('button', { name: folder, exact: true })
       .click({ button: 'right' });
     await page
       .getByRole('menuitem', { name: '发起 Agent', exact: true })
       .click();
-    await task.fill('fixture-edit');
-    await agent.getByRole('button', { name: '快速执行', exact: true }).click();
-    const apply = agent.getByRole('button', { name: '应用改动', exact: true });
+    await expect.poll(lastHandoff).toMatch(/^codex:\/\/threads\/new\?/);
+    const handoff = new URL((await lastHandoff())!);
+    expect(handoff.searchParams.get('path')).toBe(await realpath(project));
+    expect(handoff.searchParams.get('prompt')).toContain(
+      '"path": "' + folder + '"',
+    );
+    expect(handoff.searchParams.get('prompt')).toContain(
+      'verd://folder/' + folderId,
+    );
+    await expect(page.getByTestId('workspace-ai-optimization')).toHaveCount(0);
+    await expect(page.getByTestId('workspace-agent-handoff')).toHaveCount(0);
+
+    const active = page.locator('.workspace-pane.is-active');
+    await active.getByTestId('document-agent-launch').click();
+    await expect.poll(lastHandoff).toContain('project-overview.verd-doc.json');
+
+    await page
+      .locator('.file-tree-file[data-file-id="project-home"] .file-tree-main')
+      .click();
+    await expect(active.locator('.ProseMirror')).toHaveText('Project Home');
+    await active.getByTestId('document-ai-optimize').click();
+    const ai = page.getByTestId('workspace-ai-optimization');
+    const apply = ai.getByRole('button', { name: '应用改动', exact: true });
     await expect(apply).toBeEnabled();
     const document = path.join(project, 'project-home.verd-doc.json');
-    expect(JSON.parse(await readFile(document, 'utf8')).text.plainText).toBe(
-      'Project Home',
-    );
+    const plaintext = async () =>
+      JSON.parse(await readFile(document, 'utf8')).text.plainText;
+    expect(await plaintext()).toBe('Project Home');
     await apply.click();
-    await expect(
-      agent.getByText('改动已应用。', { exact: true }),
-    ).toBeVisible();
-    expect(JSON.parse(await readFile(document, 'utf8')).text.plainText).toBe(
-      'Reviewed Codex change',
-    );
+    await expect(ai).toHaveCount(0);
+    await expect.poll(plaintext).toBe('Reviewed Codex change');
+    await selectHistoryAction(page, '撤销');
+    await expect.poll(plaintext).toBe('Project Home');
 
     const pidFile = path.join(project, '.verdscrolls/codex-fixture.pid');
-    await task.fill('fixture-cancel');
-    await agent.getByRole('button', { name: '快速执行', exact: true }).click();
+    await writeFile(
+      document,
+      (await readFile(document, 'utf8')).replaceAll(
+        'Project Home',
+        'fixture-cancel',
+      ),
+    );
+    await expect(active.locator('.ProseMirror')).toHaveText('fixture-cancel');
+    await active.getByTestId('document-ai-optimize').click();
     await expect
       .poll(() => readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);

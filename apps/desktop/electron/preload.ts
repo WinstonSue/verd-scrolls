@@ -57,9 +57,42 @@ const receiveWorkspaceCreation = () => {
       deliverWorkspaceCreation();
     });
 };
+const shutdownHandlers = new Set<{
+  flush(): Promise<void>;
+  resume?(): void;
+}>();
+const resumeShutdown = () => {
+  shutdownHandlers.forEach(({ resume }) => resume?.());
+};
+let pendingShutdown: Promise<void> | undefined;
+const flushForShutdown = async () => {
+  const results = await Promise.allSettled(
+    Array.from(shutdownHandlers, ({ flush }) => Promise.resolve().then(flush)),
+  );
+  const failure = results.find((result) => result.status === 'rejected');
+  if (failure) {
+    resumeShutdown();
+    throw failure.reason;
+  }
+};
 if (process.isMainFrame) {
   ipcRenderer.on('files:workspace-file', receiveWorkspaceFiles);
   ipcRenderer.on('application:create-workspace', receiveWorkspaceCreation);
+  ipcRenderer.on('files:resume', resumeShutdown);
+  ipcRenderer.on('workspace:flush-request', (_event, requestId: number) => {
+    pendingShutdown ??= flushForShutdown().finally(() => {
+      pendingShutdown = undefined;
+    });
+    void pendingShutdown.then(
+      () => ipcRenderer.send('workspace:flush-result', { requestId, ok: true }),
+      (error) =>
+        ipcRenderer.send('workspace:flush-result', {
+          requestId,
+          ok: false,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+    );
+  });
 }
 
 if (process.isMainFrame)
@@ -76,40 +109,21 @@ if (process.isMainFrame)
       chooseExecutable: () => ipcRenderer.invoke('workspace-host:agent-choose'),
     },
     onShutdown: (flush: () => Promise<void>, onCancelled?: () => void) => {
-      const listener = (
-        _event: Electron.IpcRendererEvent,
-        requestId: number,
-      ) => {
-        void Promise.resolve()
-          .then(flush)
-          .then(
-            () =>
-              ipcRenderer.send('workspace:flush-result', {
-                requestId,
-                ok: true,
-              }),
-            (error) =>
-              ipcRenderer.send('workspace:flush-result', {
-                requestId,
-                ok: false,
-                message: error instanceof Error ? error.message : String(error),
-              }),
-          );
-      };
-      ipcRenderer.on('workspace:flush-request', listener);
-      const resume = () => {
-        onCancelled?.();
-      };
-      ipcRenderer.on('files:resume', resume);
-      ipcRenderer.send('workspace:flush-ready', true);
+      const handler = { flush, resume: onCancelled };
+      shutdownHandlers.add(handler);
+      if (shutdownHandlers.size === 1)
+        ipcRenderer.send('workspace:flush-ready', true);
       return () => {
-        ipcRenderer.removeListener('workspace:flush-request', listener);
-        ipcRenderer.removeListener('files:resume', resume);
-        ipcRenderer.send('workspace:flush-ready', false);
+        if (shutdownHandlers.delete(handler) && !shutdownHandlers.size)
+          ipcRenderer.send('workspace:flush-ready', false);
       };
     },
     files: {
       binding: () => ipcRenderer.invoke('files:binding'),
+      createQuickDocument: () =>
+        ipcRenderer.invoke('files:create-quick-document'),
+      releaseQuickDocument: (key: string) =>
+        ipcRenderer.invoke('files:release-quick-document', key),
       product: {
         startup: () => ipcRenderer.invoke('application:startup'),
         workspaceIdle: () => ipcRenderer.invoke('application:workspace-idle'),
@@ -141,15 +155,18 @@ if (process.isMainFrame)
           };
         },
       },
-      rename: (stem: string) => ipcRenderer.invoke('files:rename', stem),
+      rename: (stem: string, key?: string) =>
+        ipcRenderer.invoke('files:rename', stem, key),
       onRenamed: (listener: (name: string) => void) =>
         subscribe('files:renamed', listener),
-      warnings: () => ipcRenderer.invoke('files:warnings'),
-      readImage: (href: string) => ipcRenderer.invoke('files:image', href),
-      openLink: (href: string) => ipcRenderer.invoke('files:link', href),
+      warnings: (key?: string) => ipcRenderer.invoke('files:warnings', key),
+      readImage: (href: string, key?: string) =>
+        ipcRenderer.invoke('files:image', href, key),
+      openLink: (href: string, key?: string) =>
+        ipcRenderer.invoke('files:link', href, key),
       setDefaults: () => ipcRenderer.invoke('files:defaults'),
-      resolve: (action: string, files: unknown) =>
-        ipcRenderer.invoke('files:resolve', action, files),
+      resolve: (action: string, files: unknown, key?: string) =>
+        ipcRenderer.invoke('files:resolve', action, files, key),
       onOpenWorkspaceFile: (
         listener: (target: WorkspaceFileOpenTarget) => Promise<void>,
       ) => {
@@ -181,7 +198,7 @@ if (process.isMainFrame)
           ipcRenderer.send('file-host:subscribe', h, id);
           return () => {
             ipcRenderer.removeListener(channel, wrapped);
-            ipcRenderer.send('file-host:unsubscribe', id);
+            ipcRenderer.send('file-host:unsubscribe', h, id);
           };
         },
       },

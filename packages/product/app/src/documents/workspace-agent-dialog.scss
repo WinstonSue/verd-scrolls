@@ -6,24 +6,11 @@
     gap: 0.75rem;
   }
 
-  .workspace-agent-task,
-  .workspace-agent-review {
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  .workspace-agent-answer,
-  .workspace-agent-selection p {
+  .workspace-agent-answer {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
-  .workspace-agent-selection p {
-    max-height: 6rem;
-    overflow: auto;
-  }
-
-  .workspace-agent-handoff,
   .workspace-agent-versions {
     display: flex;
     flex-wrap: wrap;
@@ -34,9 +21,5 @@
   .workspace-agent-versions > section {
     min-width: min(100%, 18rem);
     flex: 1;
-  }
-
-  .workspace-agent-review > button {
-    justify-self: start;
   }
 }

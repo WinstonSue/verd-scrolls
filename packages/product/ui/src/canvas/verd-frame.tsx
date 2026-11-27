@@ -1,4 +1,4 @@
-import type { CellChange, FrameSnapshot } from '@sue/board-core';
+import type { CellChange, CellSelection, FrameSnapshot } from '@sue/board-core';
 import type { WorkspaceFileTarget } from '@sue/board-common';
 import {
   measureBoardText,
@@ -17,6 +17,8 @@ import { FrameProductShell } from './frame-product-shell';
 import { useMindMaxWidth } from '../shared/preferences/mind-preferences';
 export interface VerdFrameProps {
   onAgentSelection?(fileId: string, cellIds: string[]): void;
+  onOptimizeNodes?(fileId: string, cellIds: string[]): void;
+  onOptimizeLayout?(fileId: string, selection: CellSelection): void;
   onStartAgent?(): void;
   presentation?: {
     active: boolean;

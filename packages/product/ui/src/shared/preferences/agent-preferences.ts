@@ -26,3 +26,6 @@ export function setDefaultAgent(defaultAgent: AgentId) {
 
 export const agentLaunchLabel = (locale: 'zh' | 'en') =>
   locale === 'zh' ? '发起 Agent' : 'Start Agent';
+
+export const aiOptimizeLabel = (locale: 'zh' | 'en') =>
+  locale === 'zh' ? 'AI 优化' : 'AI Optimize';

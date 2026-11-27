@@ -172,6 +172,8 @@ export type WorkspaceCommand =
   | {
       type: 'file';
       file: WorkspaceFile;
+      /** Reject proposals prepared against a different saved revision. */
+      expectedVersion?: FileVersion;
       label?: string;
       history?: HistoryMeta;
     }
@@ -586,13 +588,15 @@ export const createWorkspaceSession = (options: {
   const filePersistence = createFilePersistence(files, () => pending.writes);
   /** A failed indeterminate commit is retried with the same transactionId. */
   let retryCommit: CommitRequest | null = null;
-  let importPending: {
+  let atomicContentPending: {
     request: CommitRequest;
     plan: Plan;
     label?: string;
     recordHistory: boolean;
+    conditionalFileId?: CellId;
+    history?: HistoryMeta & { primaryFileId?: CellId };
   } | null = null;
-  let importFlight: Promise<CommandResult> | null = null;
+  let atomicContentFlight: Promise<CommandResult> | null = null;
   let skillRetry: { key: string; request: WorkspaceSkillCommit } | null = null;
   /** External sync is deferred while commits or restores are in flight. */
   let syncQueued = false;
@@ -1079,8 +1083,10 @@ export const createWorkspaceSession = (options: {
    * for I/O failures so close paths can retry the same transactions.
    */
   const flush = (): Promise<boolean> => {
-    if (importPending)
-      return confirmImport().then((result) => (result.ok ? flush() : false));
+    if (atomicContentPending)
+      return confirmAtomicContent().then((result) =>
+        result.ok ? flush() : false,
+      );
     if (storageRetry) return Promise.resolve(false);
     if (timer) clearTimeout(timer);
     timer = undefined;
@@ -1526,6 +1532,14 @@ export const createWorkspaceSession = (options: {
       if (command.type === 'create-file' && files.has(fileId))
         return invalid(`File already exists: ${fileId}`, fileId);
       const existing = files.get(fileId);
+      if (
+        command.type === 'file' &&
+        command.expectedVersion !== undefined &&
+        (existing?.version !== command.expectedVersion ||
+          existing.dirty ||
+          existing.conflicted)
+      )
+        return invalid('TARGET_CHANGED', fileId);
       // A file's kind is part of its identity: a document write can never
       // land on a canvas path (or vice versa).
       if (existing && existing.file.format !== command.file.format)
@@ -1952,49 +1966,84 @@ export const createWorkspaceSession = (options: {
           : command.type === 'edit-file'
             ? { primaryFileId: command.sourceFileId }
             : undefined;
+    if (command.type === 'file' && command.expectedVersion !== undefined) {
+      // A reviewed file should enter editor state and history only after CAS succeeds.
+      mutationsPaused = true;
+      atomicContentPending = {
+        request: {
+          transactionId: createId() + '-conditional-edit',
+          writes: plan.writes.map(({ op }) => op),
+        },
+        plan,
+        label: command.label,
+        recordHistory,
+        conditionalFileId: workspaceFileId(command.file),
+        history: meta,
+      };
+      return confirmAtomicContent();
+    }
     install(plan, command.label, recordHistory, meta);
     return { ok: true, diagnostics: [] };
   };
 
-  /** Never feed an atomic import through the per-file rejection recovery queue. */
-  const confirmImport = (): Promise<CommandResult> => {
-    if (importFlight) return importFlight;
+  /** Atomic changes use the original request for confirmation and retries. */
+  const confirmAtomicContent = (): Promise<CommandResult> => {
+    if (atomicContentFlight) return atomicContentFlight;
     const run = async (): Promise<CommandResult> => {
-      const operation = importPending;
+      const operation = atomicContentPending;
       if (!operation) return { ok: true, diagnostics: [] };
       suspendSync++;
       setStatus('saving');
       try {
         const receipt = await commitFiles(operation.request);
         if (receipt.outcome !== 'applied') {
-          if (receipt.reason !== 'io-error') importPending = null;
+          if (receipt.reason !== 'io-error') atomicContentPending = null;
           setStatus('error');
+          if (operation.conditionalFileId) {
+            if (receipt.reason === 'io-error')
+              return invalid('SAVE_UNCONFIRMED');
+            // The proposal never entered editor state. The saved base stays clean.
+            filePersistence.adoptDisk(operation.conditionalFileId);
+            syncQueued = true;
+            if (
+              receipt.reason === 'version-conflict' ||
+              receipt.reason === 'source-missing'
+            )
+              return invalid('TARGET_CHANGED');
+            return invalid('SAVE_FAILED');
+          }
           return invalid('Import failed: ' + receipt.reason);
         }
-        install(operation.plan, operation.label, operation.recordHistory);
+        install(
+          operation.plan,
+          operation.label,
+          operation.recordHistory,
+          operation.history,
+        );
         // Resource digests are separate, so only native content settles here.
         settleReceipt(operation.request, receipt);
-        importPending = null;
+        atomicContentPending = null;
         setStatus('saved');
         return { ok: true, diagnostics: [] };
       } catch (cause) {
         // The host may have applied before the transport failed. Retain the
         // entire immutable request and original id for the Retry save action.
         setStatus('error');
+        if (operation.conditionalFileId) return invalid('SAVE_UNCONFIRMED');
         return invalid(
           'Import result is unconfirmed; retry saving: ' + String(cause),
         );
       } finally {
         suspendSync--;
-        mutationsPaused = importPending !== null;
+        mutationsPaused = atomicContentPending !== null;
         emit();
       }
     };
-    importFlight = run().finally(() => {
-      importFlight = null;
+    atomicContentFlight = run().finally(() => {
+      atomicContentFlight = null;
       drainSync();
     });
-    return importFlight;
+    return atomicContentFlight;
   };
 
   const importBatch = async (
@@ -2058,7 +2107,7 @@ export const createWorkspaceSession = (options: {
           expectedVersion,
         });
       }
-      importPending = {
+      atomicContentPending = {
         request: {
           transactionId: createId() + '-import',
           writes,
@@ -2070,12 +2119,12 @@ export const createWorkspaceSession = (options: {
         label: captured.label,
         recordHistory,
       };
-      return await confirmImport();
+      return await confirmAtomicContent();
     } catch (cause) {
       return invalid('Import failed: ' + String(cause));
     } finally {
       suspendSync--;
-      mutationsPaused = importPending !== null;
+      mutationsPaused = atomicContentPending !== null;
       emit();
       drainSync();
     }
@@ -2524,7 +2573,7 @@ export const createWorkspaceSession = (options: {
     if (
       suspendSync > 0 ||
       storageRetry ||
-      importPending ||
+      atomicContentPending ||
       inflight ||
       hasPendingContent()
     ) {
@@ -2539,7 +2588,7 @@ export const createWorkspaceSession = (options: {
       disposed ||
       !syncQueued ||
       suspendSync > 0 ||
-      importPending ||
+      atomicContentPending ||
       storageRetry ||
       inflight ||
       hasPendingContent()
@@ -2568,7 +2617,7 @@ export const createWorkspaceSession = (options: {
     // flagging a phantom conflict. Entries are replaced on every mutation.
     if (
       suspendSync > 0 ||
-      importPending ||
+      atomicContentPending ||
       storageRetry ||
       inflight ||
       config !== baseConfig ||
@@ -2826,7 +2875,7 @@ export const createWorkspaceSession = (options: {
     const write = !['status', 'log', 'list', 'read'].includes(request.type);
     if (disposed || frozen || (write && workspaceReadonly))
       throw new Error('Workspace is unavailable or read-only');
-    if (gitFlight || mutationsPaused || storageRetry || importPending)
+    if (gitFlight || mutationsPaused || storageRetry || atomicContentPending)
       throw new Error('Another workspace operation is in progress');
     gitFlight = true;
     mutationsPaused = true;
@@ -3043,7 +3092,7 @@ export const createWorkspaceSession = (options: {
           [...files.values()].some((entry) => entry.dirty) ||
           hasPending() ||
           storageRetry !== null ||
-          importPending !== null,
+          atomicContentPending !== null,
         saveStatus,
       };
       return cachedSnapshot;

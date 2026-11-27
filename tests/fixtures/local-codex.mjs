@@ -72,6 +72,32 @@ if (prompt.includes('fixture-cancel')) {
         ? JSON.stringify(operations)
         : null,
   };
+  const optimization =
+    /\nOptimization kind: (document|nodes|layout)\n(.+)$/.exec(prompt);
+  if (optimization) {
+    const context = JSON.parse(optimization[2]);
+    if (optimization[1] === 'layout') {
+      const block =
+        context.blocks.find(({ id }) => id === 'shape-request') ??
+        context.blocks[0];
+      result.operationsJson = JSON.stringify([
+        { id: block.id, x: block.x, y: block.y + 240 },
+      ]);
+    } else {
+      const slot = context[0];
+      result.answer =
+        'Codex read ' + (optimization[1] === 'nodes' ? slot.owner : slot.text);
+      result.operationsJson = JSON.stringify([
+        {
+          id: slot.id,
+          text:
+            optimization[1] === 'nodes'
+              ? 'Reviewed canvas change'
+              : 'Reviewed Codex change',
+        },
+      ]);
+    }
+  }
   await writeFile(
     args[args.indexOf('--output-last-message') + 1],
     JSON.stringify(

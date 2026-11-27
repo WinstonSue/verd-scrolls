@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import '@sue/verd-board-ui/style.css';
+import '@sue/verd-board-app/style.css';
 
 import App from './app/app';
 import { initializeAppearance } from '@sue/verd-board-ui';

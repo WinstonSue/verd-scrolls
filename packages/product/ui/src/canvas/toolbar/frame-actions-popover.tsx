@@ -1,12 +1,25 @@
-import { agentLaunchLabel } from '../../shared/preferences/agent-preferences';
-import { actionLabel } from '@sue/board-common';
+import {
+  agentLaunchLabel,
+  aiOptimizeLabel,
+} from '../../shared/preferences/agent-preferences';
+import {
+  actionLabel,
+  deriveBoardTextPlainText,
+  isBoardTextDocument,
+} from '@sue/board-common';
 import {
   formatActionShortcut,
   useActionSource,
 } from '@sue/board-react-actions';
 import {
   frameScene,
+  groupAncestors,
+  isDocumentCell,
+  isDocumentReferenceCell,
   isFrameCell,
+  isFrameReferenceCell,
+  isNodeCell,
+  selectionAllows,
   type CellSelection,
   type CellStore,
 } from '@sue/board-core';
@@ -22,7 +35,7 @@ import {
   AlignVerticalSpaceAround,
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
+  Bot,
   BringToFront,
   ClipboardPaste,
   Copy,
@@ -36,6 +49,7 @@ import {
   Scissors,
   SendToBack,
   SquareDashed,
+  Sparkles,
   Trash2,
   Ungroup,
   Unlock,
@@ -57,6 +71,7 @@ export function FrameActionsPopover({
   onClose,
   onFailure,
   onAgentSelection,
+  onOptimizeNodes,
 }: {
   point: [number, number];
   store: CellStore;
@@ -65,6 +80,7 @@ export function FrameActionsPopover({
   onClose(): void;
   onFailure(message: string): void;
   onAgentSelection?(fileId: string, cellIds: string[]): void;
+  onOptimizeNodes?(fileId: string, cellIds: string[]): void;
 }) {
   const { t, language } = useI18n();
   useActionSource(controller.actionSource);
@@ -185,21 +201,67 @@ export function FrameActionsPopover({
         ...command('canvas.selection.all', SquareDashed, 'selection'),
         ...command('canvas.view.fit', Maximize, 'view'),
       ];
-  const owner =
-    onAgentSelection && selection.ids.length
-      ? controller.getActionContext().fileId
+  const context =
+    selection.ids.length && (onAgentSelection || onOptimizeNodes)
+      ? controller.getActionContext()
       : undefined;
+  const owner = context?.fileId;
   if (onAgentSelection && owner)
     items.push({
       id: 'agent',
       group: 'agent',
       label: agentLaunchLabel(language),
-      icon: ArrowUpRight,
+      icon: Bot,
       onSelect: () => {
         if (valid() && controller.getActionContext().fileId === owner)
           onAgentSelection(owner, [...selection.ids]);
       },
     });
+  if (
+    owner &&
+    onOptimizeNodes &&
+    context &&
+    !context.readonly &&
+    !context.pending
+  ) {
+    const ids = selection.ids.filter((id) => {
+      const cell = store.cells[id];
+      if (
+        !isNodeCell(cell) ||
+        cell.cellType !== 'node' ||
+        cell.hidden ||
+        isFrameReferenceCell(cell) ||
+        isDocumentReferenceCell(cell) ||
+        isDocumentCell(cell) ||
+        groupAncestors(store, id).some((group) => store.cells[group]?.hidden) ||
+        !selectionAllows(
+          store,
+          [id],
+          controller.runtime.registry,
+          'edit',
+          owner,
+        )
+      )
+        return false;
+      const { label, text } = cell.content ?? {};
+      return !!(
+        isBoardTextDocument(text)
+          ? deriveBoardTextPlainText(text.content)
+          : label
+      )?.trim();
+    });
+    if (ids.length)
+      items.push({
+        id: 'optimize-nodes',
+        group: 'agent',
+        label: aiOptimizeLabel(language),
+        icon: Sparkles,
+        onSelect: () => {
+          if (valid() && controller.getActionContext().fileId === owner)
+            onOptimizeNodes(owner, ids);
+        },
+      });
+  }
   return (
     <FrameCommandMenu
       key={JSON.stringify(point)}

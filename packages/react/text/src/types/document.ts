@@ -64,7 +64,11 @@ export interface DocumentReferenceChoice {
 }
 
 export interface DocumentEditorProps {
-  selectionAction?: { label: string; select(text: string): void };
+  selectionAction?: {
+    label: string;
+    icon?: 'sparkles';
+    select(text: string, range: { from: number; to: number }): void;
+  };
   locale?: 'zh' | 'en';
   referenceChoices?: readonly DocumentReferenceChoice[];
   onEditSelectionLink?(): void;

@@ -169,7 +169,7 @@ export function DocumentBlockPopover({
   locale: 'zh' | 'en';
   onNotice(message: string): void;
   onEditLink?: () => void;
-  selectionAction?: { label: string; select(text: string): void };
+  selectionAction?: import('../../types/document').DocumentEditorProps['selectionAction'];
   suspended?: boolean;
 }) {
   const [target, setTarget] = useState<Block | null>(null);

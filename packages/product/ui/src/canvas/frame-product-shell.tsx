@@ -289,6 +289,8 @@ function ThemedActionScope({
 
 export function FrameProductShell({
   onAgentSelection,
+  onOptimizeNodes,
+  onOptimizeLayout,
   onStartAgent,
   pluginSet,
   presentation,
@@ -1964,6 +1966,7 @@ export function FrameProductShell({
           {actions && !readonly && controller.current && (
             <FrameActionsPopover
               onAgentSelection={onAgentSelection}
+              onOptimizeNodes={onOptimizeNodes}
               point={actions.point}
               store={actions.controller.runtime.store}
               selection={actions.selection}
@@ -3259,6 +3262,8 @@ export function FrameProductShell({
                   store={store}
                   selection={selection}
                   controller={controller.current}
+                  optimizationController={activeController()}
+                  onOptimizeLayout={onOptimizeLayout}
                 />
                 {selection.ids.length > 0 &&
                   (() => {

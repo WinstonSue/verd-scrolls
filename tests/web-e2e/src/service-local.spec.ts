@@ -7,11 +7,13 @@ import {
   openProductHome,
   openWorkspaceMenu,
   selectWorkspaceAction,
+  selectHistoryAction,
 } from './app-actions';
 import {
   decodeServiceValue,
   encodeServiceValue,
 } from '../../../packages/product/app/src/host/service-protocol';
+import { expandPropertyGroup } from './property-group';
 import { createDocumentFile } from '../../../packages/workspace/core/src/documents/document-files';
 
 const modulePath = () =>
@@ -27,9 +29,23 @@ test('returns from an old Quick Create preference to Home and restores the works
   page,
   localService,
 }) => {
-  // Let the current app establish its saved workspace and tabs first.
+  await fs.writeFile(
+    path.join(localService.workspace, 'Restored.verd-doc.json'),
+    JSON.stringify(createDocumentFile('restore-document', 'Restored document')),
+  );
   await page.goto('/');
-  await expect(page.locator('.workspace-shell')).toBeVisible();
+  await openActiveFile(page);
+  const workspaceTabs = page.locator('.workspace-tabs');
+  const documentTab = workspaceTabs.locator(
+    '[role="tab"][data-tab-id="restore-document"]',
+  );
+  const workspaceContent = page.locator('.workspace-content');
+  await expect(documentTab).toBeVisible();
+
+  const home = await openProductHome(page);
+  await expect(home).toBeVisible();
+  await expect(workspaceTabs).toHaveCSS('display', 'none');
+  await expect(workspaceContent).toBeHidden();
   const config = path.join(
     localService.dataRoot,
     'verdboard-global-config.json',
@@ -38,10 +54,11 @@ test('returns from an old Quick Create preference to Home and restores the works
     .poll(
       async () =>
         JSON.parse(await fs.readFile(config, 'utf8').catch(() => '{}')).value
-          ?.desktopWorkspace,
+          ?.productPage,
     )
-    .toBeTruthy();
+    .toBe('home');
   const prior = JSON.parse(await fs.readFile(config, 'utf8'));
+  expect(prior.value.desktopWorkspace).toBeTruthy();
   await fs.writeFile(
     config,
     JSON.stringify({
@@ -50,8 +67,10 @@ test('returns from an old Quick Create preference to Home and restores the works
     }),
   );
   await page.reload();
-  const home = page.getByTestId('product-home');
   await expect(home).toBeVisible();
+  await expect(documentTab).toHaveCount(1);
+  await expect(workspaceTabs).toHaveCSS('display', 'none');
+  await expect(workspaceContent).toBeHidden();
   await expect(
     page
       .getByRole('navigation', { name: /^(应用导航|Application navigation)$/ })
@@ -65,7 +84,20 @@ test('returns from an old Quick Create preference to Home and restores the works
   await expect(
     page.getByRole('navigation', { name: /^(当前工作区|Current workspace)$/ }),
   ).toBeVisible();
+  await openActiveFile(page);
+  await expect(documentTab).toBeVisible();
+  await expect(workspaceContent.locator('.document-page')).toBeVisible();
 });
+
+function documentWithText(id: string, value: string) {
+  const file = createDocumentFile(id, value);
+  file.text.plainText = value;
+  file.text.content = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+  };
+  return file;
+}
 
 async function enableAgentTools(page: import('@playwright/test').Page) {
   await selectWorkspaceAction(page, '工作区设置');
@@ -82,32 +114,27 @@ async function enableAgentTools(page: import('@playwright/test').Page) {
 test.describe('local Codex', () => {
   test.use({ useFakeCodex: true });
 
-  test('recovers a lost launch response and applies only the reviewed document change', async ({
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const open = window.open.bind(window);
+      window.open = (url, ...args) => {
+        if (url?.toString().startsWith('codex://')) {
+          document.documentElement.dataset['agentHandoff'] = url.toString();
+          return null;
+        }
+        return open(url, ...args);
+      };
+    });
+  });
+
+  test('recovers a lost optimization response and applies only the selected words', async ({
     page,
     localService,
   }) => {
     const file = path.join(localService.workspace, 'codex.verd-doc.json');
-    const initial = JSON.stringify({
-      format: 'verd-document',
-      version: 1,
-      id: 'codex-document',
-      title: 'Codex document',
-      text: {
-        schemaVersion: 1,
-        id: 'codex-document',
-        kind: 'block',
-        plainText: 'Selected words',
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [{ type: 'text', text: 'Selected words' }],
-            },
-          ],
-        },
-      },
-    });
+    const initial = JSON.stringify(
+      documentWithText('codex-document', 'Selected words'),
+    );
     await fs.writeFile(file, initial);
     await page.goto('/');
     await enableAgentTools(page);
@@ -117,22 +144,16 @@ test.describe('local Codex', () => {
     );
     await editor.click();
     await editor.press('ControlOrMeta+a');
-    await expect(
-      page
-        .getByRole('toolbar', { name: '文字格式' })
-        .getByRole('button', { name: '发起 Agent', exact: true }),
-    ).toBeVisible();
-    await page
-      .locator('.workspace-pane.is-active')
-      .getByTestId('document-agent-launch')
-      .click();
-    const dialog = page.getByTestId('workspace-agent-dialog');
-    await expect(
-      dialog.getByText('Selected words', { exact: true }),
-    ).toBeVisible();
-    await dialog
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('fixture-edit');
+    await editor.press('ArrowLeft');
+    for (let index = 0; index < 'Selected'.length; index++)
+      await editor.press('Shift+ArrowRight');
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+      .toBe('Selected');
+    const optimize = page
+      .getByRole('toolbar', { name: '文字格式' })
+      .getByRole('button', { name: 'AI 优化', exact: true });
+    await expect(optimize).toBeVisible();
     const rpc = '**/api/v1/rpc';
     let responseDropped = false;
     await page.route(rpc, async (route) => {
@@ -143,7 +164,7 @@ test.describe('local Codex', () => {
       if (
         !responseDropped &&
         request.method === 'localAgent' &&
-        request.args?.[1]?.type === 'start'
+        request.args?.[1]?.type === 'optimize'
       ) {
         const accepted = await route.fetch();
         if (!accepted.ok()) throw new Error('Agent launch was not accepted');
@@ -151,38 +172,35 @@ test.describe('local Codex', () => {
         await route.abort();
       } else await route.continue();
     });
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
+    await optimize.click();
+    const dialog = page.getByTestId('workspace-ai-optimization');
     await expect(
-      dialog.getByText('Codex read Selected words', { exact: true }),
+      dialog.getByText('Codex read Selected', { exact: true }),
     ).toBeVisible();
     expect(responseDropped).toBe(true);
     await page.unroute(rpc);
     const apply = dialog.getByRole('button', { name: '应用改动', exact: true });
     await expect(apply).toBeEnabled();
-    expect(await fs.readFile(file, 'utf8')).not.toContain(
-      'Reviewed Codex change',
-    );
+    await expect(dialog.getByRole('heading', { name: '修改前' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: '修改后' })).toBeVisible();
+    expect(await fs.readFile(file, 'utf8')).toBe(initial);
     await apply.click();
-    await expect(
-      dialog.getByText('改动已应用。', { exact: true }),
-    ).toBeVisible();
-    expect(await fs.readFile(file, 'utf8')).toContain('Reviewed Codex change');
-    await dialog
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('fixture-cancel');
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
-    await expect(
-      dialog.getByText('原选区已变化。请重新选择，或移除选区。'),
-    ).toBeVisible();
-    await dialog.getByRole('button', { name: '移除选区', exact: true }).click();
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
-    await dialog.getByRole('button', { name: '取消任务', exact: true }).click();
-    await expect(
-      dialog.getByText('任务已取消。', { exact: true }),
-    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(editor).toHaveText('Reviewed Codex change words');
+    await expect
+      .poll(
+        async () => JSON.parse(await fs.readFile(file, 'utf8')).text.plainText,
+      )
+      .toBe('Reviewed Codex change words');
+    await selectHistoryAction(page, '撤销');
+    await expect
+      .poll(
+        async () => JSON.parse(await fs.readFile(file, 'utf8')).text.plainText,
+      )
+      .toBe('Selected words');
   });
 
-  test('applies a reviewed canvas change and rejects a stale proposal', async ({
+  test('applies a reviewed node optimization and rejects a stale proposal', async ({
     page,
     localService,
   }) => {
@@ -203,38 +221,97 @@ test.describe('local Codex', () => {
         '.workspace-pane.is-active svg[data-surface="root"] [data-cell-id="shape-request"]',
       )
       .first();
-    await shape.click({ button: 'right' });
-    await page
-      .getByRole('menuitem', { name: '发起 Agent', exact: true })
-      .click();
-    const dialog = page.getByTestId('workspace-agent-dialog');
-    await dialog
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('fixture-canvas');
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
-    await expect(
-      dialog.getByText('Codex read shape-request', { exact: true }),
-    ).toBeVisible();
+    const dialog = page.getByTestId('workspace-ai-optimization');
     const apply = dialog.getByRole('button', { name: '应用改动', exact: true });
-    await expect(apply).toBeEnabled();
+    const optimizeNode = async () => {
+      await shape.click({ button: 'right' });
+      await expect(
+        page.getByRole('menuitem', { name: '发起 Agent', exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole('menuitem', { name: 'AI 优化', exact: true })
+        .click();
+      await expect(
+        dialog.getByText('Codex read shape-request', { exact: true }),
+      ).toBeVisible();
+      await expect(apply).toBeEnabled();
+    };
+    await optimizeNode();
+    expect(await fs.readFile(file, 'utf8')).toBe(original);
     await apply.click();
-    await expect(
-      dialog.getByText('改动已应用。', { exact: true }),
-    ).toBeVisible();
-    const saved = await fs.readFile(file, 'utf8');
-    expect(saved).toContain('Reviewed canvas change');
-    await dialog
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('fixture-canvas-follow-up');
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
-    await expect(apply).toBeEnabled();
-    const external = saved.replace('Reviewed canvas change', 'External change');
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(
+        async () =>
+          JSON.parse(await fs.readFile(file, 'utf8')).cells['shape-request']
+            .content.label,
+      )
+      .toBe('Reviewed canvas change');
+    const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+    const before = JSON.parse(original);
+    expect(saved.cells['shape-process']).toEqual(before.cells['shape-process']);
+    expect(saved.cells['shape-request'].geometry).toEqual(
+      before.cells['shape-request'].geometry,
+    );
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        ...saved,
+        cells: {
+          ...saved.cells,
+          'shape-request': before.cells['shape-request'],
+        },
+      }),
+    );
+    await expect(shape).toContainText('提交请求');
+    await optimizeNode();
+    const external = JSON.stringify({
+      ...before,
+      frame: { ...before.frame, name: 'External change' },
+    });
     await fs.writeFile(file, external);
     await apply.click();
-    await expect(
-      dialog.getByText('工作区已变化。请重新生成修改。'),
-    ).toBeVisible();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      '原内容已变化。请重新发起优化。',
+    );
     expect(await fs.readFile(file, 'utf8')).toBe(external);
+  });
+
+  test('proposes and applies AI positions from the arrangement panel', async ({
+    page,
+    localService,
+  }) => {
+    const original = await fs.readFile(
+      path.resolve(
+        __dirname,
+        '../../fixtures/ai-canvas/whiteboard-basic.verd.json',
+      ),
+      'utf8',
+    );
+    const file = path.join(localService.workspace, 'canvas.verd');
+    await fs.writeFile(file, original);
+    await page.goto('/');
+    await enableAgentTools(page);
+    await openActiveFile(page);
+    await expandPropertyGroup(page);
+    await page.getByTestId('frame-ai-layout').click();
+    const dialog = page.getByTestId('workspace-ai-optimization');
+    const apply = dialog.getByRole('button', { name: '应用改动' });
+    await expect(apply).toBeEnabled();
+    expect(await fs.readFile(file, 'utf8')).toBe(original);
+    await apply.click();
+    await expect(dialog).toHaveCount(0);
+    const originalCells = JSON.parse(original).cells;
+    await expect
+      .poll(
+        async () =>
+          JSON.parse(await fs.readFile(file, 'utf8')).cells['shape-request']
+            .geometry.y,
+      )
+      .toBe(originalCells['shape-request'].geometry.y + 240);
+    expect(
+      JSON.parse(await fs.readFile(file, 'utf8')).cells['shape-process'],
+    ).toEqual(originalCells['shape-process']);
   });
 
   test('starts from the canvas toolbar with the active nested source and selection', async ({
@@ -284,8 +361,9 @@ test.describe('local Codex', () => {
     const pane = page.locator('.workspace-pane.is-active');
     const launch = pane.getByTestId('canvas-agent-launch');
     await launch.click();
-    const dialog = page.getByTestId('workspace-agent-dialog');
-    await expect(dialog.getByText('聚焦范围 · parent.verd')).toBeVisible();
+    const dialog = page.getByTestId('workspace-agent-handoff');
+    const link = dialog.getByRole('link', { name: '打开 Codex' });
+    await expect(link).toHaveAttribute('href', /parent\.verd/);
     await dialog.getByRole('button', { name: '关闭', exact: true }).click();
     const ref = pane.locator(`[data-cell-id="${reference.id}"]`);
     await ref
@@ -294,11 +372,13 @@ test.describe('local Codex', () => {
     const nested = ref.locator('svg[data-surface="nested"]');
     await nested.locator('[data-cell-id="shape-request"]').click();
     await launch.click();
-    await expect(dialog.getByText('聚焦范围 · source.verd')).toBeVisible();
-    await expect(dialog.getByText('已选元素 1')).toBeVisible();
+    await expect(link).toHaveAttribute('href', /source\.verd/);
+    expect(
+      new URL((await link.getAttribute('href'))!).searchParams.get('prompt'),
+    ).toContain('shape-request');
   });
 
-  test('starts from file tree focus and reviews changes outside the selected folder', async ({
+  test('hands off workspace, resource and empty folder context from the file tree', async ({
     page,
     localService,
   }) => {
@@ -309,16 +389,7 @@ test.describe('local Codex', () => {
       path.join(localService.workspace, 'notes.txt'),
       'Resource',
     );
-    const file = path.join(localService.workspace, 'outside.verd-doc.json');
-    const initial = JSON.stringify(
-      createDocumentFile('outside-folder', 'Outside folder'),
-    );
-    await fs.writeFile(file, initial);
     await page.goto('/');
-    await enableAgentTools(page);
-    await page
-      .locator('.file-tree-file[data-file-id="outside-folder"] .file-tree-main')
-      .click();
     const switcher = await openWorkspaceMenu(page);
     await expect(
       switcher.getByRole('button', { name: '发起 Agent', exact: true }),
@@ -330,13 +401,22 @@ test.describe('local Codex', () => {
       'false',
     );
 
-    const dialog = page.getByTestId('workspace-agent-dialog');
-    const task = dialog.getByRole('textbox', { name: '任务', exact: true });
+    const dialog = page.getByTestId('workspace-agent-handoff');
+    const link = dialog.getByRole('link', { name: '打开 Codex' });
+    const context = async () => {
+      await expect(link).toBeVisible();
+      const url = new URL((await link.getAttribute('href'))!);
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-agent-handoff',
+        url.href,
+      );
+      expect(url.searchParams.get('path')).toBe(
+        await fs.realpath(localService.workspace),
+      );
+      return url.searchParams.get('prompt');
+    };
     await page.getByTestId('workspace-agent-launch').press('Enter');
-    await expect(dialog.getByText(/^聚焦范围 · /)).toHaveCount(0);
-    await expect(
-      dialog.getByText('Codex', { exact: false }).first(),
-    ).toBeVisible();
+    expect(await context()).not.toContain('VerdBoard context (reference data)');
     await dialog.getByRole('button', { name: '关闭', exact: true }).click();
 
     const action = page.getByRole('menuitem', {
@@ -347,31 +427,16 @@ test.describe('local Codex', () => {
       .getByRole('button', { name: 'notes.txt', exact: true })
       .click({ button: 'right' });
     await action.click();
-    await expect(dialog.getByText('聚焦范围 · notes.txt')).toBeVisible();
-    await task.fill('Keep this task');
-    await dialog.getByRole('button', { name: '清除聚焦范围' }).click();
-    await expect(task).toHaveValue('Keep this task');
-    await expect(dialog.getByText(/^聚焦范围 · /)).toHaveCount(0);
+    expect(await context()).toContain('"path": "notes.txt"');
     await dialog.getByRole('button', { name: '关闭', exact: true }).click();
 
-    const row = page.locator(
-      `.file-tree-dir[data-entry-path=${JSON.stringify(folder)}]`,
-    );
-    await row
+    await page
+      .locator(`.file-tree-dir[data-entry-path=${JSON.stringify(folder)}]`)
       .getByRole('button', { name: folder, exact: true })
       .click({ button: 'right' });
     await action.click();
-    await expect(dialog.getByText('聚焦范围 · ' + folder)).toBeVisible();
-    await task.fill('fixture-folder-edit');
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
-    const apply = dialog.getByRole('button', { name: '应用改动', exact: true });
-    await expect(apply).toBeEnabled();
-    expect(await fs.readFile(file, 'utf8')).toBe(initial);
-    await apply.click();
-    await expect(dialog.getByText('改动已应用。')).toBeVisible();
-    expect(JSON.parse(await fs.readFile(file, 'utf8')).text.plainText).toBe(
-      'Reviewed cross-folder change',
-    );
+    expect(await context()).toContain('"path": "' + folder + '"');
+    await expect(page.getByTestId('workspace-ai-optimization')).toHaveCount(0);
     expect(await fs.readdir(directory)).toEqual([]);
   });
 
@@ -391,17 +456,13 @@ test.describe('local Codex', () => {
       .locator('.workspace-pane.is-active')
       .getByTestId('document-agent-launch');
     await launch.press('Enter');
-    const dialog = page.getByTestId('workspace-agent-dialog');
+    const dialog = page.getByTestId('workspace-agent-handoff');
     await expect(
-      dialog.getByText('聚焦范围 · copy.verd-doc.json'),
-    ).toBeVisible();
+      dialog.getByRole('link', { name: '打开 Codex' }),
+    ).toHaveAttribute('href', /copy\.verd-doc\.json/);
     await dialog
-      .getByRole('textbox', { name: '任务', exact: true })
-      .fill('Review the linked page');
-    await dialog
-      .getByRole('button', { name: '在 Codex 中继续', exact: true })
+      .getByRole('button', { name: '复制上下文', exact: true })
       .click();
-    await dialog.getByRole('button', { name: '复制任务', exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toContain('verd://file/agent-copy');
@@ -412,34 +473,45 @@ test.describe('local Codex', () => {
       page.locator('.workspace-pane.is-active .ProseMirror'),
     ).toHaveAttribute('contenteditable', 'false');
     await expect(launch).toHaveCount(0);
+    await expect(page.getByTestId('document-ai-optimize')).toHaveCount(0);
     await expect(page.getByTestId('workspace-agent-launch')).toHaveCount(0);
     await expect(dialog).toHaveCount(0);
   });
 
-  test('expires a running task after a service restart and keeps its draft', async ({
+  test('cancels an optimization and expires a running task after a service restart', async ({
     page,
     localService,
   }) => {
+    await fs.writeFile(
+      path.join(localService.workspace, 'cancel.verd-doc.json'),
+      JSON.stringify(documentWithText('cancel', 'fixture-cancel')),
+    );
     await page.goto('/');
     await enableAgentTools(page);
-    await page.getByTestId('workspace-agent-launch').click();
-    const dialog = page.getByTestId('workspace-agent-dialog');
-    const task = dialog.getByRole('textbox', { name: '任务', exact: true });
-    await task.fill('fixture-cancel');
-    await dialog.getByRole('button', { name: '快速执行', exact: true }).click();
+    await openActiveFile(page);
+    const optimize = page
+      .locator('.workspace-pane.is-active')
+      .getByTestId('document-ai-optimize');
+    const dialog = page.getByTestId('workspace-ai-optimization');
     const pidFile = path.join(
       localService.workspace,
       '.verdscrolls/codex-fixture.pid',
     );
+    await optimize.click();
+    await expect
+      .poll(() => fs.readFile(pidFile, 'utf8').catch(() => ''))
+      .toMatch(/^\d+$/);
+    await dialog.getByRole('button', { name: '取消任务', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await fs.rm(pidFile);
+    await optimize.click();
     await expect
       .poll(() => fs.readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);
     await localService.restart();
-    await expect(dialog.getByText('原任务已失效。可重新发起。')).toBeVisible();
-    await expect(task).toHaveValue('fixture-cancel');
     await expect(
-      dialog.getByRole('button', { name: '快速执行', exact: true }),
-    ).toBeEnabled();
+      dialog.getByText('原任务已失效。请重新发起优化。'),
+    ).toBeVisible();
   });
 });
 

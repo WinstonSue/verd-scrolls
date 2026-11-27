@@ -610,3 +610,60 @@ it('preserves the canvas store and indexes across document-only edits', async ()
   expect(session.getState().store).toBe(before.store);
   await session.dispose();
 });
+
+it('keeps a reviewed edit out of history when the host rejects its captured version', async () => {
+  const inner = createMemoryWorkspaceHost();
+  const handle = (await inner.openWorkspace({
+    path: 'late-version-conflict',
+  }))!;
+  const path = 'Original.verd-doc.json';
+  const initial = docFile('draft', 'Original');
+  const created = await inner.commit(handle, {
+    transactionId: 'seed',
+    writes: [{ path, content: JSON.stringify(initial), expectedVersion: null }],
+  });
+  const version = created.versions![path];
+  const external = docFile('draft', 'External change');
+  const host: WorkspaceHost = {
+    ...inner,
+    async commit(workspace, request) {
+      if (request.transactionId.endsWith('-conditional-edit')) {
+        expect(
+          (
+            await inner.commit(workspace, {
+              transactionId: 'external',
+              writes: [
+                {
+                  path,
+                  content: JSON.stringify(external),
+                  expectedVersion: version,
+                },
+              ],
+            })
+          ).outcome,
+        ).toBe('applied');
+      }
+      return inner.commit(workspace, request);
+    },
+  };
+  const session = await openWorkspaceSession(host, handle, { delayMs: 60_000 });
+  try {
+    expect(
+      await session.apply({
+        type: 'file',
+        file: docFile('draft', 'Reviewed change'),
+        expectedVersion: version,
+      }),
+    ).toMatchObject({
+      ok: false,
+      diagnostics: [{ message: 'TARGET_CHANGED' }],
+    });
+    expect(session.getState().canUndo).toBe(false);
+    await session.syncFromHost();
+    expect(session.getState().documents.get('draft')?.file.title).toBe(
+      'External change',
+    );
+  } finally {
+    session.dispose();
+  }
+});

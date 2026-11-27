@@ -1,5 +1,10 @@
 # desktop
 
+## 0.2.1
+
+- Open a Codex draft from Start Agent, and review AI suggestions for document edits, canvas nodes, and layout before applying them.
+- Edit new Quick Create documents in a dialog in the current window. Opening independent files from the system continues to use a dedicated editor window.
+
 ## 0.2.0
 
 - Add workspace navigation and search, Quick Create, and editing for independent files.

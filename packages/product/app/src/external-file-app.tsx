@@ -23,6 +23,7 @@ import {
   I18nProvider,
   useI18n,
   PreviewMountProvider,
+  VmDialog,
   type DocumentEditorController,
 } from '@sue/verd-board-ui';
 import {
@@ -43,7 +44,6 @@ import { createCanvasInstanceHost } from './canvas/canvas-instance-host';
 import { WorkspaceAssetScope } from './documents/workspace-asset-scope';
 import { createWorkspaceDocumentPreviewCache } from './documents/workspace-previews';
 import { IndependentFileRenameDialog } from './independent-file-rename-dialog';
-import './external-file-app.scss';
 
 export type { ExternalFileBinding } from '@sue/verd-board-workspace';
 export interface ExternalFileActions {
@@ -76,13 +76,65 @@ interface ExternalFileAppProps {
   actions: ExternalFileActions;
   openLink?(href: string): Promise<void>;
   registerFlush?(flush: () => Promise<void>): () => void;
+  closeDialog?(): Promise<void>;
 }
+
+function ExternalFileSurface({
+  children,
+  dialog,
+  busy,
+  onClose,
+}: {
+  children: ReactNode;
+  dialog: boolean;
+  busy: boolean;
+  onClose(): void;
+}) {
+  const { language } = useI18n();
+  return (
+    <WorkspaceDesignProvider>
+      {dialog ? (
+        <VmDialog
+          className="quick-document-dialog"
+          title={language === 'en' ? 'New document' : '新建文档'}
+          closeLabel={language === 'en' ? 'Close' : '关闭'}
+          busy={busy}
+          onClose={onClose}
+          onKeyDown={(event) => {
+            if (
+              event.nativeEvent.isComposing ||
+              event.key !== 'Escape' ||
+              !(event.target instanceof Element) ||
+              event.target.closest('dialog, [role="dialog"]') !==
+                event.currentTarget
+            )
+              return;
+            // ProseMirror prevents Escape even after its tools decline it.
+            if (
+              event.defaultPrevented &&
+              !event.target.closest('[contenteditable="true"]')
+            )
+              return;
+            event.preventDefault();
+            if (!busy) onClose();
+          }}
+        >
+          {children}
+        </VmDialog>
+      ) : (
+        children
+      )}
+    </WorkspaceDesignProvider>
+  );
+}
+
 function ExternalFileEditor({
   host,
   binding,
   actions,
   openLink: openExternalLink,
   registerFlush,
+  closeDialog,
 }: ExternalFileAppProps) {
   const { language } = useI18n();
   const locale = language === 'en' ? 'en' : 'zh';
@@ -100,6 +152,7 @@ function ExternalFileEditor({
     target: WorkspaceFileTarget;
   }>();
   const [busy, setBusy] = useState(false);
+  const busyOperation = useRef(false);
   const [restore, setRestore] = useState<{
     revision: number;
     selection?: import('@sue/verd-board-ui').DocumentSelection;
@@ -109,6 +162,21 @@ function ExternalFileEditor({
   const canvasController = useRef<
     import('@sue/verd-board-ui').FrameCanvasController | null
   >(null);
+  const dialogFocused = useRef(false);
+  const inDialog = !!closeDialog;
+  const onDocumentReady = useCallback(
+    (controller: DocumentEditorController | null) => {
+      documentController.current = controller;
+      if (!inDialog || !controller || dialogFocused.current) return;
+      requestAnimationFrame(() => {
+        if (documentController.current !== controller || dialogFocused.current)
+          return;
+        dialogFocused.current = true;
+        controller.focus('start');
+      });
+    },
+    [inDialog],
+  );
   const flushEditors = useCallback(async () => {
     const text = await documentController.current?.flushEditing();
     if (text && text.status !== 'completed' && text.status !== 'noop')
@@ -117,6 +185,36 @@ function ExternalFileEditor({
     if (canvas?.status === 'rejected')
       throw new Error(canvas.message || '画布编辑尚未提交，请重试');
   }, []);
+  const pendingCloseFlush = useRef<
+    | {
+        session: WorkspaceSession;
+        promise: Promise<void>;
+      }
+    | undefined
+  >(undefined);
+  const flushForClose = useCallback(
+    (value: WorkspaceSession) => {
+      if (pendingCloseFlush.current?.session === value)
+        return pendingCloseFlush.current.promise;
+      const promise = (async () => {
+        try {
+          await flushEditors();
+          value.freeze();
+          if (!(await value.flush()))
+            throw new Error('文件仍有未保存的修改或冲突');
+        } catch (cause) {
+          value.unfreeze();
+          throw cause;
+        }
+      })().finally(() => {
+        if (pendingCloseFlush.current?.promise === promise)
+          pendingCloseFlush.current = undefined;
+      });
+      pendingCloseFlush.current = { session: value, promise };
+      return promise;
+    },
+    [flushEditors],
+  );
   useEffect(() => {
     let cancelled = false;
     let opened: WorkspaceSession | undefined;
@@ -148,17 +246,7 @@ function ExternalFileEditor({
         };
         unsubscribe = value.subscribe(update);
         shutdown = host.onShutdown?.(
-          async () => {
-            try {
-              await flushEditors();
-              value.freeze();
-              if (!(await value.flush()))
-                throw new Error('文件仍有未保存的修改或冲突');
-            } catch (cause) {
-              value.unfreeze();
-              throw cause;
-            }
-          },
+          () => flushForClose(value),
           () => value.unfreeze(),
         );
         const initial = value.getState();
@@ -184,7 +272,7 @@ function ExternalFileEditor({
       canvasSession.current = null;
       opened?.dispose();
     };
-  }, [host, binding, actions, revision, flushEditors]);
+  }, [host, binding, actions, revision, flushForClose]);
   useEffect(() => {
     if (!session || host.onShutdown) return;
     const flush = async () => {
@@ -318,6 +406,8 @@ function ExternalFileEditor({
   );
 
   const run = async (task: () => Promise<unknown>) => {
+    if (busyOperation.current) return;
+    busyOperation.current = true;
     setBusy(true);
     setError('');
     try {
@@ -325,6 +415,7 @@ function ExternalFileEditor({
     } catch (cause) {
       setError(String(cause));
     } finally {
+      busyOperation.current = false;
       setBusy(false);
     }
   };
@@ -369,6 +460,18 @@ function ExternalFileEditor({
       if (!(await session.flush()))
         throw new Error('保存失败，请处理文件冲突后重试');
     });
+  const dismissDialog = () => {
+    if (!closeDialog) return;
+    void run(async () => {
+      try {
+        if (session) await flushForClose(session);
+        await closeDialog();
+      } catch (cause) {
+        session?.unfreeze();
+        throw cause;
+      }
+    });
+  };
   const saveShortcut = useRef<(copy: boolean) => void>(() => {});
   saveShortcut.current = (copy) => {
     if (!busy) void (copy ? resolve('save-copy') : save());
@@ -395,7 +498,7 @@ function ExternalFileEditor({
       (entry) => entry.conflicted,
     );
   return (
-    <WorkspaceDesignProvider>
+    <ExternalFileSurface dialog={inDialog} busy={busy} onClose={dismissDialog}>
       <main className="external-file-app" data-testid="external-file-editor">
         {renaming && session && actions.rename && (
           <IndependentFileRenameDialog
@@ -529,13 +632,11 @@ function ExternalFileEditor({
                     showSaveStatus={false}
                     value={entry.file.text}
                     title={entry.file.title}
-                    locale="zh"
+                    locale={inDialog ? locale : 'zh'}
                     readonly={busy || state.mutationsPaused}
                     history={history}
                     restore={restore}
-                    onReady={(value) => {
-                      documentController.current = value;
-                    }}
+                    onReady={onDocumentReady}
                     navigation={
                       navigation?.target.fileId === activeId
                         ? navigation
@@ -648,7 +749,7 @@ function ExternalFileEditor({
           </div>
         )}
       </main>
-    </WorkspaceDesignProvider>
+    </ExternalFileSurface>
   );
 }
 

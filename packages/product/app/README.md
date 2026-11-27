@@ -39,13 +39,14 @@ React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundl
 import { useMemo } from 'react';
 import { WorkspaceApp, createServiceWorkspaceHost } from '@sue/verd-board-app';
 import '@sue/verd-board-ui/style.css';
+import '@sue/verd-board-app/style.css';
 export function App() {
   const host = useMemo(() => createServiceWorkspaceHost({ baseUrl: '/api/v1' }), []);
   return <WorkspaceApp host={host} />;
 }
 ```
 
-画布容器必须有明确高度。独立文本/画布加载 `@sue/board-react-text/style.css`；`VerdFrame`/`WorkspaceApp` 加载 `@sue/verd-board-ui/style.css`（已包含文本样式）。
+画布容器必须有明确高度。独立文本/画布加载 `@sue/board-react-text/style.css`。`VerdFrame` 和 `WorkspaceApp` 加载 `@sue/verd-board-ui/style.css`（已包含文本样式）。`WorkspaceApp` 还需加载 `@sue/verd-board-app/style.css`。
 
 ### 旧工作区数据迁移
 

@@ -1,6 +1,9 @@
-import { Bot } from 'lucide-react';
+import { Bot, Sparkles } from 'lucide-react';
 import { WorkspaceButton } from '../shared/workspace-design';
-import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
+import {
+  agentLaunchLabel,
+  aiOptimizeLabel,
+} from '../shared/preferences/agent-preferences';
 import {
   DocumentSaveStatus,
   type DocumentSaveState,
@@ -101,6 +104,7 @@ export interface DocumentPageProps {
   showSaveStatus?: boolean;
   onPresent?(): void | Promise<ActionResult>;
   onStartAgent?(): void;
+  onOptimize?(): void;
   history?: DocumentHistoryAdapter;
   restore?: { revision: number; selection?: DocumentSelection };
   onChange: import('@sue/board-react-text').DocumentEditorProps['onChange'];
@@ -356,6 +360,7 @@ function DocumentPageContent({
   showSaveStatus = true,
   onPresent,
   onStartAgent,
+  onOptimize,
   history,
   restore,
   compact = false,
@@ -955,6 +960,19 @@ function DocumentPageContent({
                     >
                       <Bot size={16} aria-hidden />
                       {agentLaunchLabel(locale)}
+                    </WorkspaceButton>
+                  )}
+                  {onOptimize && !readonly && (
+                    <WorkspaceButton
+                      type="button"
+                      size="small"
+                      intent="ghost"
+                      data-testid="document-ai-optimize"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={onOptimize}
+                    >
+                      <Sparkles size={16} aria-hidden />
+                      {aiOptimizeLabel(locale)}
                     </WorkspaceButton>
                   )}
                   {onPresent && (

@@ -165,7 +165,7 @@ describe('desktop startup and IPC registration', () => {
     await import('./main');
     await vi.waitFor(() => expect(mocks.order).toContain('load'));
     expect(mocks.setTrayMenu).toHaveBeenCalledWith([
-      expect.objectContaining({ id: 'tray-new-document' }),
+      expect.objectContaining({ id: 'tray-new-document', label: '新建文档' }),
       expect.objectContaining({
         id: 'tray-new-diagram',
         submenu: [
@@ -250,6 +250,48 @@ describe('desktop startup and IPC registration', () => {
     await expect(
       mocks.handlers.get('files:create')!(sender, 'html'),
     ).rejects.toThrow('不支持的新建文件类型');
+  });
+
+  it('scopes the quick document to its owning renderer and active handle', async () => {
+    const directory = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'verd-quick-ipc-'),
+    );
+    vi.stubEnv('VERDBOARD_QUICK_EDIT_PATH', directory);
+    try {
+      await import('./main');
+      await vi.waitFor(() => expect(mocks.order).toContain('load'));
+      const sender = {
+        sender: mocks.window.webContents,
+        senderFrame: mocks.window.webContents.mainFrame,
+      };
+      const create = mocks.handlers.get('files:create-quick-document')!;
+      const release = mocks.handlers.get('files:release-quick-document')!;
+      const snapshot = mocks.handlers.get('file-host:snapshot')!;
+      await expect(create({ ...sender, senderFrame: {} })).rejects.toThrow(
+        'Untrusted IPC frame',
+      );
+      const first = (await create(sender)) as { handle: { key: string } };
+      expect(mocks.createWindow).toHaveBeenCalledTimes(1);
+      expect(await mocks.handlers.get('files:binding')!(sender)).toBeNull();
+      await expect(snapshot(sender, first.handle)).resolves.toBeDefined();
+      await expect(snapshot(sender, { key: 'other' })).rejects.toThrow(
+        'Unknown external file handle',
+      );
+      await expect(create(sender)).rejects.toThrow('请先关闭当前文档');
+      await release(sender, first.handle.key);
+      const second = (await create(sender)) as { handle: { key: string } };
+      await expect(release(sender, first.handle.key)).rejects.toThrow(
+        'Unknown external file handle',
+      );
+      await expect(snapshot(sender, second.handle)).resolves.toBeDefined();
+      await release(sender, second.handle.key);
+      expect((await fs.readdir(directory)).sort()).toEqual([
+        '未命名文档 2.md',
+        '未命名文档.md',
+      ]);
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
   });
 
   it.each([false, true])(

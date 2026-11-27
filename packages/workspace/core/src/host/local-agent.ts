@@ -19,6 +19,16 @@ export interface LocalAgentTask {
   target?: LocalAgentTarget;
 }
 
+export type LocalOptimizationScope =
+  | { kind: 'document'; range?: { from: number; to: number } }
+  | { kind: 'nodes'; ids: string[] }
+  | { kind: 'layout'; selection: { focus: string[]; ids: string[] } };
+
+export type LocalOptimizationTarget = LocalOptimizationScope & {
+  fileId: string;
+  version: string;
+};
+
 export function formatLocalAgentPrompt(
   task: LocalAgentTask,
   focusPath?: string,
@@ -96,6 +106,12 @@ export interface LocalAgentHandoff {
 export type LocalAgentRequest =
   | { type: 'handoff'; task: LocalAgentTask }
   | { type: 'start'; task: LocalAgentTask; requestId: string }
+  | {
+      type: 'optimize';
+      target: LocalOptimizationTarget;
+      locale: 'zh' | 'en';
+      requestId: string;
+    }
   | { type: 'status' | 'cancel'; requestId: string }
   | { type: 'review'; requestId: string; fileId: string }
   | { type: 'apply'; requestId: string; transactionId: string };

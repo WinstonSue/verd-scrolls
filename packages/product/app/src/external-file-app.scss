@@ -8,6 +8,7 @@
 
   &__header {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 12px;
     padding: 10px 16px;
@@ -19,11 +20,36 @@
   }
 
   &__notice {
+    flex: none;
     padding: 10px 16px;
   }
+
   &__content {
     flex: 1;
     min-height: 0;
     overflow: hidden;
+  }
+}
+
+.quick-document-dialog.vm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 32px));
+  height: min(800px, calc(100dvh - 48px));
+  overflow: hidden;
+
+  > .vm-dialog__header {
+    flex: none;
+  }
+
+  > .vm-dialog__body {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .external-file-app__header {
+    flex-wrap: wrap;
   }
 }

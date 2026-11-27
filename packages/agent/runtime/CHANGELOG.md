@@ -1,5 +1,22 @@
 # @sue/verd-board-agent
 
+## 0.2.1
+
+### Patch Changes
+
+- Improve the Codex handoff and add reviewable AI suggestions for document edits, canvas nodes, and layout. Open new Quick Create documents in the current desktop window and expose the product app stylesheet for SDK consumers.
+- Updated dependencies
+  - @sue/board-core@0.2.1
+  - @sue/board-react-text@0.2.1
+  - @sue/verd-board-agent-patterns@0.2.1
+  - @sue/verd-board-workspace@0.2.1
+  - @sue/board-mermaid-to-board@0.2.1
+  - @sue/board-architecture@0.2.1
+  - @sue/board-draw@0.2.1
+  - @sue/board-mind@0.2.1
+  - @sue/board-uml@0.2.1
+  - @sue/board-workflow@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

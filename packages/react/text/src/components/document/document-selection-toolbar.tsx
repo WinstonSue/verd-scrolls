@@ -23,6 +23,7 @@ import type { BoundAction } from '@sue/board-common';
 import {
   Baseline,
   ArrowUpRight,
+  Sparkles,
   Bold,
   Check,
   ChevronDown,
@@ -67,7 +68,7 @@ export function DocumentSelectionToolbar({
   controller: DocumentEditorController;
   zh: boolean;
   onEditLink?: () => void;
-  selectionAction?: { label: string; select(text: string): void };
+  selectionAction?: import('../../types/document').DocumentEditorProps['selectionAction'];
   onNotice(message: string): void;
   close(): void;
 }) {
@@ -722,18 +723,18 @@ export function DocumentSelectionToolbar({
             title={selectionAction.label}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              const { from, to } = scope.current.selection;
-              const selected = scope.current.doc.textBetween(
-                from,
-                to,
-                '\n',
-                '\n',
-              );
-              if (selected) selectionAction.select(selected);
+              const { doc, selection } = editor.state;
+              const { from, to } = selection;
+              const selected = doc.textBetween(from, to, '\n', '\n');
+              if (selected) selectionAction.select(selected, { from, to });
               close();
             }}
           >
-            <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
+            {selectionAction.icon === 'sparkles' ? (
+              <Sparkles strokeWidth={1.75} size={16} aria-hidden />
+            ) : (
+              <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
+            )}
           </button>
         )}
         {divider}

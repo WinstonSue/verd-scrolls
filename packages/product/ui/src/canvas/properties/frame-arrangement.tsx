@@ -1,6 +1,7 @@
 import { useActionSource } from '@sue/board-react-actions';
 import { frameSelectionActionId, FrameSettingsControl } from '@sue/board-react';
 import {
+  collectLayoutPlacementBlocks,
   frameScene,
   isFrameCell,
   resolveCellArrangementScope,
@@ -9,6 +10,7 @@ import {
   type CellStore,
 } from '@sue/board-core';
 import type {
+  FrameActionContext,
   FrameCanvasController,
   FrameSelectionOperation,
 } from '@sue/board-react';
@@ -24,6 +26,7 @@ import {
   Group,
   Lock,
   Scan,
+  Sparkles,
   Ungroup,
   Unlock,
 } from 'lucide-react';
@@ -32,16 +35,33 @@ import { createVerdFramePluginSet } from '../frame-plugins';
 import { useI18n } from '../../i18n';
 import { FrameTooltip, frameDisabledReason } from '../toolbar/frame-tooltip';
 import { FrameRoutingButton } from './frame-routing-button';
+import { aiOptimizeLabel } from '../../shared/preferences/agent-preferences';
+
+function arrangementSelection(
+  context: FrameActionContext,
+  fileId: string,
+): CellSelection {
+  const focus = context.selectionFocus ?? [];
+  const start = focus.indexOf(fileId);
+  return {
+    focus: start < 0 ? [fileId] : focus.slice(start),
+    ids: [...context.selectionIds],
+  };
+}
 
 /** Full layout configuration belongs to the inspector; commands use shared Actions. */
 export function FrameArrangement({
   store,
   selection,
   controller,
+  optimizationController = controller,
+  onOptimizeLayout,
 }: {
   store: CellStore;
   selection: CellSelection;
   controller?: FrameCanvasController | null;
+  optimizationController?: FrameCanvasController | null;
+  onOptimizeLayout?(fileId: string, selection: CellSelection): void;
 }) {
   const { t, language } = useI18n();
   useActionSource(controller?.actionSource);
@@ -148,6 +168,26 @@ export function FrameArrangement({
   const layoutState = controller?.getActionState(
     frameSelectionActionId(layout),
   );
+  const optimizationContext =
+    onOptimizeLayout && optimizationController?.getActionContext();
+  const optimizationFileId = optimizationContext?.fileId;
+  let canOptimize = false;
+  if (
+    optimizationContext &&
+    optimizationFileId &&
+    !optimizationContext.disabled
+  ) {
+    try {
+      canOptimize =
+        collectLayoutPlacementBlocks(
+          optimizationContext.store,
+          arrangementSelection(optimizationContext, optimizationFileId),
+          optimizationContext.registry,
+        ).length >= 2;
+    } catch {
+      // A displaced selection is no longer an arrangement scope.
+    }
+  }
   const run = (command: FrameSelectionOperation) => {
     void controller?.executeAction(frameSelectionActionId(command));
   };
@@ -265,6 +305,28 @@ export function FrameArrangement({
           {t(scopeKind === 'group' ? 'arrange.groupContents' : 'arrange.apply')}
         </button>
       </FrameTooltip>
+      {onOptimizeLayout && optimizationFileId && (
+        <button
+          type="button"
+          data-testid="frame-ai-layout"
+          disabled={!canOptimize}
+          onClick={() => {
+            const current = optimizationController?.getActionContext();
+            if (
+              !current ||
+              current.disabled ||
+              current.fileId !== optimizationFileId
+            )
+              return;
+            onOptimizeLayout(
+              optimizationFileId,
+              arrangementSelection(current, optimizationFileId),
+            );
+          }}
+        >
+          <Sparkles size={16} aria-hidden /> {aiOptimizeLabel(language)}
+        </button>
+      )}
       {(['layout', 'edges'] as const).map((kind) => {
         const id =
           kind === 'layout'

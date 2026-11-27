@@ -560,3 +560,44 @@ describe('scoped edge rerouting', () => {
     expect(rerouteEdges(grouped(), ['inside'], restricted)).toEqual([]);
   });
 });
+
+it('validates proposed positions within the selected group', () => {
+  const original = grouped();
+  const store = applyCellOperations(
+    original,
+    [
+      {
+        type: 'replace_cell',
+        cell: { ...original.cells.outside, locked: true },
+      },
+    ],
+    registry,
+  );
+  const selection = { focus: ['root'], ids: ['g'] };
+  const propose = (positions: { id: string; x: number; y: number }[]) =>
+    planGeometryLayout(store, selection, 'domain', registry, {
+      positions,
+      automatic: true,
+    });
+  const planned = propose([
+    { id: 'a', x: 80, y: 100 },
+    { id: 'b', x: 230, y: 210 },
+  ]);
+  expect(planned.status).toBe('success');
+  const next = applyCellOperations(store, planned.operations, registry);
+  expect(geometry(next, 'a')).toMatchObject({ x: 80, y: 100 });
+  expect(geometry(next, 'b')).toMatchObject({ x: 230, y: 210 });
+  expect(next.cells.outside).toEqual(store.cells.outside);
+  expect(next.cells.g).toEqual(store.cells.g);
+
+  for (const positions of [
+    [{ id: 'outside', x: 0, y: 0 }],
+    [{ id: 'a', x: Infinity, y: 0 }],
+    [{ id: 'b', x: 10, y: 5 }],
+    [{ id: 'a', x: 4000, y: 3000 }],
+  ])
+    expect(propose(positions)).toMatchObject({
+      status: 'blocked',
+      operations: [],
+    });
+});

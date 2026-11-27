@@ -623,6 +623,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
             return false;
           if (insertKeys.current?.(event)) {
             event.preventDefault();
+            if (event.key === 'Escape') event.stopPropagation();
             return true;
           }
           if (
@@ -1081,7 +1082,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
                     取消
                   </button>
                 </div>,
-                document.body,
+                editor.view.dom.closest('dialog') ?? document.body,
               )}
             {mathEdit &&
               createPortal(
@@ -1172,7 +1173,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
                     确认
                   </button>
                 </div>,
-                document.body,
+                editor.view.dom.closest('dialog') ?? document.body,
               )}
             <EditorContent editor={editor} />
           </DocumentFrameReferenceContext.Provider>

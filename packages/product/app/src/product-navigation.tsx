@@ -23,7 +23,6 @@ import {
 } from '@sue/verd-board-workspace';
 import { IndependentFileRenameDialog } from './independent-file-rename-dialog';
 import { myWorkspaceEntries } from './management/workspace-switcher';
-import './product-navigation.scss';
 
 export interface WorkspaceFileOpenTarget {
   id: string;
@@ -465,10 +464,10 @@ export function ProductQuickFiles({
       <div className="product-page__actions">
         <WorkspaceButton
           intent="primary"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => create('document')}
         >
-          {zh ? '新建文件' : 'New file'}
+          {zh ? '新建文档' : 'New document'}
         </WorkspaceButton>
         <WorkspaceButton
           aria-haspopup="menu"

@@ -2,27 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import type { BoardTextNode } from '@sue/board-common';
 import {
   agentLaunchLabel,
-  agentNames,
-  type AgentId,
+  aiOptimizeLabel,
   VmDialog,
   WorkspaceButton,
 } from '@sue/verd-board-ui';
 import {
-  formatLocalAgentPrompt,
-  type LocalAgentTarget,
+  workspaceFileId,
   type LocalAgentClient,
   type LocalAgentHandoff,
   type LocalAgentPreviewFile,
   type LocalAgentReview,
   type LocalAgentState,
+  type LocalAgentTarget,
   type LocalAgentTask,
+  type LocalOptimizationTarget,
+  type WorkspaceFile,
   type WorkspaceHandle,
   type WorkspaceSession,
 } from '@sue/verd-board-workspace';
 import { ContentVersionPreview } from './version-preview';
-import './workspace-agent-dialog.scss';
 
-export type AgentTarget = { label: string } & (
+export type AgentTarget =
   | {
       kind: 'file';
       fileId: string;
@@ -30,8 +30,7 @@ export type AgentTarget = { label: string } & (
       cellIds?: string[];
       documentContent?: BoardTextNode;
     }
-  | Exclude<LocalAgentTarget, { fileId: string }>
-);
+  | Exclude<LocalAgentTarget, { fileId: string }>;
 
 export interface PreparedAgentTask {
   request: LocalAgentTask;
@@ -42,7 +41,7 @@ type Locale = 'zh' | 'en';
 const text = (locale: Locale, zh: string, en: string) =>
   locale === 'zh' ? zh : en;
 
-function knownError(locale: Locale, message: string) {
+export function knownAgentError(locale: Locale, message: string) {
   const messages: Record<string, [string, string]> = {
     AGENT_TOOLS_REQUIRED: [
       '请先在设置中启用或修复 Agent 编写工具。',
@@ -57,20 +56,20 @@ function knownError(locale: Locale, message: string) {
       'Sign in to Codex in your local terminal.',
     ],
     CODEX_UNSUPPORTED: [
-      '当前 CLI 版本不支持快速执行。',
-      'This CLI version does not support quick runs.',
+      '当前 CLI 版本不支持 AI 优化。',
+      'This CLI version does not support AI optimization.',
     ],
     CODEX_TIMEOUT: [
       '任务超过运行时间限制。',
       'The task reached its time limit.',
     ],
     CODEX_FAILED: [
-      'Codex 运行失败。检查本机 CLI，或在 Codex 中继续。',
-      'Codex failed. Check the local CLI or continue in Codex.',
+      'Codex 运行失败。请检查本机 CLI。',
+      'Codex failed. Check the local CLI.',
     ],
     CODEX_INVALID_EVENTS: [
-      '无法读取 Codex 的任务状态。可在 Codex 中继续。',
-      'VerdBoard could not read the task status. You can continue in Codex.',
+      '无法读取 Codex 的任务状态。',
+      'VerdBoard could not read the task status.',
     ],
     CODEX_INVALID_RESULT: [
       'Codex 返回的答复格式有误。可重新执行。',
@@ -84,18 +83,26 @@ function knownError(locale: Locale, message: string) {
       'Codex 输出过长。可缩小任务范围后重试。',
       'The Codex output was too large. Try a smaller task.',
     ],
+    OPTIMIZATION_EMPTY_SCOPE: [
+      '当前范围没有可优化的内容。',
+      'There is no optimizable content in this scope.',
+    ],
     TARGET_CHANGED: [
-      '原选区已变化。请重新选择，或移除选区。',
-      'The original selection changed. Select it again or remove it.',
+      '原内容已变化。请重新发起优化。',
+      'The original content changed. Start optimization again.',
     ],
     TARGET_UNAVAILABLE: [
-      '聚焦的文件或文件夹已不可用。请重新选择或清除聚焦范围。',
-      'The focused file or folder is unavailable. Select it again or clear focus.',
+      '所选文件或文件夹已不可用。请重新选择。',
+      'The selected file or folder is unavailable. Select it again.',
     ],
     WORKSPACE_CHANGED: ['当前工作区已切换。', 'The active workspace changed.'],
     SAVE_FAILED: [
       '工作区还有未保存的修改。',
       'The workspace has unsaved changes.',
+    ],
+    SAVE_UNCONFIRMED: [
+      '保存结果待确认。请重试保存。',
+      'The save is unconfirmed. Retry saving.',
     ],
     WORKSPACE_AGENT_BUSY: [
       '此工作区还有任务在运行。',
@@ -137,359 +144,271 @@ function previewFiles(entries: LocalAgentPreviewFile[]) {
   }));
 }
 
-export function WorkspaceAgentDialog({
-  open,
-  onClose,
+export function AgentHandoffDialog({
   locale,
-  workspaceName,
-  target,
-  agent,
-  onClearFocus,
-  onRemoveSelection,
-  session,
-  handle,
-  client,
-  prepare,
-  onSettings,
+  handoff,
+  onClose,
 }: {
-  open: boolean;
-  onClose(): void;
   locale: Locale;
-  workspaceName: string;
-  target?: AgentTarget;
-  agent: AgentId;
-  onClearFocus(): void;
-  onRemoveSelection(): void;
-  session: WorkspaceSession;
-  handle: WorkspaceHandle;
-  client?: LocalAgentClient;
-  prepare(task: string, target?: AgentTarget): Promise<PreparedAgentTask>;
-  onSettings(): void;
+  handoff: LocalAgentHandoff;
+  onClose(): void;
 }) {
   const t = (zh: string, en: string) => text(locale, zh, en);
-  const [draft, setDraft] = useState('');
-  const [id, setId] = useState<string>();
-  const [state, setState] = useState<LocalAgentState>();
-  const [preparedHandoff, setHandoff] = useState<{
-    target: AgentTarget | undefined;
-    result: LocalAgentHandoff;
-  }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [reviewId, setReviewId] = useState('');
-  const [loadedReview, setReview] = useState<{
-    requestId: string;
-    fileId: string;
-    result: LocalAgentReview;
-  }>();
-  const requestPending = useRef(false);
-  const runTarget = useRef<AgentTarget | undefined>(undefined);
-  const currentTarget =
-    id &&
-    (state?.state === 'running' ||
-      state?.state === 'applying' ||
-      state?.state === 'review' ||
-      state?.state === 'unconfirmed')
-      ? runTarget.current
-      : target;
-  const running = state?.state === 'running' || state?.state === 'applying';
-  const reviewing = state?.state === 'review' || state?.state === 'unconfirmed';
-  const handoff =
-    preparedHandoff?.target === target ? preparedHandoff?.result : undefined;
+  const [showPrompt, setShowPrompt] = useState(!handoff.url);
+  return (
+    <VmDialog
+      title={agentLaunchLabel(locale)}
+      closeLabel={t('关闭', 'Close')}
+      className="workspace-agent-dialog"
+      data-testid="workspace-agent-handoff"
+      onClose={onClose}
+      footer={
+        <>
+          {handoff.url && (
+            <a href={handoff.url}>{t('打开 Codex', 'Open Codex')}</a>
+          )}
+          <WorkspaceButton
+            onClick={() => {
+              if (navigator.clipboard)
+                void navigator.clipboard.writeText(handoff.prompt).then(
+                  () => setCopied(true),
+                  () => setShowPrompt(true),
+                );
+              else setShowPrompt(true);
+            }}
+          >
+            {t('复制上下文', 'Copy context')}
+          </WorkspaceButton>
+        </>
+      }
+    >
+      {showPrompt && (
+        <textarea
+          className="vm-input"
+          aria-label={t('上下文', 'Context')}
+          rows={6}
+          readOnly
+          value={handoff.prompt}
+        />
+      )}
+      <p role="status">
+        {copied
+          ? t('上下文已复制。', 'Context copied.')
+          : t(
+              '在 Codex 中补充任务并发送。',
+              'Add your instructions in Codex and send.',
+            )}
+      </p>
+    </VmDialog>
+  );
+}
+
+export interface OptimizationRun {
+  id: string;
+  fileId: string;
+  label: string;
+  session: WorkspaceSession;
+  handle: WorkspaceHandle;
+  client: LocalAgentClient;
+  started: Promise<{ target: LocalOptimizationTarget; state: LocalAgentState }>;
+}
+
+export function WorkspaceOptimizationDialog({
+  run,
+  locale,
+  onClose,
+  onSettings,
+  apply,
+}: {
+  run: OptimizationRun;
+  locale: Locale;
+  onClose(): void;
+  onSettings(): void;
+  apply(
+    target: LocalOptimizationTarget,
+    file: WorkspaceFile,
+    retry: boolean,
+  ): Promise<void>;
+}) {
+  const t = (zh: string, en: string) => text(locale, zh, en);
+  const [state, setState] = useState<LocalAgentState>({ state: 'running' });
+  const [review, setReview] = useState<LocalAgentReview>();
+  const [busy, setBusy] = useState(false);
+  const [saveUnconfirmed, setSaveUnconfirmed] = useState(false);
+  const [error, setError] = useState('');
+  const [disconnected, setDisconnected] = useState(false);
+  const pending = useRef(false);
+  const { id, fileId, client, session, handle } = run;
 
   useEffect(() => {
-    if (!client || !id || !running) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
+    const resolve = async (next: LocalAgentState) => {
+      if (!live) return;
+      setState(next);
+      setDisconnected(false);
+      if (next.state === 'running') {
+        timer = setTimeout(() => void poll(), 500);
+      } else if (next.state === 'review') {
+        try {
+          const result = await client.request(handle, {
+            type: 'review',
+            requestId: id,
+            fileId,
+          });
+          if (live && 'before' in result) setReview(result);
+          else if (live) setState({ state: 'missing' });
+        } catch (cause) {
+          if (live) setState({ state: 'failed', message: String(cause) });
+        }
+      }
+    };
     const poll = async () => {
       try {
         const result = await client.request(handle, {
           type: 'status',
           requestId: id,
         });
-        if (!live || !('state' in result)) return;
-        setState(result);
-        setError('');
-        if (result.state === 'applied') await session.syncFromHost();
-        if (result.state === 'running' || result.state === 'applying')
-          timer = setTimeout(() => void poll(), 750);
+        if (live && 'state' in result) await resolve(result);
       } catch {
         if (!live) return;
-        setError(
-          locale === 'zh'
-            ? '连接中断，正在查询原任务…'
-            : 'Connection interrupted. Checking the original task…',
-        );
+        setDisconnected(true);
         timer = setTimeout(() => void poll(), 1500);
       }
     };
-    timer = setTimeout(() => void poll(), 500);
+    void run.started.then(
+      ({ state: next }) => resolve(next),
+      (cause: unknown) => {
+        if (live) setState({ state: 'failed', message: String(cause) });
+      },
+    );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [client, handle, id, running, locale, session]);
+  }, [run, id, fileId, client, handle]);
 
-  const changes = state && 'changes' in state ? state.changes : undefined;
-  const chosen =
-    changes?.find((change) => change.fileId === reviewId) ?? changes?.[0];
-  const review =
-    loadedReview &&
-    loadedReview.requestId === id &&
-    loadedReview.fileId === chosen?.fileId
-      ? loadedReview.result
-      : undefined;
-  useEffect(() => {
-    if (!client || !id || !chosen || !open) return;
-    let live = true;
-    void client
-      .request(handle, { type: 'review', requestId: id, fileId: chosen.fileId })
-      .then(
-        (result) => {
-          if (live && 'before' in result)
-            setReview({ requestId: id, fileId: chosen.fileId, result });
-        },
-        (cause: unknown) => {
-          if (live) setError(knownError(locale, String(cause)));
-        },
-      );
-    return () => {
-      live = false;
-    };
-  }, [client, handle, id, chosen, open, locale]);
-
-  const run = async (action: () => Promise<void>) => {
-    if (requestPending.current) return;
-    requestPending.current = true;
+  const perform = async (action: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError('');
-    setCopied(false);
     try {
       await action();
     } catch (cause) {
-      setError(
-        knownError(
-          locale,
-          cause instanceof Error ? cause.message : String(cause),
-        ),
-      );
+      setError(knownAgentError(locale, String(cause)));
     } finally {
-      requestPending.current = false;
+      pending.current = false;
       setBusy(false);
     }
   };
-
-  const start = () =>
-    run(async () => {
-      if (!client) return;
-      const { request: task } = await prepare(draft, target);
-      const requestId = crypto.randomUUID();
-      runTarget.current = target;
-      setId(requestId);
-      setHandoff(undefined);
-      setReviewId('');
-      setState(undefined);
-      try {
-        const result = await client.request(handle, {
-          type: 'start',
-          requestId,
-          task,
-        });
-        if ('state' in result) setState(result);
-      } catch (cause) {
-        // If the response was lost, polling the same ID can recover the job.
-        setState(
-          cause instanceof TypeError
-            ? { state: 'running' }
-            : { state: 'failed', message: String(cause) },
-        );
-      }
-    });
-
-  const handoffTask = () =>
-    run(async () => {
-      const { request: task, focusPath } = await prepare(draft, target);
-      if (!client) {
-        const prompt = [
-          formatLocalAgentPrompt(task, focusPath),
-          'VerdBoard workspace: ' + workspaceName,
-        ].join('\n\n');
-        setHandoff({ target, result: { prompt } });
-        await navigator.clipboard.writeText(prompt);
-        setCopied(true);
-        return;
-      }
-      const result = await client.request(handle, { type: 'handoff', task });
-      if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
-      setHandoff({ target, result });
-      if (result.url && client.openHandoff)
-        await client.openHandoff(result.url);
-    });
-
-  const apply = () =>
-    run(async () => {
-      if (!client || !id || !state || !('transactionId' in state)) return;
-      await prepare(draft);
-      try {
-        const result = await client.request(handle, {
-          type: 'apply',
-          requestId: id,
-          transactionId: state.transactionId,
-        });
-        if ('state' in result) {
-          setState(result);
-          if (result.state === 'applied') await session.syncFromHost();
-        }
-      } catch (cause) {
-        if (!(cause instanceof TypeError)) throw cause;
-        setState({ ...state, state: 'applying' });
-      }
-    });
-
   const cancel = () =>
-    run(async () => {
-      if (!client || !id) return;
-      const result = await client.request(handle, {
-        type: 'cancel',
-        requestId: id,
-      });
-      if ('state' in result) setState(result);
+    perform(async () => {
+      if (
+        !saveUnconfirmed &&
+        (state.state === 'running' || state.state === 'review')
+      ) {
+        const started = await run.started.catch(() => undefined);
+        if (started)
+          await client.request(handle, { type: 'cancel', requestId: id });
+      }
+      onClose();
+    });
+  const confirm = () =>
+    perform(async () => {
+      const { target } = await run.started;
+      const file = review?.after.find(
+        (entry) => workspaceFileId(entry.file) === target.fileId,
+      )?.file;
+      if (!file) throw new Error('REVIEW_UNAVAILABLE');
+      try {
+        await apply(target, file, saveUnconfirmed);
+      } catch (cause) {
+        const message = String(cause);
+        if (/TARGET_CHANGED|TARGET_UNAVAILABLE/.test(message)) {
+          setState({ state: 'stale', message });
+          return;
+        }
+        setSaveUnconfirmed(message.includes('SAVE_UNCONFIRMED'));
+        throw cause;
+      }
+      onClose();
     });
 
-  if (!open) return null;
-  const reviewBlocksApply =
-    !review ||
-    !changes?.length ||
-    (state &&
-      'diagnostics' in state &&
-      state.diagnostics.some((item) => item.severity === 'error'));
   return (
     <VmDialog
-      title={agentLaunchLabel(locale)}
+      title={aiOptimizeLabel(locale)}
       closeLabel={t('关闭', 'Close')}
       className="workspace-agent-dialog"
-      onClose={onClose}
-      data-testid="workspace-agent-dialog"
+      data-testid="workspace-ai-optimization"
+      onClose={() => void cancel()}
       footer={
         <>
-          {running && id && client && state?.state === 'running' && (
-            <WorkspaceButton onClick={() => void cancel()} disabled={busy}>
+          {state.state === 'running' && (
+            <WorkspaceButton disabled={busy} onClick={() => void cancel()}>
               {t('取消任务', 'Cancel task')}
             </WorkspaceButton>
           )}
-          {!running && (
+          {state.state === 'review' && (
             <>
-              <WorkspaceButton
-                disabled={!draft.trim() || busy}
-                onClick={() => void handoffTask()}
-              >
-                {client
-                  ? t('在 Codex 中继续', 'Continue in Codex')
-                  : t('复制任务', 'Copy task')}
-              </WorkspaceButton>
-              {client && (
-                <WorkspaceButton
-                  intent="primary"
-                  disabled={!draft.trim() || busy}
-                  onClick={() => void start()}
-                >
-                  {t('快速执行', 'Run now')}
+              {!saveUnconfirmed && (
+                <WorkspaceButton disabled={busy} onClick={() => void cancel()}>
+                  {t('放弃建议', 'Discard proposal')}
                 </WorkspaceButton>
               )}
+              <WorkspaceButton
+                intent="primary"
+                disabled={busy || !review}
+                onClick={() => void confirm()}
+              >
+                {saveUnconfirmed
+                  ? t('重试保存', 'Retry save')
+                  : t('应用改动', 'Apply changes')}
+              </WorkspaceButton>
             </>
           )}
         </>
       }
     >
-      <p className="workspace-agent-target">
-        {workspaceName}
-        {' · '}
-        {agentNames[agent]}
-      </p>
-      {currentTarget && (
-        <section className="workspace-agent-selection">
-          <p>
-            {t('聚焦范围', 'Focus')} · {currentTarget.label}
-          </p>
-          <WorkspaceButton
-            onClick={onClearFocus}
-            disabled={busy || running || reviewing}
-          >
-            {t('清除聚焦范围', 'Clear focus')}
-          </WorkspaceButton>
-        </section>
-      )}
-      {currentTarget?.kind === 'file' &&
-        (currentTarget.text || !!currentTarget.cellIds?.length) && (
-          <section className="workspace-agent-selection">
-            <p>
-              {currentTarget.text ||
-                t('已选元素 ', 'Selected elements ') +
-                  currentTarget.cellIds?.length}
-            </p>
-            <WorkspaceButton
-              onClick={onRemoveSelection}
-              disabled={busy || running || reviewing}
-            >
-              {t('移除选区', 'Remove selection')}
-            </WorkspaceButton>
-          </section>
-        )}
-      <label className="workspace-agent-task">
-        {t('任务', 'Task')}
-        <textarea
-          className="vm-input"
-          rows={4}
-          maxLength={4000}
-          value={draft}
-          disabled={running || busy}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setHandoff(undefined);
-          }}
-        />
-      </label>
-      {running && (
-        <p role="status">{t('Codex 正在运行…', 'Codex is running…')}</p>
-      )}
-      {state?.state === 'cancelled' && (
-        <p role="status">{t('任务已取消。', 'Task cancelled.')}</p>
-      )}
-      {state?.state === 'missing' && (
+      <p>{run.label}</p>
+      {state.state === 'running' && (
         <p role="status">
+          {disconnected
+            ? t(
+                '连接中断，正在查询原任务…',
+                'Connection interrupted. Checking the original task…',
+              )
+            : t('正在优化…', 'Optimizing…')}
+        </p>
+      )}
+      {state.state === 'answer' && (
+        <p role="status">{t('没有建议改动。', 'No changes suggested.')}</p>
+      )}
+      {state.state === 'missing' && (
+        <p role="alert">
           {t(
-            '原任务已失效。可重新发起。',
-            'The original task expired. You can start again.',
+            '原任务已失效。请重新发起优化。',
+            'The task expired. Start optimization again.',
           )}
         </p>
       )}
-      {state?.state === 'applied' && (
-        <p role="status">{t('改动已应用。', 'Changes applied.')}</p>
+      {(state.state === 'failed' || state.state === 'stale') && (
+        <p role="alert">{knownAgentError(locale, state.message)}</p>
       )}
-      {(state?.state === 'failed' || state?.state === 'stale') && (
-        <p role="alert">
-          {state.state === 'stale'
-            ? t(
-                '工作区已变化。请重新生成修改。',
-                'The workspace changed. Generate a new proposal.',
-              )
-            : knownError(locale, state.message)}
-        </p>
-      )}
-      {state?.state === 'failed' &&
+      {state.state === 'failed' &&
         state.message.includes('AGENT_TOOLS_REQUIRED') && (
           <WorkspaceButton onClick={onSettings}>
             {t('打开 Agent 设置', 'Open Agent settings')}
           </WorkspaceButton>
         )}
-      {state?.state === 'failed' &&
+      {state.state === 'failed' &&
         /CODEX_NOT_FOUND|CODEX_UNSUPPORTED/.test(state.message) &&
-        client?.chooseExecutable && (
+        client.chooseExecutable && (
           <WorkspaceButton
             onClick={() =>
-              void run(async () => {
-                await client.chooseExecutable?.();
+              void perform(async () => {
+                if (await client.chooseExecutable?.()) onClose();
               })
             }
           >
@@ -497,105 +416,28 @@ export function WorkspaceAgentDialog({
           </WorkspaceButton>
         )}
       {error && <p role="alert">{error}</p>}
-      {handoff && (
-        <div className="workspace-agent-handoff">
-          {handoff.url && !client?.openHandoff && (
-            <a href={handoff.url}>{t('打开 Codex', 'Open Codex')}</a>
-          )}
-          <WorkspaceButton
-            onClick={() =>
-              void run(async () => {
-                await navigator.clipboard.writeText(handoff.prompt);
-                setCopied(true);
-              })
-            }
-          >
-            {t('复制任务', 'Copy task')}
-          </WorkspaceButton>
-        </div>
+      {'answer' in state && state.answer && (
+        <p className="workspace-agent-answer">{state.answer}</p>
       )}
-      {copied && <p role="status">{t('任务已复制。', 'Task copied.')}</p>}
-      {state && 'answer' in state && state.answer && (
-        <section className="workspace-agent-answer">{state.answer}</section>
-      )}
-      {state && 'diagnostics' in state && !!state.diagnostics.length && (
-        <ul>
-          {state.diagnostics.map((item, index) => (
-            <li key={index}>
-              {item.severity} · {item.path && item.path + ' · '}
-              {item.message}
-            </li>
+      {state.state === 'review' && review && (
+        <div className="workspace-agent-versions">
+          {(['before', 'after'] as const).map((side) => (
+            <section key={side}>
+              <h3>
+                {side === 'before'
+                  ? t('修改前', 'Before')
+                  : t('修改后', 'After')}
+              </h3>
+              <ContentVersionPreview
+                session={session}
+                files={previewFiles(review[side])}
+                versionId={id + '-' + side}
+                fileId={fileId}
+                locale={locale}
+              />
+            </section>
           ))}
-        </ul>
-      )}
-      {chosen && state?.state !== 'applied' && (
-        <section className="workspace-agent-review">
-          <label>
-            {t('审阅文件', 'Review file')}
-            <select
-              className="vm-input"
-              value={chosen.fileId}
-              onChange={(event) => setReviewId(event.target.value)}
-            >
-              {changes?.map((change) => (
-                <option key={change.fileId} value={change.fileId}>
-                  {change.beforePath === change.afterPath
-                    ? change.afterPath
-                    : [
-                        change.beforePath ?? t('新增', 'New'),
-                        change.afterPath ?? t('移除', 'Removed'),
-                      ].join(' → ')}
-                </option>
-              ))}
-            </select>
-          </label>
-          {review && (
-            <div className="workspace-agent-versions">
-              {(['before', 'after'] as const).map((side) => (
-                <section key={side}>
-                  <h3>
-                    {side === 'before'
-                      ? t('修改前', 'Before')
-                      : t('修改后', 'After')}
-                  </h3>
-                  {review[side].length ? (
-                    <ContentVersionPreview
-                      key={chosen.fileId}
-                      session={session}
-                      files={previewFiles(review[side])}
-                      versionId={id + '-' + side}
-                      fileId={chosen.fileId}
-                      locale={locale}
-                    />
-                  ) : (
-                    <p>
-                      {t('此版本没有该文件。', 'This version has no file.')}
-                    </p>
-                  )}
-                </section>
-              ))}
-            </div>
-          )}
-          {state?.state === 'unconfirmed' && (
-            <p role="alert">
-              {t('写入结果待确认。', 'The commit outcome is unconfirmed.')}
-            </p>
-          )}
-          <WorkspaceButton
-            intent="primary"
-            disabled={busy || running || !!reviewBlocksApply}
-            onClick={() => void apply()}
-          >
-            {state?.state === 'unconfirmed'
-              ? t('确认原事务', 'Confirm original transaction')
-              : t('应用改动', 'Apply changes')}
-          </WorkspaceButton>
-          {state?.state === 'review' && (
-            <WorkspaceButton disabled={busy} onClick={() => void cancel()}>
-              {t('放弃建议', 'Discard proposal')}
-            </WorkspaceButton>
-          )}
-        </section>
+        </div>
       )}
     </VmDialog>
   );

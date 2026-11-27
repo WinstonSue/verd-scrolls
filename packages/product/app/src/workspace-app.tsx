@@ -44,10 +44,9 @@ import {
 import { readOrganization } from '@sue/verd-board-workspace';
 import { searchRevision, type SearchHit } from './management/search';
 import {
-  agentLaunchLabel,
+  aiOptimizeLabel,
   readDefaultAgent,
   useInteractionPreferences,
-  type AgentId,
 } from '@sue/verd-board-ui';
 import {
   FrameAutoCalculationProvider,
@@ -59,8 +58,11 @@ import {
 } from './workspace-content-boundary';
 import { WorkspaceDocumentPage } from './workspace-document-page';
 import {
-  WorkspaceAgentDialog,
+  AgentHandoffDialog,
+  WorkspaceOptimizationDialog,
+  knownAgentError,
   type AgentTarget,
+  type OptimizationRun,
   type PreparedAgentTask,
 } from './documents/workspace-agent-dialog';
 import {
@@ -230,6 +232,11 @@ import {
   type WorkspaceSession,
   type WorkspaceSessionSnapshot,
   type LocalAgentClient,
+  type LocalAgentHandoff,
+  type LocalOptimizationScope,
+  type LocalOptimizationTarget,
+  type WorkspaceFile,
+  formatLocalAgentPrompt,
 } from '@sue/verd-board-workspace';
 
 export interface WorkspaceAppProps {
@@ -362,12 +369,12 @@ function WorkspaceAppShell({
   const [session, setSession] = useState<WorkspaceSession | null>(null);
   const workspaceReadonly = session?.getState().readonly === true;
   const readonly = presentationReadonly || workspaceReadonly;
-  const [agentDraft, setAgentDraft] = useState<{
+  const [agentHandoff, setAgentHandoff] = useState<{
     session: WorkspaceSession;
-    open: boolean;
-    agent: AgentId;
-    target?: AgentTarget;
+    handoff: LocalAgentHandoff;
   }>();
+  const handoffPending = useRef(false);
+  const [optimization, setOptimization] = useState<OptimizationRun>();
   const settingsFlush = useRef<(() => Promise<boolean>) | null>(null);
   const registerSettingsFlush = useCallback(
     (flush: (() => Promise<boolean>) | null) => {
@@ -1319,6 +1326,8 @@ function WorkspaceAppShell({
       referenceScrollRef.current.clear();
       setFailedPath(null);
       setOrdinaryResource(null);
+      setAgentHandoff(undefined);
+      setOptimization(undefined);
       setSettingsView(null);
       setPlaceTarget(null);
       setPickerFileId(null);
@@ -2665,6 +2674,13 @@ function WorkspaceAppShell({
         }}
       />
     );
+  const workspaceLoading = (
+    <div className="workspace-loading" role="status">
+      <LoaderCircle strokeWidth={1.75} size={24} aria-hidden />
+      <span>{locale === 'zh' ? '正在打开工作区…' : 'Opening workspace…'}</span>
+    </div>
+  );
+  if (productPage === 'loading') return workspaceLoading;
   if (productNavigation && (!session || !snapshot))
     return (
       <div className="product-shell" style={workspaceDesign}>
@@ -2682,9 +2698,7 @@ function WorkspaceAppShell({
               <p>{error}</p>
             </div>
           )}
-          {productView ?? (
-            <p role="status">{locale === 'zh' ? '正在打开…' : 'Opening…'}</p>
-          )}
+          {productView}
           {productDialog}
         </main>
       </div>
@@ -2767,15 +2781,7 @@ function WorkspaceAppShell({
         </div>
       </div>
     );
-  if (!session || !snapshot)
-    return (
-      <div className="workspace-loading">
-        <LoaderCircle strokeWidth={1.75} size={24} aria-hidden />
-        <span>
-          {locale === 'zh' ? '正在打开工作区…' : 'Opening workspace…'}
-        </span>
-      </div>
-    );
+  if (!session || !snapshot) return workspaceLoading;
 
   const files = snapshot.files;
   const documents = snapshot.documents;
@@ -3491,9 +3497,6 @@ function WorkspaceAppShell({
           : (focus?.fileId ??
             origin?.fileId ??
             (inFile ? state.session.activeTabId : null));
-    const entry = id
-      ? (state.documents.get(id) ?? state.files.get(id))
-      : undefined;
     const doc = id ? documentControllers.current.get(id) : undefined;
     const text =
       selection?.text ??
@@ -3501,22 +3504,18 @@ function WorkspaceAppShell({
     const cellIds =
       selection?.cellIds ??
       (origin?.kind === 'canvas' ? origin.selection.ids : undefined);
-    setAgentDraft({
-      session,
-      open: true,
-      agent: readDefaultAgent(),
-      target: id
+    void handoffAgent(
+      id
         ? {
             kind: 'file',
             fileId: id,
-            label: entry?.path ?? id,
             text: text || undefined,
             cellIds: cellIds?.length ? [...cellIds] : undefined,
             documentContent:
               text && doc ? doc.getDocument().content : undefined,
           }
         : undefined,
-    });
+    );
   };
   const openAgentForPath = (kind: 'folder' | 'resource', path: unknown) => {
     if (typeof path !== 'string') return;
@@ -3530,10 +3529,8 @@ function WorkspaceAppShell({
         ? entry.folderId
         : undefined;
     const target: AgentTarget =
-      kind === 'folder'
-        ? { kind, path, label: path, folderId }
-        : { kind, path, label: path };
-    setAgentDraft({ session, open: true, agent: readDefaultAgent(), target });
+      kind === 'folder' ? { kind, path, folderId } : { kind, path };
+    void handoffAgent(target);
   };
   const prepareAgentTask = async (
     task: string,
@@ -3619,6 +3616,166 @@ function WorkspaceAppShell({
       },
       focusPath: entry.path,
     };
+  };
+  const handoffAgent = async (target?: AgentTarget) => {
+    const active = activeWorkspace.current;
+    if (!active || handoffPending.current) return;
+    handoffPending.current = true;
+    setAgentHandoff(undefined);
+    try {
+      const { request, focusPath } = await prepareAgentTask(
+        locale === 'zh'
+          ? '基于以下 VerdBoard 上下文处理我接下来描述的任务。'
+          : 'Use the following VerdBoard context for the task I describe next.',
+        target,
+      );
+      if (!localAgent || readDefaultAgent() !== 'codex') {
+        const prompt =
+          formatLocalAgentPrompt(request, focusPath) +
+          '\n\nVerdBoard workspace: ' +
+          workspaceName;
+        try {
+          if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+          await navigator.clipboard.writeText(prompt);
+          notify(
+            locale === 'zh' ? '已复制 Agent 上下文' : 'Agent context copied',
+          );
+        } catch {
+          if (activeWorkspace.current === active)
+            setAgentHandoff({ session: active.session, handoff: { prompt } });
+        }
+        return;
+      }
+      const result = await localAgent.request(active.handle, {
+        type: 'handoff',
+        task: request,
+      });
+      if (activeWorkspace.current !== active || switchingRef.current) return;
+      if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
+      if (result.url && localAgent.openHandoff) {
+        try {
+          await localAgent.openHandoff(result.url);
+          return;
+        } catch {
+          // Keep the generated context available when the protocol handler fails.
+        }
+      }
+      setAgentHandoff({ session: active.session, handoff: result });
+      if (result.url && !localAgent.openHandoff) {
+        try {
+          window.open(result.url, '_self');
+        } catch {
+          // The browser may require the user to click the fallback link.
+        }
+      }
+    } catch (cause) {
+      if (activeWorkspace.current === active)
+        notify(knownAgentError(locale, String(cause)), 'error');
+    } finally {
+      handoffPending.current = false;
+    }
+  };
+  const optimize = (fileId: string, scope: LocalOptimizationScope) => {
+    const active = activeWorkspace.current;
+    if (
+      !localAgent ||
+      !active ||
+      readonly ||
+      switchingRef.current ||
+      optimization?.session === session
+    )
+      return;
+    const state = session.getState();
+    const entry = state.documents.get(fileId) ?? state.files.get(fileId);
+    if (!entry || state.readonly || state.mutationsPaused) return;
+    const client = localAgent;
+    const id = crypto.randomUUID();
+    const selectedDocument =
+      scope.kind === 'document' && scope.range
+        ? documentControllers.current.get(fileId)?.getDocument().content
+        : undefined;
+    const started = (async () => {
+      const { request } = await prepareAgentTask(aiOptimizeLabel(locale), {
+        kind: 'file',
+        fileId,
+        cellIds: scope.kind === 'nodes' ? scope.ids : undefined,
+        documentContent: selectedDocument,
+      });
+      const target = request.target;
+      if (!target || !('fileId' in target) || !target.version)
+        throw new Error('TARGET_CHANGED');
+      const input: LocalOptimizationTarget = {
+        ...scope,
+        fileId,
+        version: target.version,
+      };
+      try {
+        const result = await client.request(active.handle, {
+          type: 'optimize',
+          requestId: id,
+          target: input,
+          locale,
+        });
+        return {
+          target: input,
+          state: 'state' in result ? result : { state: 'missing' as const },
+        };
+      } catch (cause) {
+        if (!(cause instanceof TypeError)) throw cause;
+        return { target: input, state: { state: 'running' as const } };
+      }
+    })();
+    void started.catch(() => {});
+    setOptimization({
+      id,
+      fileId,
+      label: entry.path,
+      session,
+      handle: active.handle,
+      client,
+      started,
+    });
+  };
+  const applyOptimization = async (
+    target: LocalOptimizationTarget,
+    file: WorkspaceFile,
+    retry: boolean,
+  ) => {
+    if (retry) {
+      if (activeWorkspace.current?.session !== session || switchingRef.current)
+        throw new Error('WORKSPACE_CHANGED');
+      if (await session.flush()) return;
+      if (session.getState().mutationsPaused)
+        throw new Error('SAVE_UNCONFIRMED');
+      await session.syncFromHost();
+      const state = session.getState();
+      const entry =
+        state.documents.get(target.fileId) ?? state.files.get(target.fileId);
+      if (JSON.stringify(entry?.file) === JSON.stringify(file)) return;
+      throw new Error(
+        entry?.version === target.version ? 'SAVE_FAILED' : 'TARGET_CHANGED',
+      );
+    }
+    const { request } = await prepareAgentTask(aiOptimizeLabel(locale), {
+      kind: 'file',
+      fileId: target.fileId,
+    });
+    if (
+      !request.target ||
+      !('fileId' in request.target) ||
+      request.target.version !== target.version
+    )
+      throw new Error('TARGET_CHANGED');
+    const result = await session.apply({
+      type: 'file',
+      file,
+      expectedVersion: target.version,
+      label: aiOptimizeLabel(locale),
+    });
+    if (!result.ok)
+      throw new Error(
+        result.diagnostics.map((item) => item.message).join(', '),
+      );
   };
   const requestWorkspaceSearch = (detail: WorkspaceSearchRequest) => {
     workspaceContent.current
@@ -4835,16 +4992,25 @@ function WorkspaceAppShell({
                                               fileId: tab.fileId,
                                               page: true,
                                             }),
-                                    selectionAction: readonly
-                                      ? undefined
-                                      : {
-                                          label: agentLaunchLabel(locale),
-                                          select: (text) =>
-                                            openAgent(
-                                              { fileId: tab.fileId },
-                                              { text },
-                                            ),
-                                        },
+                                    onOptimize:
+                                      presenting || readonly || !localAgent
+                                        ? undefined
+                                        : () =>
+                                            optimize(tab.fileId, {
+                                              kind: 'document',
+                                            }),
+                                    selectionAction:
+                                      presenting || readonly || !localAgent
+                                        ? undefined
+                                        : {
+                                            label: aiOptimizeLabel(locale),
+                                            icon: 'sparkles',
+                                            select: (_text, range) =>
+                                              optimize(tab.fileId, {
+                                                kind: 'document',
+                                                range,
+                                              }),
+                                          },
                                     linkActivation: presenting
                                       ? 'click'
                                       : linkActivation,
@@ -5008,6 +5174,21 @@ function WorkspaceAppShell({
                                     ? undefined
                                     : (fileId, cellIds) =>
                                         openAgent({ fileId }, { cellIds })
+                                }
+                                onOptimizeNodes={
+                                  readonly || !localAgent
+                                    ? undefined
+                                    : (fileId, ids) =>
+                                        optimize(fileId, { kind: 'nodes', ids })
+                                }
+                                onOptimizeLayout={
+                                  readonly || !localAgent
+                                    ? undefined
+                                    : (fileId, selection) =>
+                                        optimize(fileId, {
+                                          kind: 'layout',
+                                          selection,
+                                        })
                                 }
                                 frameId={tab.fileId}
                                 onChange={onChange(tab.fileId)}
@@ -5497,39 +5678,26 @@ function WorkspaceAppShell({
                 onClose={() => setOrdinaryResource(null)}
               />
             )}
-            {agentDraft?.session === session && activeWorkspace.current && (
-              <WorkspaceAgentDialog
-                open={agentDraft.open}
-                onClose={() => setAgentDraft({ ...agentDraft, open: false })}
+            {agentHandoff?.session === session && (
+              <AgentHandoffDialog
                 locale={locale}
-                workspaceName={workspaceName}
-                target={agentDraft.target}
-                agent={agentDraft.agent}
-                onClearFocus={() =>
-                  setAgentDraft({ ...agentDraft, target: undefined })
+                handoff={agentHandoff.handoff}
+                onClose={() => setAgentHandoff(undefined)}
+              />
+            )}
+            {optimization?.session === session && (
+              <WorkspaceOptimizationDialog
+                key={optimization.id}
+                run={optimization}
+                locale={locale}
+                apply={applyOptimization}
+                onClose={() =>
+                  setOptimization((current) =>
+                    current?.id === optimization.id ? undefined : current,
+                  )
                 }
-                onRemoveSelection={() => {
-                  const target = agentDraft.target;
-                  if (target?.kind === 'file')
-                    setAgentDraft({
-                      ...agentDraft,
-                      target: {
-                        kind: 'file',
-                        fileId: target.fileId,
-                        label: target.label,
-                      },
-                    });
-                }}
-                session={session}
-                handle={activeWorkspace.current.handle}
-                client={
-                  !readonly && agentDraft.agent === 'codex'
-                    ? localAgent
-                    : undefined
-                }
-                prepare={prepareAgentTask}
                 onSettings={() => {
-                  setAgentDraft({ ...agentDraft, open: false });
+                  setOptimization(undefined);
                   openSettings('workspace.data');
                 }}
               />

@@ -1,5 +1,15 @@
 # @sue/board-react-mind
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @sue/board-core@0.2.1
+  - @sue/board-react-text@0.2.1
+  - @sue/board-mind@0.2.1
+  - @sue/board-react@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

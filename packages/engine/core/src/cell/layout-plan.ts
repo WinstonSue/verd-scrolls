@@ -52,6 +52,69 @@ export interface CellArrangementScope {
   kind: 'frame' | 'group' | 'selection';
 }
 
+export interface CellLayoutPosition {
+  id: CellId;
+  x: number;
+  y: number;
+}
+
+export function collectLayoutPlacementBlocks(
+  store: CellStore,
+  selection: CellSelection,
+  registry: CellRegistry,
+) {
+  const scope = resolveCellArrangementScope(store, selection);
+  if (!scope.ids.length) return [];
+  const policy = geometryPolicyFor(store, scope.frameId, registry);
+  const fixed = new Set(
+    policy.fixedNodeIds?.({
+      store,
+      frameId: scope.frameId,
+      selection,
+      style: policy.defaultStyle ?? 'relationships',
+      registry,
+      spacing: geometrySpacingFor(policy),
+      expansion: 1,
+    }),
+  );
+  const blocks = collectArrangementBlocks(
+    store,
+    scope.frameId,
+    scope.ids,
+    registry,
+  );
+  const scopeMembers = new Set(blocks.flatMap((block) => block.members));
+  const eligible = blocks.flatMap((block) => {
+    const members = new Set(block.members);
+    for (const id of members) {
+      const cell = store.cells[id];
+      const util = cell && registry.get(cell.kind);
+      if (util?.moveMembers)
+        util.members?.(cell).forEach((member) => members.add(member));
+    }
+    if (
+      block.locked ||
+      groupAncestors(store, block.id).some((id) => store.cells[id]?.hidden) ||
+      [...members].some(
+        (id) =>
+          !scopeMembers.has(id) ||
+          fixed.has(id) ||
+          !store.cells[id] ||
+          store.cells[id].hidden ||
+          store.cells[id].locked ||
+          lockedByAncestor(store, id) ||
+          registry.get(store.cells[id].kind)?.translateable === false,
+      )
+    )
+      return [];
+    return [{ ...block, members: [...members] }];
+  });
+  const nested = new Set(
+    eligible.flatMap((block) => block.members.filter((id) => id !== block.id)),
+  );
+  return eligible.filter((block) => !nested.has(block.id));
+}
+
 /** Tentative geometry may exceed a container while that container is being grown.
  * This is never a transaction candidate: the complete result is validated below. */
 function layoutPreview(
@@ -372,7 +435,11 @@ export function planGeometryLayout(
   selection: CellSelection,
   style: CellLayoutStyle,
   registry: CellRegistry = createCellRegistry(),
-  options: { automatic?: boolean; maxAttempts?: number } = {},
+  options: {
+    automatic?: boolean;
+    maxAttempts?: number;
+    positions?: readonly CellLayoutPosition[];
+  } = {},
 ): GeometryPlanResult {
   const scope = resolveCellArrangementScope(store, selection);
   const policy = geometryPolicyFor(store, scope.frameId, registry);
@@ -394,9 +461,19 @@ export function planGeometryLayout(
       ],
     };
   const edgeIds = arrangementEdgeIds(store, selection);
+  const supplied = options.positions;
+  const placementBlocks = supplied
+    ? collectLayoutPlacementBlocks(store, selection, registry)
+    : [];
+  const placementOwners = new Map(
+    placementBlocks.flatMap((block) =>
+      block.members.map((id) => [id, block.id] as const),
+    ),
+  );
   if (
     !scope.ids.length ||
-    (policy.nodeLayout === 'core' &&
+    (!supplied &&
+      policy.nodeLayout === 'core' &&
       collectArrangementBlocks(
         store,
         scope.frameId,
@@ -421,7 +498,9 @@ export function planGeometryLayout(
     (Math.max(0, ...degree.values()) * baseSpacing.laneGap) /
       baseSpacing.nodeGap,
   );
-  const attempts = Math.max(1, Math.min(8, options.maxAttempts ?? 6));
+  const attempts = supplied
+    ? 1
+    : Math.max(1, Math.min(8, options.maxAttempts ?? 6));
   for (let attempt = 0; attempt < attempts; attempt++) {
     const expansion = demand * 2 ** attempt;
     const context = {
@@ -438,19 +517,46 @@ export function planGeometryLayout(
       return { status: 'blocked', operations: [], diagnostics: [...invalid] };
     const fixedIds = new Set(policy.fixedNodeIds?.(context) ?? []);
     try {
-      const placement =
-        policy.planLayout?.(context) ??
-        planNodeLayout(
-          store,
-          selection,
-          style,
-          registry,
-          context.spacing.nodeGap,
-          context.spacing.rankGap,
-          true,
-        );
+      const placedIds = new Set<CellId>();
+      const placement = supplied
+        ? supplied.flatMap(({ id, x, y }) => {
+            const block = placementBlocks.find((item) => item.id === id);
+            if (
+              !block ||
+              placedIds.has(id) ||
+              ![x, y].every((value) => Number.isSafeInteger(Math.round(value)))
+            )
+              throw new Error('Invalid layout position');
+            placedIds.add(id);
+            const dx = Math.round(x - block.bounds.x);
+            const dy = Math.round(y - block.bounds.y);
+            if (!dx && !dy) return [];
+            const moves = translateCellSelection(
+              store,
+              [id],
+              [dx, dy],
+              registry,
+              { preserveMembership: true },
+            );
+            if (!moves.length) throw new Error('Invalid layout position');
+            return moves;
+          })
+        : (policy.planLayout?.(context) ??
+          planNodeLayout(
+            store,
+            selection,
+            style,
+            registry,
+            context.spacing.nodeGap,
+            context.spacing.rankGap,
+            true,
+          ));
+      if (supplied && !placement.length)
+        return { status: 'success', operations: [], diagnostics: [] };
       let candidate = layoutPreview(store, placement);
-      const units = policy.resolveLayoutUnits?.(context) ?? [];
+      const units = supplied
+        ? []
+        : (policy.resolveLayoutUnits?.(context) ?? []);
       const scopedBlocks = collectArrangementBlocks(
         store,
         scope.frameId,
@@ -462,6 +568,7 @@ export function planGeometryLayout(
       }));
       // Move only scoped, unlocked blocks to a roomy corridor when local retries fail.
       if (
+        !supplied &&
         attempt === attempts - 1 &&
         !frameLanes(store, scope.frameId, registry).length
       ) {
@@ -596,6 +703,23 @@ export function planGeometryLayout(
           .map((id) => ({ type: 'replace_cell', cell: candidate.cells[id] })),
         registry,
       );
+      if (supplied) {
+        const scopedEdges = new Set(edgeIds);
+        for (const cell of Object.values(candidate.cells)) {
+          if (JSON.stringify(cell) === JSON.stringify(store.cells[cell.id]))
+            continue;
+          if (
+            isEdgeCell(cell) &&
+            scopedEdges.has(cell.id) &&
+            !cell.locked &&
+            !lockedByAncestor(store, cell.id)
+          )
+            continue;
+          const owner = placementOwners.get(cell.id);
+          if (!owner || !placedIds.has(owner))
+            throw new Error('Layout affects an object outside its scope');
+        }
+      }
       for (const id of fixedIds)
         if (
           JSON.stringify(
@@ -638,9 +762,12 @@ export function planGeometryLayout(
           const b = byId.get(id)!;
           if (a.id === b.id || (movedIds.has(b.id) && a.id >= b.id)) continue;
           if (
-            ancestors.some((owner) =>
-              hierarchy.groupAncestors(b.id).includes(owner),
-            )
+            supplied
+              ? placementOwners.has(a.id) &&
+                placementOwners.get(a.id) === placementOwners.get(b.id)
+              : ancestors.some((owner) =>
+                  hierarchy.groupAncestors(b.id).includes(owner),
+                )
           )
             continue;
           if (
@@ -690,7 +817,9 @@ export function planGeometryLayout(
     operations: [],
     diagnostics: diagnostics.map((d) => ({
       ...d,
-      message: `${d.message} Placement/routing retry budget exhausted; check fixed objects and scope constraints.`,
+      message: supplied
+        ? d.message
+        : `${d.message} Placement/routing retry budget exhausted; check fixed objects and scope constraints.`,
     })),
   };
 }

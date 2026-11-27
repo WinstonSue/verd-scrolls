@@ -96,6 +96,9 @@ type ExternalHost = Awaited<ReturnType<typeof createExternalFileHost>>;
 interface WindowRecord {
   window: BrowserWindow;
   external?: ExternalHost;
+  quickDocument?: ExternalHost;
+  fileSubscriptions: Map<string, () => void>;
+  rendererGeneration: number;
   handles: Set<string>;
   activeHandle?: string;
   pendingWorkspaceFile?: {
@@ -486,16 +489,21 @@ async function findCanvasWorkspace(source: string) {
   return workspaceManager.findFileOwner(source, root || undefined);
 }
 
-function enqueueFileOperation<T>(task: () => Promise<T>): Promise<T> {
+function enqueueFileOperation<T>(task: () => T | Promise<T>): Promise<T> {
   const result = fileQueue.then(task, task);
   fileQueue = result.catch(() => {});
   return result;
 }
 
-function externalWindow(source: string) {
+function independentEditorWindow(source: string) {
   return [...windows.values()].find(
-    (record) => record.external?.source === source,
+    (record) => (record.external ?? record.quickDocument)?.source === source,
   );
+}
+
+function releaseFileSubscriptions(record: WindowRecord) {
+  record.fileSubscriptions.forEach((unsubscribe) => unsubscribe());
+  record.fileSubscriptions.clear();
 }
 
 async function openWorkspaceFile(target: Omit<WorkspaceFileOpenTarget, 'id'>) {
@@ -538,7 +546,7 @@ function openDesktopFiles(paths: string[], fallback = false) {
           continue;
         }
         await builtinUpdater.assertWritableLocation(source);
-        const existing = externalWindow(source);
+        const existing = independentEditorWindow(source);
         if (existing) focusWindow(existing.window);
         else
           createWindow(
@@ -653,9 +661,12 @@ async function renameIndependentFile(
   stem: string,
   paused?: WindowRecord,
 ) {
-  const record = externalWindow(source);
+  const record = independentEditorWindow(source);
+  if (record?.quickDocument && record !== paused)
+    throw new Error('请在新建文档弹窗内重命名文件');
   const external =
     record?.external ??
+    record?.quickDocument ??
     (await createExternalFileHost(source, externalStateRoot()));
   if (record?.closeAfterFlush || record?.pendingQuit || quitting)
     throw new Error('编辑器正在处理另一项操作，请稍后重试');
@@ -663,7 +674,7 @@ async function renameIndependentFile(
   if (record) record.renaming = true;
   try {
     const name = await external.rename(stem);
-    if (record) {
+    if (record?.external) {
       updateExternalWindowTitle(record);
       record.window.webContents.send('files:renamed', name);
     }
@@ -731,6 +742,36 @@ async function createDesktopFile(kind: unknown) {
   return path.basename(filename);
 }
 
+function createQuickDocument(record: WindowRecord) {
+  const generation = record.rendererGeneration;
+  const verifyEditor = () => {
+    if (
+      quitting ||
+      record.pendingQuit ||
+      record.window.isDestroyed() ||
+      record.window !== mainWindow ||
+      generation !== record.rendererGeneration
+    )
+      throw new Error('主窗口暂时无法新建文档');
+  };
+  return enqueueFileOperation(async () => {
+    verifyEditor();
+    if (record.quickDocument) throw new Error('请先关闭当前文档');
+    const root = quickEditRoot();
+    await builtinUpdater.assertWritableLocation(root);
+    const source = await createQuickEditFile(root, 'document');
+    notifyIndependentFiles();
+    const external = await createExternalFileHost(
+      source,
+      externalStateRoot(),
+      await realpath(root),
+    );
+    verifyEditor();
+    record.quickDocument = external;
+    return external.binding;
+  });
+}
+
 async function revealQuickEditDirectory(relative = '') {
   if (relative === '') {
     await builtinUpdater.assertWritableLocation(quickEditRoot());
@@ -774,7 +815,7 @@ function installTray() {
       Menu.buildFromTemplate([
         {
           id: 'tray-new-document',
-          label: '新建文件',
+          label: '新建文档',
           click: create('document'),
         },
         {
@@ -892,9 +933,14 @@ app.on('second-instance', (_event, argv, workingDirectory) => {
 });
 
 function registerExternalFileIpc() {
-  const externalFor = (event: Electron.IpcMainInvokeEvent) => {
-    const external = windows.get(event.sender.id)?.external;
-    if (!external) throw new Error('Not an external file window');
+  const externalForKey = (record: WindowRecord, key?: string) => {
+    if (key === undefined) return record.external;
+    const editor = record.external ?? record.quickDocument;
+    return editor?.binding.handle.key === key ? editor : undefined;
+  };
+  const externalFor = (event: Electron.IpcMainInvokeEvent, key?: string) => {
+    const external = externalForKey(windows.get(event.sender.id)!, key);
+    if (!external) throw new Error('Unknown external file handle');
     return external;
   };
   handleTrusted(
@@ -906,6 +952,21 @@ function registerExternalFileIpc() {
   );
   handleTrusted('files:create', (_event, kind: unknown) =>
     createDesktopFile(kind),
+  );
+  handleTrusted('files:create-quick-document', (event) =>
+    createQuickDocument(windows.get(event.sender.id)!),
+  );
+  handleTrusted('files:release-quick-document', (event, key: string) =>
+    enqueueFileOperation(() => {
+      const record = windows.get(event.sender.id);
+      if (
+        !record?.quickDocument ||
+        record.quickDocument.binding.handle.key !== key
+      )
+        throw new Error('Unknown external file handle');
+      record.quickDocument = undefined;
+      releaseFileSubscriptions(record);
+    }),
   );
   handleTrusted('files:list-quick-edit', (_event, directory: string) =>
     listQuickFiles(quickEditRoot(), directory),
@@ -940,8 +1001,8 @@ function registerExternalFileIpc() {
     async (event, ref: IndependentFileRef) => {
       const source = await resolveIndependentFile(ref);
       const identity = await independentFileIdentity(source);
-      if (externalWindow(source))
-        throw new Error('文件正在编辑，请先关闭对应窗口');
+      if (independentEditorWindow(source))
+        throw new Error('文件正在编辑，请先关闭编辑器');
       const result = await dialog.showMessageBox(
         windows.get(event.sender.id)!.window,
         {
@@ -958,8 +1019,8 @@ function registerExternalFileIpc() {
         if ((await resolveIndependentFile(ref)) !== source)
           throw new Error('文件位置已变化');
         await withWorkspaceLock(source, async () => {
-          if (externalWindow(source))
-            throw new Error('文件正在编辑，请先关闭对应窗口');
+          if (independentEditorWindow(source))
+            throw new Error('文件正在编辑，请先关闭编辑器');
           if ((await independentFileIdentity(source)) !== identity)
             throw new Error('文件已变化，请重新确认');
           await shell.trashItem(source);
@@ -969,11 +1030,10 @@ function registerExternalFileIpc() {
       });
     },
   );
-  handleTrusted('files:rename', (event, stem: string) => {
+  handleTrusted('files:rename', (event, stem: string, key?: string) => {
     const record = windows.get(event.sender.id)!;
-    const external = externalFor(event);
     return enqueueFileOperation(() =>
-      renameIndependentFile(external.source, stem, record),
+      renameIndependentFile(externalFor(event, key).source, stem, record),
     );
   });
   handleTrusted('application:startup', async () => {
@@ -1013,12 +1073,14 @@ function registerExternalFileIpc() {
     },
   );
   handleTrusted('files:defaults', configureDefaultApplications);
-  handleTrusted('files:warnings', (event) => externalFor(event).warnings());
-  handleTrusted('files:image', (event, href) =>
-    externalFor(event).readImage(href),
+  handleTrusted('files:warnings', (event, key?: string) =>
+    externalFor(event, key).warnings(),
   );
-  handleTrusted('files:link', async (event, href: string) => {
-    const external = externalFor(event);
+  handleTrusted('files:image', (event, href: string, key?: string) =>
+    externalFor(event, key).readImage(href),
+  );
+  handleTrusted('files:link', async (event, href: string, key?: string) => {
+    const external = externalFor(event, key);
     const target = new URL(href, pathToFileURL(external.source));
     if (target.protocol === 'file:') {
       const filename = fileURLToPath(target);
@@ -1039,8 +1101,9 @@ function registerExternalFileIpc() {
       event,
       action: string,
       local: { file: WorkspaceFile; path: string }[],
+      key?: string,
     ) => {
-      const external = externalFor(event);
+      const external = externalFor(event, key);
       if (action === 'load-disk') {
         await external.loadDisk();
         return true;
@@ -1086,44 +1149,41 @@ function registerExternalFileIpc() {
     },
   );
   handleTrusted('file-host:snapshot', (event, h) =>
-    externalFor(event).host.readSnapshot(h),
+    externalFor(event, h?.key).host.readSnapshot(h),
   );
   handleTrusted('file-host:read-file', (event, h, p) =>
-    externalFor(event).host.readFile(h, p),
+    externalFor(event, h?.key).host.readFile(h, p),
   );
   handleTrusted('file-host:read-resource', (event, h, p) =>
-    externalFor(event).host.readResource(h, p),
+    externalFor(event, h?.key).host.readResource(h, p),
   );
   handleTrusted('file-host:commit', (event, h, request) =>
-    externalFor(event).host.commit(h, request),
+    externalFor(event, h?.key).host.commit(h, request),
   );
   handleTrusted('file-host:resolve-conflict', (event, h, request) =>
-    externalFor(event).host.resolveConflict(h, request),
+    externalFor(event, h?.key).host.resolveConflict(h, request),
   );
   handleTrusted('file-host:close', (event, h) =>
-    externalFor(event).host.closeWorkspace(h),
+    externalFor(event, h?.key).host.closeWorkspace(h),
   );
   ipcMain.on('file-host:subscribe', (event, h, subId: string) => {
-    if (!trustedSender(event) || typeof subId !== 'string') return;
-    const external = windows.get(event.sender.id)?.external;
-    if (!external || h?.key !== external.binding.handle.key) return;
+    if (!trustedSender(event) || typeof subId !== 'string' || !h?.key) return;
+    const record = windows.get(event.sender.id)!;
+    const external = externalForKey(record, h.key);
+    if (!external) return;
     const unsubscribe = external.host.subscribe(h, (hint) => {
       if (!event.sender.isDestroyed())
         event.sender.send(`file-host:change:${subId}`, hint);
     });
-    let subscriptions = workspaceSubscriptions.get(event.sender.id);
-    if (!subscriptions) {
-      subscriptions = new Map();
-      workspaceSubscriptions.set(event.sender.id, subscriptions);
-    }
-    subscriptions.get(subId)?.();
-    subscriptions.set(subId, unsubscribe);
+    record.fileSubscriptions.get(subId)?.();
+    record.fileSubscriptions.set(subId, unsubscribe);
   });
-  ipcMain.on('file-host:unsubscribe', (event, subId: string) => {
-    if (!trustedSender(event)) return;
-    const subscriptions = workspaceSubscriptions.get(event.sender.id);
-    subscriptions?.get(subId)?.();
-    subscriptions?.delete(subId);
+  ipcMain.on('file-host:unsubscribe', (event, h, subId: string) => {
+    if (!trustedSender(event) || typeof subId !== 'string' || !h?.key) return;
+    const record = windows.get(event.sender.id)!;
+    if (!externalForKey(record, h.key)) return;
+    record.fileSubscriptions.get(subId)?.();
+    record.fileSubscriptions.delete(subId);
   });
 }
 
@@ -1428,6 +1488,8 @@ function createWindow(external?: ExternalHost) {
   const record: WindowRecord = {
     window,
     external,
+    fileSubscriptions: new Map(),
+    rendererGeneration: 0,
     handles: new Set(),
     fullscreenReady: () => Promise.resolve(),
     ready: false,
@@ -1435,6 +1497,14 @@ function createWindow(external?: ExternalHost) {
     completeWorkspaceOpen,
   };
   windows.set(windowId, record);
+  const releaseRendererFiles = () => {
+    record.rendererGeneration++;
+    record.quickDocument = undefined;
+    releaseFileSubscriptions(record);
+  };
+  window.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) releaseRendererFiles();
+  });
   if (external) {
     updateExternalWindowTitle(record);
     window.on('page-title-updated', (event) => {
@@ -1627,6 +1697,7 @@ function createWindow(external?: ExternalHost) {
   ipcMain.on('workspace:flush-ready', ready);
   ipcMain.on('workspace:flush-result', flushed);
   window.webContents.on('render-process-gone', () => {
+    releaseRendererFiles();
     for (const key of record.handles)
       void codex.release(codexScope(windowId, key));
     record.ready = false;
@@ -1643,6 +1714,7 @@ function createWindow(external?: ExternalHost) {
       event.preventDefault();
   });
   window.on('closed', () => {
+    releaseRendererFiles();
     agentHandoffs.delete(windowId);
     for (const key of record.handles)
       void codex.release(codexScope(windowId, key));

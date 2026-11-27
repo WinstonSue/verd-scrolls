@@ -9,6 +9,8 @@ import {
 } from '@sue/verd-board-workspace';
 import { afterEach, expect, it, vi } from 'vitest';
 import { codexHandoffUrl, createLocalCodexRunner } from './local-codex';
+import { prepareLocalOptimization } from './local-optimization';
+import { readNativeSnapshot } from './workspace-lock';
 import { initializeWorkspaceProject } from './workspace-init';
 
 const fake = vi.hoisted(() => ({
@@ -396,6 +398,105 @@ it('deduplicates tasks within the originating lease', async () => {
     expect(await runner.request('first', root, status)).toEqual({
       state: 'missing',
     });
+  } finally {
+    await runner.close();
+  }
+});
+
+it('previews only the selected document fragment and keeps marks and surrounding text', async () => {
+  const { directory, runner } = await openFixture();
+  try {
+    const file = path.join(directory, 'rich.verd-doc.json');
+    const source = createDocumentFile('rich', 'Rich document');
+    source.text.content = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Before ' },
+            {
+              type: 'text',
+              text: 'selected words',
+              marks: [
+                { type: 'bold' },
+                { type: 'link', attrs: { href: 'https://example.test/' } },
+              ],
+            },
+            { type: 'text', text: ' after' },
+          ],
+        },
+      ],
+    };
+    source.text.plainText = 'Before selected words after';
+    const bytes = JSON.stringify(source);
+    await fs.writeFile(file, bytes);
+    const requestId = randomUUID();
+    const snapshot = await readNativeSnapshot(directory);
+    const target = {
+      kind: 'document' as const,
+      fileId: source.id,
+      version: snapshot.entries[0].version,
+      range: { from: 8, to: 16 },
+    };
+    expect(
+      await runner.request('owner', directory, {
+        type: 'optimize',
+        target,
+        locale: 'en',
+        requestId,
+      }),
+    ).toEqual({ state: 'running' });
+    await expect
+      .poll(() =>
+        runner.request('owner', directory, { type: 'status', requestId }),
+      )
+      .toMatchObject({ state: 'review', answer: 'Codex read selected' });
+    const review = await runner.request('owner', directory, {
+      type: 'review',
+      fileId: source.id,
+      requestId,
+    });
+    expect(review).toMatchObject({
+      after: [
+        {
+          file: {
+            text: {
+              plainText: 'Before Reviewed Codex change words after',
+              content: {
+                content: [
+                  {
+                    content: [
+                      { type: 'text', text: 'Before ' },
+                      {
+                        ...source.text.content.content![0].content![1],
+                        text: 'Reviewed Codex change words',
+                      },
+                      { type: 'text', text: ' after' },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    });
+    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
+    expect(() =>
+      prepareLocalOptimization(snapshot, target).build([
+        { id: 'another-file', text: 'Out of scope' },
+      ]),
+    ).toThrow('CODEX_INVALID_OPERATIONS');
+    expect(() =>
+      prepareLocalOptimization(snapshot, {
+        ...target,
+        range: { from: 8, to: 22 },
+      }).build([{ id: '0', text: '' }]),
+    ).toThrow('CODEX_INVALID_OPERATIONS');
+    expect(() =>
+      prepareLocalOptimization(snapshot, { ...target, version: 'stale' }),
+    ).toThrow('TARGET_CHANGED');
   } finally {
     await runner.close();
   }

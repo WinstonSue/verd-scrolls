@@ -1,3 +1,5 @@
+import './styles/index.scss';
+
 export type { StorageAdapter, SaveStatus } from './storage-adapter';
 export * from '@sue/verd-board-workspace';
 export * from './frames/workspace-storage';
