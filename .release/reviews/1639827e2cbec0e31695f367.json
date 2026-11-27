@@ -165,9 +165,7 @@
     "recommendations": {
       "status": "reviewed",
       "reason": "推荐库说明只读浏览、可编辑副本和手工编写流程。Codex 草稿交接、应用内优化及快速创建弹窗不改变推荐范式或这些入口。",
-      "files": [
-        "packages/agent/patterns/workspace/范式导航.verd-doc.json"
-      ]
+      "files": ["packages/agent/patterns/workspace/范式导航.verd-doc.json"]
     },
     "introduction": {
       "status": "updated",
