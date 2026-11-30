@@ -8,13 +8,22 @@ import {
   quickDiagramKinds,
 } from '@sue/verd-board-app/headless';
 import { createQuickEditFile, quickEditDirectory } from './quick-edit';
+import { listQuickFiles } from '@sue/verd-board-app/node';
+import { createRecentIndependentFiles } from './recent-independent-files';
 
 const mocks = vi.hoisted(() => {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   const order: string[] = [];
   const dock = { setIcon: vi.fn() };
   const createWindow = vi.fn();
+  const createTray = vi.fn();
   const setTrayMenu = vi.fn();
+  const resizedIcon = {};
+  const trayIcon = {
+    resize: vi.fn(() => resizedIcon),
+    setTemplateImage: vi.fn(),
+  };
+  const loadIcon = vi.fn(() => trayIcon);
   const showOpenDialog =
     vi.fn<() => Promise<{ canceled: boolean; filePaths: string[] }>>();
   const application = { isPackaged: false, dock };
@@ -37,6 +46,9 @@ const mocks = vi.hoisted(() => {
     webContents,
     on: vi.fn(),
     isFullScreen: () => false,
+    isMinimized: () => false,
+    show: vi.fn(),
+    focus: vi.fn(),
     loadURL: vi.fn(() => order.push('load')),
     loadFile: vi.fn(() => order.push('load')),
     setTitle: vi.fn(),
@@ -68,7 +80,11 @@ const mocks = vi.hoisted(() => {
     manager,
     application,
     createWindow,
+    createTray,
     setTrayMenu,
+    resizedIcon,
+    trayIcon,
+    loadIcon,
     showOpenDialog,
   };
 });
@@ -112,8 +128,11 @@ vi.mock('electron', () => ({
     buildFromTemplate: vi.fn((template: unknown) => template),
     setApplicationMenu: vi.fn(),
   },
-  nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
+  nativeImage: { createFromPath: mocks.loadIcon },
   Tray: class {
+    constructor(image: unknown) {
+      mocks.createTray(image);
+    }
     setToolTip() {}
     setContextMenu = mocks.setTrayMenu;
     destroy() {}
@@ -146,6 +165,8 @@ vi.mock('./migrate-storage', () => ({
   resolveStoragePath: async (path: string) => path,
 }));
 
+const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
@@ -158,7 +179,10 @@ beforeEach(() => {
     .mockResolvedValue({ canceled: true, filePaths: [] });
   mocks.manager.listHistory.mockResolvedValue([]);
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  Object.defineProperty(process, 'platform', originalPlatform);
+  vi.unstubAllEnvs();
+});
 
 describe('desktop startup and IPC registration', () => {
   it('provides the system tray menu and the six diagram commands', async () => {
@@ -252,7 +276,7 @@ describe('desktop startup and IPC registration', () => {
     ).rejects.toThrow('不支持的新建文件类型');
   });
 
-  it('scopes the quick document to its owning renderer and active handle', async () => {
+  it('scopes each quick file handle to the renderer and restores the remaining tabs', async () => {
     const directory = await fs.mkdtemp(
       path.join(os.tmpdir(), 'verd-quick-ipc-'),
     );
@@ -264,30 +288,68 @@ describe('desktop startup and IPC registration', () => {
         sender: mocks.window.webContents,
         senderFrame: mocks.window.webContents.mainFrame,
       };
-      const create = mocks.handlers.get('files:create-quick-document')!;
-      const release = mocks.handlers.get('files:release-quick-document')!;
+      const create = mocks.handlers.get('files:create')!;
+      const pending = mocks.handlers.get('files:quick-pending')!;
+      const select = mocks.handlers.get('files:quick-select')!;
+      const acknowledge = mocks.handlers.get('files:quick-result')!;
+      const close = mocks.handlers.get('files:quick-close')!;
+      const restore = mocks.handlers.get('files:quick-tabs')!;
       const snapshot = mocks.handlers.get('file-host:snapshot')!;
-      await expect(create({ ...sender, senderFrame: {} })).rejects.toThrow(
+      const start = async (kind: string) => {
+        mocks.window.webContents.send.mockClear();
+        const opened = create(sender, kind);
+        await vi.waitFor(() =>
+          expect(mocks.window.webContents.send).toHaveBeenCalledWith(
+            'files:quick-open',
+          ),
+        );
+        const request = (await pending(sender)) as {
+          id: string;
+          binding: { handle: { key: string }; displayName: string };
+        };
+        await select(sender, request.binding.handle.key);
+        await acknowledge(sender, request.id);
+        await expect(opened).resolves.toBe(request.binding.displayName);
+        return request.binding;
+      };
+      await expect(pending({ ...sender, senderFrame: {} })).rejects.toThrow(
         'Untrusted IPC frame',
       );
-      const first = (await create(sender)) as { handle: { key: string } };
+      const first = await start('document');
+      const second = await start('canvas');
       expect(mocks.createWindow).toHaveBeenCalledTimes(1);
       expect(await mocks.handlers.get('files:binding')!(sender)).toBeNull();
       await expect(snapshot(sender, first.handle)).resolves.toBeDefined();
-      await expect(snapshot(sender, { key: 'other' })).rejects.toThrow(
+      await expect(snapshot(sender, second.handle)).resolves.toBeDefined();
+      await expect(close(sender, 'unknown')).rejects.toThrow(
         'Unknown external file handle',
       );
-      await expect(create(sender)).rejects.toThrow('请先关闭当前文档');
-      await release(sender, first.handle.key);
-      const second = (await create(sender)) as { handle: { key: string } };
-      await expect(release(sender, first.handle.key)).rejects.toThrow(
+      await close(sender, first.handle.key);
+      await expect(snapshot(sender, first.handle)).rejects.toThrow(
         'Unknown external file handle',
       );
       await expect(snapshot(sender, second.handle)).resolves.toBeDefined();
-      await release(sender, second.handle.key);
+
+      const navigate = mocks.window.webContents.on.mock.calls.find(
+        ([name]) => name === 'did-start-navigation',
+      )?.[1];
+      expect(navigate).toBeDefined();
+      navigate?.({ isMainFrame: true, isSameDocument: false });
+      await expect(snapshot(sender, second.handle)).rejects.toThrow(
+        'Unknown external file handle',
+      );
+      const restored = (await restore(sender)) as {
+        tabs: { handle: { key: string }; displayName: string }[];
+        activeKey: string;
+      };
+      expect(restored.tabs.map((tab) => tab.displayName)).toEqual([
+        second.displayName,
+      ]);
+      expect(restored.activeKey).toBe(restored.tabs[0].handle.key);
+      expect(restored.activeKey).not.toBe(second.handle.key);
       expect((await fs.readdir(directory)).sort()).toEqual([
-        '未命名文档 2.md',
         '未命名文档.md',
+        '未命名画布.verd',
       ]);
     } finally {
       await fs.rm(directory, { recursive: true, force: true });
@@ -295,8 +357,9 @@ describe('desktop startup and IPC registration', () => {
   });
 
   it.each([false, true])(
-    'uses the matching window and Dock icon (packaged: %s)',
+    'uses the matching macOS tray, window, and Dock icons (packaged: %s)',
     async (packaged) => {
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
       mocks.application.isPackaged = packaged;
       await import('./main');
       await vi.waitFor(() => expect(mocks.order).toContain('load'));
@@ -312,8 +375,40 @@ describe('desktop startup and IPC registration', () => {
         }),
       );
       expect(mocks.application.dock.setIcon).toHaveBeenCalledWith(icon);
+      expect(mocks.loadIcon).toHaveBeenCalledWith(
+        path.resolve(
+          __dirname,
+          '../build',
+          packaged ? 'trayTemplate.png' : 'trayDev.png',
+        ),
+      );
+      if (packaged) {
+        expect(mocks.trayIcon.setTemplateImage).toHaveBeenCalledWith(true);
+        expect(mocks.trayIcon.setTemplateImage).toHaveBeenCalledBefore(
+          mocks.createTray,
+        );
+      } else {
+        expect(mocks.trayIcon.setTemplateImage).not.toHaveBeenCalled();
+      }
+      expect(mocks.trayIcon.resize).not.toHaveBeenCalled();
+      expect(mocks.createTray).toHaveBeenCalledWith(mocks.trayIcon);
     },
   );
+
+  it('uses the resized app icon for the tray on other platforms', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    await import('./main');
+    await vi.waitFor(() => expect(mocks.order).toContain('load'));
+    expect(mocks.loadIcon).toHaveBeenCalledWith(
+      path.resolve(__dirname, '../build/icon-dev.png'),
+    );
+    expect(mocks.trayIcon.resize).toHaveBeenCalledWith({
+      width: 18,
+      height: 18,
+    });
+    expect(mocks.trayIcon.setTemplateImage).not.toHaveBeenCalled();
+    expect(mocks.createTray).toHaveBeenCalledWith(mocks.resizedIcon);
+  });
 
   it.each([undefined, 'http://localhost:7300/'])(
     'registers history before loading the renderer without automatically opening DevTools (%s)',
@@ -405,7 +500,70 @@ describe('quick edit files', () => {
         if (!isFrameFileV2(file))
           throw new Error(`Invalid quick diagram: ${kind}`);
         expect(diagramKindOf(file)).toBe(kind);
+        expect(await listQuickFiles(directory)).toContainEqual(
+          expect.objectContaining({
+            name: path.basename(filename),
+            diagram: kind,
+          }),
+        );
       }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('identifies the root of old and new packages and refreshes recent diagrams after disk changes', async () => {
+    const directory = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'verd-diagram-list-'),
+    );
+    try {
+      const mind = await createQuickEditFile(directory, 'mind');
+      const workflow = await createQuickEditFile(directory, 'workflow');
+      const files: unknown[] = await Promise.all(
+        [mind, workflow].map(async (file) =>
+          JSON.parse(await fs.readFile(file, 'utf8')),
+        ),
+      );
+      const root = files[1];
+      if (!isFrameFileV2(root)) throw new Error('Expected a workflow');
+      const packageName = 'Legacy.verd.json';
+      const bundle = path.join(directory, packageName);
+      const base = {
+        format: 'verd-canvas-bundle',
+        rootFileId: root.frame.id,
+        files,
+      };
+      const recent = createRecentIndependentFiles(() => directory);
+      await fs.writeFile(bundle, JSON.stringify({ ...base, version: 1 }));
+      await recent.remember(bundle);
+      await expect(listQuickFiles(directory)).resolves.toContainEqual(
+        expect.objectContaining({ name: packageName, diagram: 'workflow' }),
+      );
+      await expect(recent.list(async () => false)).resolves.toContainEqual(
+        expect.objectContaining({ name: packageName, diagram: 'workflow' }),
+      );
+      const next = files[0];
+      if (!isFrameFileV2(next)) throw new Error('Expected a mind map');
+      await fs.writeFile(
+        bundle,
+        JSON.stringify({
+          ...base,
+          version: 2,
+          rootFileId: next.frame.id,
+          resources: [],
+        }),
+      );
+      await expect(recent.list(async () => false)).resolves.toContainEqual(
+        expect.objectContaining({ name: packageName, diagram: 'mind' }),
+      );
+      await fs.writeFile(bundle, 'invalid diagram');
+      const invalid = await recent.list(async () => false);
+      expect(invalid).toMatchObject([{ name: packageName, available: true }]);
+      expect(invalid[0]).not.toHaveProperty('diagram');
+      await fs.unlink(bundle);
+      await expect(recent.list(async () => false)).resolves.toMatchObject([
+        { name: packageName, available: false },
+      ]);
     } finally {
       await fs.rm(directory, { recursive: true, force: true });
     }

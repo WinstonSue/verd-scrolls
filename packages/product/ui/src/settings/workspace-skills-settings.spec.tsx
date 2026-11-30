@@ -245,12 +245,12 @@ it('reads default guidance in the same settings panel and returns to the existin
   expect(model.save).not.toHaveBeenCalled();
   await click('workspace-skill-default');
   expect(container.querySelectorAll('dialog')).toHaveLength(1);
-  expect(body.closest('[hidden]')).toBeTruthy();
-  expect(element('workspace-default-skill-back').textContent).toContain(
-    '返回提示词',
+  expect(body.closest('[hidden]')).toBeNull();
+  expect(element('workspace-skill-default').getAttribute('aria-expanded')).toBe(
+    'true',
   );
-  expect(document.activeElement).toBe(element('workspace-default-skill-back'));
-  expect(panel.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(element('workspace-skill-default'));
+  expect(panel.scrollTop).toBe(240);
   await click('workspace-default-skill-back');
   expect(
     container.querySelector('[data-testid="workspace-default-skill-viewer"]'),
@@ -276,9 +276,9 @@ it('returns from default guidance with Escape while preserving a new custom Skil
   await act(async () => element('workspace-skill-default').focus());
   expect(model.save).not.toHaveBeenCalled();
   await click('workspace-skill-default');
-  expect(element('workspace-default-skill-back').textContent).toContain(
-    '返回自定义 Skills',
-  );
+  expect(element('workspace-custom-skill-name').closest('[hidden]')).toBeNull();
+  expect(document.activeElement).toBe(element('workspace-skill-default'));
+  await act(async () => element('workspace-default-skill-back').focus());
   await act(async () =>
     element('workspace-default-skill-back').dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -300,6 +300,24 @@ it('returns from default guidance with Escape while preserving a new custom Skil
   expect(element('settings-center')).toBeTruthy();
 });
 
+it('refreshes the expanded guide for the newly selected prompt scope', async () => {
+  await setup();
+  model.readDefault = vi.fn(async (path) =>
+    path === common ? 'Common guidance' : 'Architecture guidance',
+  );
+  await render();
+  await click('workspace-skill-default');
+  expect(element('workspace-skill-guide').textContent).toBe('Common guidance');
+  await chooseScope('架构图');
+  expect(model.readDefault).toHaveBeenLastCalledWith(architecture);
+  expect(element('workspace-skill-guide').textContent).toBe(
+    'Architecture guidance',
+  );
+  expect(element('workspace-skill-default').getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+});
+
 it.each(['settings-center-back', 'settings-nav-personal.editor'])(
   'shows the editor error and preserves the draft when %s cannot save from default guidance',
   async (target) => {
@@ -315,7 +333,7 @@ it.each(['settings-center-back', 'settings-nav-personal.editor'])(
     await act(async () => element('workspace-skill-body').focus());
     await act(async () => element('workspace-skill-default').focus());
     await click('workspace-skill-default');
-    expect(element('workspace-skill-body').closest('[hidden]')).toBeTruthy();
+    expect(element('workspace-skill-body').closest('[hidden]')).toBeNull();
     await click(target);
     expect(model.save).toHaveBeenCalledOnce();
     expect(onBack).not.toHaveBeenCalled();

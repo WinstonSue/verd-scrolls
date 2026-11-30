@@ -1,4 +1,5 @@
 import { openActiveFile } from './app-actions';
+import { openAppMenu } from './app-actions';
 import { selectHistoryAction } from './app-actions';
 import { expect, test, type Page } from './service-fixture';
 import { createArchitectureFrameSnapshot } from '../../../packages/engine/architecture/src/cell-commands';
@@ -195,6 +196,36 @@ for (const [appearance, language] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('canvas Undo and Redo are available from More at wide and narrow widths', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openActiveFile(page);
+  const skip = page.getByRole('button', { name: '跳过', exact: true });
+  if (await skip.isVisible()) await skip.click();
+  await setAppLanguage(page, 'zh');
+  const appToolbar = page.getByRole('toolbar', { name: 'App actions' });
+  const history = /^(撤销|重做)$/;
+  for (const width of [1440, 800, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(appToolbar.getByRole('button', { name: history })).toHaveCount(
+      0,
+    );
+    await expect(
+      toolbar(page).getByRole('button', { name: history }),
+    ).toHaveCount(0);
+    const menu = await openAppMenu(page);
+    await expect(
+      menu.getByRole('menuitem', { name: '撤销', exact: true }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole('menuitem', { name: '重做', exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+});
 
 test('pen style menu keeps its localized selection and returns keyboard focus', async ({
   page,

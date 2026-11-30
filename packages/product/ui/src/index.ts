@@ -1,3 +1,4 @@
+export { FrameAppMenu } from './canvas/toolbar/frame-app-menu';
 export { PreviewMountProvider, usePreviewMount } from '@sue/board-react';
 export type {
   FrameCanvasController,
@@ -21,6 +22,7 @@ export * from './workspace/workspace-switcher';
 export * from './documents/document-page';
 export { FrameSaveStatus } from './shared/save-status';
 export * from './workspace/file-tree';
+export { workspaceFileIcon } from './workspace/workspace-file-icons';
 export * from './settings/frame-settings-page';
 export * from './i18n';
 export * from './canvas/verd-frame';
@@ -56,7 +58,9 @@ export {
 } from './shared/content-properties-panel';
 
 export * from './shared/components/vm-dialog';
+export { useWorkspaceNativeDialog } from './shared/components/workspace-dialog-focus';
 export * from './shared/components/icon-button';
+export * from './shared/components/inline-file-title';
 export * from './shared/components/sidebar-section';
 export * from './shared/components/settings-layout';
 export * from './shared/components/portal-root';

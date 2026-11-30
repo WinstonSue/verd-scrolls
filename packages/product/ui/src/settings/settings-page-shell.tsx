@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { PortalRootContext } from '../shared/components/portal-root';
 import { useState } from 'react';
 import { WorkspaceButton } from '../shared/workspace-design';
+import { useWorkspaceNativeDialog } from '../shared/components/workspace-dialog-focus';
 
 export function SettingsPageShell({
   title,
@@ -32,15 +33,7 @@ export function SettingsPageShell({
     dialog.current = node;
     setPortalRoot(node);
   }, []);
-  useEffect(() => {
-    const element = dialog.current!;
-    const opener = document.activeElement as HTMLElement | null;
-    element.showModal();
-    return () => {
-      element.close();
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
+  useWorkspaceNativeDialog(dialog);
   return (
     <dialog
       ref={setDialogRef}

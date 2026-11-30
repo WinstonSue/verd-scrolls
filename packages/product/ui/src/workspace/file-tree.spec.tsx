@@ -102,9 +102,7 @@ describe('FileTree', () => {
       );
     await nextFrame();
     expect(document.activeElement).toBe(button('docs'));
-    expect(
-      button('docs').closest('.file-tree-row')?.hasAttribute('aria-selected'),
-    ).toBe(false);
+    expect(button('docs').hasAttribute('aria-describedby')).toBe(false);
     button('Alpha').focus();
     await act(async () =>
       root.render(
@@ -132,11 +130,7 @@ describe('FileTree', () => {
         (row) => row.dataset['entryPath'],
       ),
     ).toEqual(['notes.md', 'broken.verd']);
-    expect(
-      container
-        .querySelector('[data-failed-path="broken.verd"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
+    expect(button('broken').getAttribute('aria-describedby')).toBeTruthy();
   });
 
   it('opens unavailable files by real path without inventing file identities', async () => {
@@ -375,13 +369,40 @@ it('dismisses on an outside captured pointer without swallowing it, and copies t
   }
 });
 
+it('keeps one row tab stop and enters an expanded folder with the keyboard', async () => {
+  await setup();
+  const dir = button('docs');
+  const child = button('Alpha');
+  dir.focus();
+  expect(dir.tabIndex).toBe(0);
+  expect(child.tabIndex).toBe(-1);
+  await act(async () => {
+    dir.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  expect(document.activeElement).toBe(child);
+  expect(child.tabIndex).toBe(0);
+  expect(dir.tabIndex).toBe(-1);
+  await act(async () => {
+    child.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  expect(document.activeElement).toBe(dir);
+});
+
 it('exposes selected paths and creation through a floating menu', async () => {
   await setup({ selectedPaths: ['b.verd'] });
-  expect(
-    container
-      .querySelector('[data-entry-path="b.verd"]')
-      ?.getAttribute('aria-selected'),
-  ).toBe('true');
+  expect(button('Beta').getAttribute('aria-describedby')).toBeTruthy();
   expect(container.querySelector('.file-tree-header details')).toBeNull();
   await click(button('新建'));
   expect(document.querySelector('[role="menu"]')).toBeTruthy();
@@ -411,19 +432,21 @@ it('shows ordinary originals beside native files and preserves genuinely empty d
   ).toHaveLength(4);
   expect(container.querySelectorAll('[data-file-id="a"]')).toHaveLength(1);
   expect(button('empty')).toBeTruthy();
-  await click(button('notes.md'));
+  const note = button('notes');
+  expect(note.getAttribute('title')).toBe('docs/notes.md');
+  await click(note);
   expect(onOpenResource).toHaveBeenCalledWith('docs/notes.md');
-  expect(button('notes.md').closest('[data-file-id]')).toBeNull();
-  await click(button('「notes.md」的操作'));
+  expect(note.closest('[data-file-id]')).toBeNull();
+  await click(button('「notes」的操作'));
   await click(button('重命名'));
   expect(onOrganize).toHaveBeenCalledWith('docs/notes.md', 'rename');
-  await click(button('「notes.md」的操作'));
+  await click(button('「notes」的操作'));
   await click(button('移入回收站'));
   expect(onTrashResource).toHaveBeenCalledWith('docs/notes.md');
 });
 
 it('renders a root containing only an ordinary file instead of an empty workspace', async () => {
   await setup({ entries: [{ path: 'readme.md', kind: 'file' }], canvases: [] });
-  expect(button('readme.md')).toBeTruthy();
+  expect(button('readme').getAttribute('title')).toBe('readme.md');
   expect(container.querySelector('.file-tree-empty')).toBeNull();
 });

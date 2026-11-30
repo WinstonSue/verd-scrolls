@@ -5,6 +5,7 @@ import {
 import { test, expect, type Page, type Locator } from './service-fixture';
 import { activeTabTitle } from './tab-actions';
 import { openDocumentInsert } from './app-actions';
+import { createLocalWorkspace } from './service-actions';
 
 const file = {
   format: 'verd-document',
@@ -114,6 +115,37 @@ test('document has a direct presentation entry and saved status in the title hea
   ).toHaveCount(0);
 });
 
+test('narrow documents default to a collapsed outline and keep a manual choice when resized', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 860 });
+  const pane = await openToolbarDocument(page);
+  const outline = pane.getByRole('complementary', { name: '目录' });
+  const toggle = outline.locator('.document-page__toc-toggle');
+  const heading = outline.getByRole('button', { name: 'Target', exact: true });
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(heading).toBeHidden();
+  await toggle.click();
+  await expect(heading).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.setViewportSize({ width: 760, height: 860 });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await heading.press('Enter');
+  await expect(heading).toHaveAttribute('aria-current', 'location');
+  const editor = pane.locator('.tiptap');
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText('Edited ');
+  await expect(
+    editor.getByRole('heading', { name: 'Edited Target' }),
+  ).toBeVisible();
+
+  await toggle.click();
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('document toolbar, link preference and body focus work across container widths', async ({
   page,
 }, info) => {
@@ -153,6 +185,7 @@ test('document toolbar, link preference and body focus work across container wid
       )
       .toBeLessThanOrEqual(36);
     const trigger = toolbar.getByRole('button', { name: '文档', exact: true });
+    await expect(trigger).toHaveText('文档');
     const menu = await openDocumentInsert(page);
     const primary = page.getByRole('dialog', { name: '文档', exact: true });
     const insert = primary.getByRole('button', { name: '插入', exact: true });
@@ -266,6 +299,7 @@ test('document toolbar, link preference and body focus work across container wid
 
 test('outline toggles keep the block grip aligned and workspace chrome out of text selections', async ({
   page,
+  localService,
 }) => {
   const pane = await openToolbarDocument(page);
   const outline = pane.getByRole('complementary', { name: '目录' });
@@ -371,6 +405,9 @@ test('outline toggles keep the block grip aligned and workspace chrome out of te
   await expectFooterAligned();
   await page.getByRole('button', { name: '首页', exact: true }).click();
   const search = page.getByTestId('product-home').getByRole('searchbox');
+  await expect(search).toHaveCount(0);
+  await createLocalWorkspace(page, 'Toolbar workspace', localService.root);
+  await page.getByRole('button', { name: '首页', exact: true }).click();
   await search.fill('Toolbar');
   await search.press('ControlOrMeta+a');
   expect(

@@ -14,6 +14,7 @@ import {
   type DirectoryListing,
   type createServiceWorkspaceHost,
 } from '@sue/verd-board-app';
+import { useWorkspaceNativeDialog } from '@sue/verd-board-ui';
 
 type ServiceHost = ReturnType<typeof createServiceWorkspaceHost>;
 export type DirectoryRequest = {
@@ -31,16 +32,7 @@ function ServiceDialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current!;
-    const opener = element.ownerDocument.activeElement;
-    element.showModal();
-    return () => {
-      element.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
-    };
-  }, []);
+  useWorkspaceNativeDialog(dialog);
   return (
     <dialog
       ref={dialog}

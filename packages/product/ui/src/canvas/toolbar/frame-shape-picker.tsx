@@ -17,9 +17,91 @@ import { useI18n, type Translations } from '../../i18n';
 
 const shapes = createDefaultShapeGeometryRegistry();
 
+const shapeGroups = [
+  {
+    name: { zh: '基础图形', en: 'Basic shapes' },
+    shapes: [
+      'rectangle',
+      'roundRectangle',
+      'ellipse',
+      'diamond',
+      'triangle',
+      'parallelogram',
+      'trapezoid',
+      'leftArrow',
+      'rightArrow',
+      'cross',
+      'star',
+      'pentagon',
+      'hexagon',
+      'octagon',
+      'pentagonArrow',
+      'processArrow',
+      'twoWayArrow',
+      'comment',
+      'roundComment',
+      'cloud',
+    ],
+  },
+  {
+    name: { zh: '流程图', en: 'Flowchart' },
+    shapes: [
+      'process',
+      'decision',
+      'data',
+      'connector',
+      'terminal',
+      'manualInput',
+      'preparation',
+      'manualLoop',
+      'merge',
+      'delay',
+      'storedData',
+      'or',
+      'summingJunction',
+      'predefinedProcess',
+      'offPage',
+      'document',
+      'multiDocument',
+      'database',
+      'hardDisk',
+      'internalStorage',
+      'noteCurlyRight',
+      'noteCurlyLeft',
+      'noteSquare',
+      'display',
+    ],
+  },
+  {
+    name: { zh: 'UML', en: 'UML' },
+    shapes: [
+      'actor',
+      'useCase',
+      'container',
+      'note',
+      'simpleClass',
+      'activityClass',
+      'branchMerge',
+      'port',
+      'package',
+      'combinedFragment',
+      'class',
+      'interface',
+      'object',
+      'component',
+      'componentBox',
+      'template',
+      'activation',
+      'deletion',
+      'assembly',
+      'providedInterface',
+      'requiredInterface',
+    ],
+  },
+] as const;
+
 /** Visual shape choices with localized names on hover and keyboard focus. */
 export function FrameShapePicker({
-  shapes,
   value,
   onChange,
   pathLabel,
@@ -29,7 +111,6 @@ export function FrameShapePicker({
   floatingRef,
   containerProps,
 }: {
-  shapes: readonly string[];
   value: string;
   onChange(shape: string): void;
   pathLabel?: string;
@@ -39,18 +120,29 @@ export function FrameShapePicker({
   floatingRef?: Ref<HTMLDivElement>;
   containerProps?: HTMLAttributes<HTMLDivElement>;
 }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   return (
     <div className="frame-shape-picker" ref={floatingRef} {...containerProps}>
-      <div className="frame-shape-grid">
-        {shapes.map((shape) => (
-          <ShapeButton
-            key={shape}
-            shape={shape}
-            label={t(`shape.name.${shape}` as keyof Translations)}
-            pressed={shape === value}
-            onClick={() => onChange(shape)}
-          />
+      <div className="frame-shape-scroll">
+        {shapeGroups.map(({ name, shapes }) => (
+          <section
+            className="frame-shape-group"
+            key={name.en}
+            aria-label={name[language]}
+          >
+            <h3>{name[language]}</h3>
+            <div className="frame-shape-grid">
+              {shapes.map((shape) => (
+                <ShapeButton
+                  key={shape}
+                  shape={shape}
+                  label={t(`shape.name.${shape}` as keyof Translations)}
+                  pressed={shape === value}
+                  onClick={() => onChange(shape)}
+                />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
       {onSelectCard && (

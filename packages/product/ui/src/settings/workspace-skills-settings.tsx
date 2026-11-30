@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   WorkspaceAlert,
   WorkspaceButton,
@@ -75,10 +82,15 @@ export function WorkspaceSkillsSettings({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [external, setExternal] = useState(false);
-  const [guide, setGuide] = useState<DefaultSkillContent | string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guide, setGuide] = useState<{
+    path: string;
+    value: DefaultSkillContent | string;
+  } | null>(null);
   const [guideError, setGuideError] = useState('');
-  const [guideLoading, setGuideLoading] = useState(false);
-  const editor = useRef<HTMLDivElement>(null);
+  const [guideRetry, setGuideRetry] = useState(0);
+  const guideId = useId();
+  const guidePanel = useRef<HTMLDivElement>(null);
   const defaultButton = useRef<HTMLButtonElement>(null);
   const guideReturn = useRef<{
     panel: HTMLElement;
@@ -115,17 +127,32 @@ export function WorkspaceSkillsSettings({
       alive.current = false;
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (guideOpen) return;
     const position = guideReturn.current;
     if (!position) return;
-    if (guide !== null) {
-      position.panel.scrollTop = 0;
-      return;
-    }
     position.panel.scrollTop = position.scrollTop;
-    defaultButton.current?.focus({ preventScroll: true });
     guideReturn.current = null;
-  }, [guide]);
+  }, [guideOpen]);
+  useEffect(() => {
+    if (!guideOpen) return;
+    const token = ++guideGeneration.current;
+    setGuide(null);
+    setGuideError('');
+    void latest.current.model.readDefault(defaultPath).then(
+      (value) => {
+        if (alive.current && token === guideGeneration.current)
+          setGuide({ path: defaultPath, value });
+      },
+      (cause) => {
+        if (alive.current && token === guideGeneration.current)
+          setGuideError(String(cause));
+      },
+    );
+    return () => {
+      guideGeneration.current++;
+    };
+  }, [defaultPath, guideOpen, guideRetry]);
   const reload = async () => {
     const token = ++generation.current;
     if (!latest.current.path) {
@@ -157,12 +184,6 @@ export function WorkspaceSkillsSettings({
   };
   const reloadRef = useRef(reload);
   reloadRef.current = reload;
-  useEffect(() => {
-    guideGeneration.current++;
-    setGuide(null);
-    setGuideError('');
-    setGuideLoading(false);
-  }, [defaultPath, model.workspaceKey]);
   useEffect(() => {
     if (creating) return;
     setSaved(null);
@@ -243,8 +264,9 @@ export function WorkspaceSkillsSettings({
       } catch (cause) {
         if (alive.current) {
           guideGeneration.current++;
+          setGuideOpen(false);
           setGuide(null);
-          setGuideLoading(false);
+          setGuideError('');
           setError(cause instanceof Error ? cause.message : String(cause));
         }
         return false;
@@ -290,32 +312,27 @@ export function WorkspaceSkillsSettings({
       setExternal(false);
     });
   };
-  const viewDefault = () => {
-    const token = ++guideGeneration.current;
-    setGuideLoading(true);
+  const closeGuide = () => {
+    guideGeneration.current++;
+    setGuideOpen(false);
+    setGuide(null);
     setGuideError('');
-    void model
-      .readDefault(defaultPath)
-      .then((value) => {
-        if (!alive.current || token !== guideGeneration.current) return;
-        const panel = editor.current?.closest<HTMLElement>(
-          '.settings-sections-main',
-        );
-        if (panel) guideReturn.current = { panel, scrollTop: panel.scrollTop };
-        setGuide(value);
-      })
-      .catch((cause) => {
-        if (alive.current && token === guideGeneration.current)
-          setGuideError(String(cause));
-      })
-      .finally(() => {
-        if (alive.current && token === guideGeneration.current)
-          setGuideLoading(false);
-      });
+    defaultButton.current?.focus({ preventScroll: true });
+  };
+  const toggleGuide = () => {
+    if (guideOpen) {
+      closeGuide();
+      return;
+    }
+    const panel = guidePanel.current?.closest<HTMLElement>(
+      '.settings-sections-main',
+    );
+    if (panel) guideReturn.current = { panel, scrollTop: panel.scrollTop };
+    setGuideOpen(true);
   };
   return (
     <div data-testid="workspace-skills-settings">
-      <div ref={editor} hidden={guide !== null}>
+      <div>
         <p>
           {custom
             ? zh
@@ -340,20 +357,51 @@ export function WorkspaceSkillsSettings({
             ref={defaultButton}
             type="button"
             intent="ghost"
-            disabled={guideLoading}
+            aria-expanded={guideOpen}
+            aria-controls={guideId}
             data-testid="workspace-skill-default"
-            onClick={viewDefault}
+            onClick={toggleGuide}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Escape' ||
+                event.nativeEvent.isComposing ||
+                !guideOpen
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              closeGuide();
+            }}
           >
-            {custom
-              ? zh
-                ? '查看通用编写 Skill'
-                : 'View authoring Skill'
-              : zh
-                ? '查看默认 Skill'
-                : 'View default Skill'}
+            {zh ? '查看内置 Skill 与规则' : 'View built-in Skills and rules'}
           </WorkspaceButton>
         </div>
-        {guideError && <WorkspaceAlert type="error" title={guideError} />}
+        <div ref={guidePanel} id={guideId} hidden={!guideOpen}>
+          {guideOpen &&
+            (guide?.path === defaultPath ? (
+              <DefaultSkillViewer
+                key={guide.path}
+                value={guide.value}
+                zh={zh}
+                onClose={closeGuide}
+              />
+            ) : guideError ? (
+              <>
+                <WorkspaceAlert type="error" title={guideError} />
+                <WorkspaceButton
+                  type="button"
+                  intent="ghost"
+                  onClick={() => setGuideRetry((attempt) => attempt + 1)}
+                >
+                  {zh ? '重试' : 'Retry'}
+                </WorkspaceButton>
+              </>
+            ) : (
+              <p role="status">
+                {zh ? '正在加载内置规则…' : 'Loading built-in rules…'}
+              </p>
+            ))}
+        </div>
         {!creating && items.length > 0 && (
           <label className="workspace-skill-field">
             {custom
@@ -412,7 +460,8 @@ export function WorkspaceSkillsSettings({
                 const target = event.relatedTarget as Node | null;
                 if (
                   !event.currentTarget.contains(target) &&
-                  !defaultButton.current?.contains(target)
+                  !defaultButton.current?.contains(target) &&
+                  !guidePanel.current?.contains(target)
                 )
                   void saveRef.current();
               }}
@@ -609,22 +658,6 @@ export function WorkspaceSkillsSettings({
           </SettingsSection>
         )}
       </div>
-      {guide !== null && (
-        <DefaultSkillViewer
-          value={guide}
-          zh={zh}
-          backLabel={
-            custom
-              ? zh
-                ? '返回自定义 Skills'
-                : 'Back to custom Skills'
-              : zh
-                ? '返回提示词'
-                : 'Back to prompts'
-          }
-          onClose={() => setGuide(null)}
-        />
-      )}
     </div>
   );
 }

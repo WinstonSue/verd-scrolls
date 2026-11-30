@@ -11,7 +11,9 @@ import type { FrameImageOptions } from '@sue/board-react';
 
 it('exports a concrete appearance and its theme background, frozen before asynchronous rendering', async () => {
   const oldShow = HTMLDialogElement.prototype.showModal;
+  const oldClose = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.showModal = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
   const container = document.createElement('div'),
     root = createRoot(container);
   let complete!: () => void;
@@ -74,5 +76,6 @@ it('exports a concrete appearance and its theme background, frozen before asynch
   } finally {
     await act(async () => root.unmount());
     HTMLDialogElement.prototype.showModal = oldShow;
+    HTMLDialogElement.prototype.close = oldClose;
   }
 });

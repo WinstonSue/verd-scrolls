@@ -1,3 +1,4 @@
+import { openDocumentBlockMenu } from '../../web-e2e/src/document-block-actions';
 import { electron, writeDesktopLauncher } from './desktop-launcher';
 import {
   openWorkspaceMenu,
@@ -5,6 +6,7 @@ import {
 } from '../../web-e2e/src/app-actions';
 import { folderIdentityWrite } from '../../../packages/workspace/core/src/host/folder-identity';
 import { prepareFakeCodex } from '../../fixtures/codex-test-cli';
+import { expandPropertyGroup } from '../../web-e2e/src/property-group';
 import { test, expect, type ElectronApplication } from '@playwright/test';
 import {
   mkdtemp,
@@ -17,6 +19,209 @@ import {
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+test('hands off and reviews quick documents and canvases using their on-disk versions', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verd-quick-agent-'));
+  let desktop: ElectronApplication | undefined;
+  try {
+    const userData = path.join(directory, 'user-data');
+    const quick = path.join(userData, 'quick-edit');
+    const source = path.join(quick, 'Agent draft.md');
+    const canvasFile = path.join(quick, 'Agent board.verd');
+    const canvasBytes = await readFile(
+      path.join(
+        __dirname,
+        '../../fixtures/ai-canvas/whiteboard-basic.verd.json',
+      ),
+      'utf8',
+    );
+    const launcher = path.join(directory, 'launch.cjs');
+    const codex = await prepareFakeCodex(directory);
+    await mkdir(quick, { recursive: true });
+    await writeFile(source, 'Review this draft\n\nKeep this paragraph\n');
+    await writeFile(canvasFile, canvasBytes);
+    await writeDesktopLauncher(launcher, userData, codex.preload);
+    desktop = await electron.launch({
+      args: [launcher],
+      env: {
+        ...process.env,
+        VERDBOARD_WORKSPACE_PATH: undefined,
+        VERDBOARD_QUICK_EDIT_PATH: undefined,
+        VERDBOARD_CODEX_PATH: codex.executable,
+      },
+    });
+    const page = await desktop.firstWindow();
+    await desktop.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        (globalThis as { codexHandoff?: string }).codexHandoff = url;
+      };
+    });
+    const lastHandoff = () =>
+      desktop!.evaluate(
+        () => (globalThis as { codexHandoff?: string }).codexHandoff,
+      );
+    await page.getByRole('button', { name: '快速创建', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Agent draft', exact: true })
+      .click();
+    const file = page.locator('[data-testid="external-file-editor"]:visible');
+    const editor = file.locator('.tiptap');
+    await expect(editor).toBeFocused();
+    await editor.press('End');
+    await editor.press('Shift+Home');
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+      .toBe('Review this draft');
+    await file.getByTestId('document-agent-launch').click();
+    await expect.poll(lastHandoff).toMatch(/^codex:\/\/threads\/new\?/);
+    const handoff = new URL((await lastHandoff())!);
+    expect(handoff.searchParams.get('path')).toBe(await realpath(quick));
+    const prompt = handoff.searchParams.get('prompt');
+    expect(prompt).toContain(JSON.stringify(await realpath(source)));
+    expect(prompt).toContain('"selection": "Review this draft"');
+
+    const dialog = page.getByTestId('workspace-ai-optimization');
+    const apply = dialog.getByRole('button', { name: '应用改动', exact: true });
+    await (
+      await openDocumentBlockMenu(file, editor.locator('p').first())
+    )
+      .getByTestId('document-block-ai-optimize')
+      .click();
+    await expect(apply).toBeEnabled();
+    await expect(dialog).toContainText('Reviewed Codex change');
+    await expect(readFile(source, 'utf8')).resolves.toBe(
+      'Review this draft\n\nKeep this paragraph\n',
+    );
+    await apply.click();
+    await expect(dialog).toBeHidden();
+    await expect(readFile(source, 'utf8')).resolves.toBe(
+      'Reviewed Codex change\n\nKeep this paragraph\n',
+    );
+
+    await writeFile(source, 'Another draft to review\n');
+    await expect(editor).toHaveText('Another draft to review');
+    await (
+      await openDocumentBlockMenu(file, editor.locator('p').first())
+    )
+      .getByTestId('document-block-ai-optimize')
+      .click();
+    await expect(dialog).toContainText('Codex read Another draft to review');
+    await expect(apply).toBeEnabled();
+    await writeFile(source, 'Changed on disk during review\n');
+    await apply.click();
+    await expect(dialog.getByRole('alert')).toContainText('原内容已变化');
+    await expect(readFile(source, 'utf8')).resolves.toBe(
+      'Changed on disk during review\n',
+    );
+
+    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+    await page.getByRole('button', { name: '快速创建', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Agent board', exact: true })
+      .click();
+    const canvas = file.locator(
+      'svg[data-surface="root"][aria-label="Frame canvas"]',
+    );
+    const shape = canvas.locator('[data-cell-id="shape-request"]').first();
+    await shape.click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: '发起 Agent', exact: true })
+      .click();
+    await expect.poll(lastHandoff).toContain('Agent+board.verd');
+    const canvasPrompt = new URL((await lastHandoff())!).searchParams.get(
+      'prompt',
+    );
+    expect(canvasPrompt).toContain(JSON.stringify(await realpath(canvasFile)));
+    expect(canvasPrompt).toContain('shape-request');
+
+    await canvas.click({ position: { x: 20, y: 20 } });
+    await shape.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'AI 优化', exact: true }).click();
+    await expect(
+      dialog.getByText('Codex read shape-request', { exact: true }),
+    ).toBeVisible();
+    await expect(apply).toBeEnabled();
+    await expect(readFile(canvasFile, 'utf8')).resolves.toBe(canvasBytes);
+    await apply.click();
+    await expect(dialog).toBeHidden();
+    const readCells = async () =>
+      JSON.parse(await readFile(canvasFile, 'utf8')).cells;
+    expect((await readCells())['shape-request'].content.label).toBe(
+      'Reviewed canvas change',
+    );
+
+    await canvas.click({ position: { x: 20, y: 20 } });
+    await expandPropertyGroup(page);
+    await page.getByTestId('frame-ai-layout').click();
+    await expect(apply).toBeEnabled();
+    await apply.click();
+    await expect(dialog).toBeHidden();
+    const originalCells = JSON.parse(canvasBytes).cells;
+    const savedCells = await readCells();
+    expect(savedCells['shape-request'].geometry.y).toBe(
+      originalCells['shape-request'].geometry.y + 240,
+    );
+    expect(savedCells['shape-process']).toEqual(originalCells['shape-process']);
+  } finally {
+    await desktop?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('optimizes a selection in a standalone Markdown window', async () => {
+  const directory = await mkdtemp(
+    path.join(tmpdir(), 'verd-standalone-agent-'),
+  );
+  let desktop: ElectronApplication | undefined;
+  try {
+    const source = path.join(directory, 'Independent draft.md');
+    const launcher = path.join(directory, 'launch.cjs');
+    const codex = await prepareFakeCodex(directory);
+    await writeFile(source, 'Target words stay\n');
+    await writeDesktopLauncher(
+      launcher,
+      path.join(directory, 'user-data'),
+      codex.preload,
+    );
+    desktop = await electron.launch({
+      args: [launcher, source],
+      env: {
+        ...process.env,
+        VERDBOARD_WORKSPACE_PATH: undefined,
+        VERDBOARD_QUICK_EDIT_PATH: undefined,
+        VERDBOARD_CODEX_PATH: codex.executable,
+      },
+    });
+    const standalone = await desktop.firstWindow();
+    const editor = standalone
+      .getByTestId('external-file-editor')
+      .locator('.tiptap');
+    await expect(editor).toHaveText('Target words stay');
+    await editor.click();
+    await editor.press('Home');
+    for (let index = 0; index < 'Target'.length; index++)
+      await editor.press('Shift+ArrowRight');
+    await expect
+      .poll(() => standalone.evaluate(() => getSelection()?.toString()))
+      .toBe('Target');
+    await standalone
+      .getByRole('toolbar', { name: '文字格式' })
+      .getByRole('button', { name: 'AI 优化', exact: true })
+      .click();
+    const review = standalone.getByTestId('workspace-ai-optimization');
+    await expect(
+      review.getByText('Codex read Target', { exact: true }),
+    ).toBeVisible();
+    await review.getByRole('button', { name: '应用改动', exact: true }).click();
+    await expect(review).toBeHidden();
+    await expect(readFile(source, 'utf8')).resolves.toBe(
+      'Reviewed Codex change words stay\n',
+    );
+  } finally {
+    await desktop?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('new Desktop workspace exposes project context and built-in tools to an external agent', async () => {
   const resources = process.env['VERD_AGENT_RESOURCE_TEST_PATH'];
@@ -194,7 +399,14 @@ test('new Desktop workspace exposes project context and built-in tools to an ext
       .locator('.file-tree-file[data-file-id="project-home"] .file-tree-main')
       .click();
     await expect(active.locator('.ProseMirror')).toHaveText('Project Home');
-    await active.getByTestId('document-ai-optimize').click();
+    await (
+      await openDocumentBlockMenu(
+        active,
+        active.locator('.tiptap p, .tiptap h1').first(),
+      )
+    )
+      .getByTestId('document-block-ai-optimize')
+      .click();
     const ai = page.getByTestId('workspace-ai-optimization');
     const apply = ai.getByRole('button', { name: '应用改动', exact: true });
     await expect(apply).toBeEnabled();
@@ -217,7 +429,15 @@ test('new Desktop workspace exposes project context and built-in tools to an ext
       ),
     );
     await expect(active.locator('.ProseMirror')).toHaveText('fixture-cancel');
-    await active.getByTestId('document-ai-optimize').click();
+    await (
+      await openDocumentBlockMenu(
+        active,
+        active.locator('.tiptap p, .tiptap h1').first(),
+      )
+    )
+      .getByTestId('document-block-ai-optimize')
+      .click();
+    await expect(ai).toBeVisible();
     await expect
       .poll(() => readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);

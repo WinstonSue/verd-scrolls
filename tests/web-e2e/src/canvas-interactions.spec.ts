@@ -206,11 +206,31 @@ test('shape icons show localized tooltips on hover and focus without a duplicate
     ['en', 'Shape', 'Diamond', 'Required Interface'],
   ] as const) {
     await setAppLanguage(page, language);
-    await selectDrawingTool(page, toolLabel);
+    const trigger = page
+      .getByRole('toolbar', { name: 'Drawing tools' })
+      .getByRole('button', { name: toolLabel, exact: true });
+    await trigger.focus();
+    await trigger.press('Enter');
     const popup = page.getByRole('dialog', { name: toolLabel, exact: true });
+    await expect(popup.getByTestId('shape-rectangle')).toBeFocused();
+    await popup.getByTestId('shape-rectangle').press('Escape');
+    await expect(popup).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await selectDrawingTool(page, toolLabel);
     await expect(popup.locator('select')).toHaveCount(0);
     const buttons = popup.locator('button[data-shape]');
     await expect(buttons).toHaveCount(65);
+    for (const [group, count] of [
+      [language === 'zh' ? '基础图形' : 'Basic shapes', 20],
+      [language === 'zh' ? '流程图' : 'Flowchart', 24],
+      ['UML', 21],
+    ] as const) {
+      const section = popup.getByRole('region', { name: group, exact: true });
+      await expect(
+        section.getByRole('heading', { name: group }),
+      ).toBeAttached();
+      await expect(section.locator('button[data-shape]')).toHaveCount(count);
+    }
     const labels = await buttons.evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('aria-label')),
     );
@@ -578,6 +598,7 @@ test('blank canvas retains keyboard focus without a native outline', async ({
 test('image upload selects the image once and failed decoding leaves the document unchanged', async ({
   page,
 }) => {
+  const originalViewport = page.viewportSize()!;
   const input = page.locator('input[type="file"][accept="image/*"]');
   await input.setInputFiles({
     name: 'pixel.png',
@@ -587,7 +608,15 @@ test('image upload selects the image once and failed decoding leaves the documen
       'base64',
     ),
   });
-  await expect(canvas(page).locator('[data-cell-kind="image"]')).toHaveCount(1);
+  const images = canvas(page).locator('[data-cell-kind="image"]');
+  await expect(images).toHaveCount(1);
+  const imageId = (await images.getAttribute('data-cell-id'))!;
+  const savedImages = async () =>
+    (await savedCells(page)).filter((cell: any) => cell?.kind === 'image');
+  await expect
+    .poll(async () => (await savedImages()).map((image) => image.id))
+    .toEqual([imageId]);
+  const [originalImage] = await savedImages();
   await expect(page.getByTestId('inspector-name')).toHaveAttribute(
     'placeholder',
     '图片',
@@ -595,13 +624,33 @@ test('image upload selects the image once and failed decoding leaves the documen
   await expect(
     page.getByRole('button', { name: '选择', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('inspector-collapse').click();
+  await page.getByRole('button', { name: '收起侧栏', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(canvas(page)).toBeVisible();
   await input.setInputFiles({
     name: 'bad.png',
     mimeType: 'image/png',
     buffer: Buffer.from('invalid image'),
   });
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(canvas(page).locator('[data-cell-kind="image"]')).toHaveCount(1);
+  const canvasArea = page.locator(
+    '.workspace-pane.is-active .frame-canvas-area',
+  );
+  const alert = canvasArea.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const alertBounds = (await alert.boundingBox())!;
+  const controls = (await canvasArea
+    .locator('.frame-bottom-controls')
+    .boundingBox())!;
+  expect(alertBounds.width).toBeGreaterThan(200);
+  expect(alertBounds.y + alertBounds.height).toBeLessThan(controls.y);
+  await alert.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+  await page.setViewportSize(originalViewport);
+  await expect(images).toHaveCount(1);
+  await expect(images).toHaveAttribute('data-cell-id', imageId);
+  await expect.poll(savedImages).toEqual([originalImage]);
 });
 
 test('nested preview titles stay visible, source shells rename and locked shells prevent editing', async ({
@@ -654,55 +703,69 @@ test('nested preview titles stay visible, source shells rename and locked shells
   ).toHaveAttribute('disabled', '');
 });
 
-test('navigation during image decoding prevents a late image insertion', async ({
-  page,
-}) => {
-  await page.evaluate(() => {
-    const original = Image.prototype.decode;
-    Image.prototype.decode = async function () {
-      await original.call(this);
-      await new Promise<void>((resolve) => {
-        (window as any).releaseImageDecode = resolve;
-      });
-      (window as any).imageDecodeFinished = true;
-    };
+for (const [outcome, effect] of [
+  ['decoded', 'image insertion'],
+  ['rejected', 'error alert'],
+] as const)
+  test(`navigation during image decoding prevents a late ${effect}`, async ({
+    page,
+  }) => {
+    await page.evaluate((outcome) => {
+      const original = Image.prototype.decode;
+      Image.prototype.decode = async function () {
+        await original.call(this);
+        await new Promise<void>((resolve) => {
+          (window as any).releaseImageDecode = resolve;
+        });
+        (window as any).imageDecodeFinished = true;
+        if (outcome === 'rejected') throw new Error('Late decoding failure');
+      };
+    }, outcome);
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles({
+      name: 'pixel.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() => typeof (window as any).releaseImageDecode),
+      )
+      .toBe('function');
+    await draw(page, '容器');
+    // The title strip renames on double-click, so opening a frame happens on
+    // the shell's bottom margin, the only part left uncovered by content —
+    // off-center, since the selected frame's resize handle sits at mid-bottom.
+    const frame = canvas(page)
+      .locator('[data-cell-kind="frame"], [data-cell-kind="frame-reference"]')
+      .first();
+    await frame
+      .getByRole('button', { name: '打开详情', exact: true })
+      .first()
+      .click();
+    await expect(
+      canvas(page).locator(
+        '[data-cell-kind="frame"], [data-cell-kind="frame-reference"]',
+      ),
+    ).toHaveCount(0);
+    await page.evaluate(() => (window as any).releaseImageDecode());
+    await expect
+      .poll(() => page.evaluate(() => (window as any).imageDecodeFinished))
+      .toBe(true);
+    await expect(canvas(page).locator('[data-cell-kind="image"]')).toHaveCount(
+      0,
+    );
+    await expect(
+      page
+        .locator('.workspace-pane.is-active .frame-canvas-area')
+        .getByRole('alert'),
+    ).toHaveCount(0);
+    expect(
+      (await savedCells(page)).filter((cell: any) => cell?.kind === 'image'),
+    ).toHaveLength(0);
   });
-  await page.locator('input[type="file"][accept="image/*"]').setInputFiles({
-    name: 'pixel.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
-      'base64',
-    ),
-  });
-  await expect
-    .poll(() => page.evaluate(() => typeof (window as any).releaseImageDecode))
-    .toBe('function');
-  await draw(page, '容器');
-  // The title strip renames on double-click, so opening a frame happens on
-  // the shell's bottom margin, the only part left uncovered by content —
-  // off-center, since the selected frame's resize handle sits at mid-bottom.
-  const frame = canvas(page)
-    .locator('[data-cell-kind="frame"], [data-cell-kind="frame-reference"]')
-    .first();
-  await frame
-    .getByRole('button', { name: '打开详情', exact: true })
-    .first()
-    .click();
-  await expect(
-    canvas(page).locator(
-      '[data-cell-kind="frame"], [data-cell-kind="frame-reference"]',
-    ),
-  ).toHaveCount(0);
-  await page.evaluate(() => (window as any).releaseImageDecode());
-  await expect
-    .poll(() => page.evaluate(() => (window as any).imageDecodeFinished))
-    .toBe(true);
-  await expect(canvas(page).locator('[data-cell-kind="image"]')).toHaveCount(0);
-  expect(
-    (await savedCells(page)).filter((cell: any) => cell?.kind === 'image'),
-  ).toHaveLength(0);
-});
 
 test('Frame shells and titles move in local integer pixels, keep descendants unchanged and survive history and reload', async ({
   page,

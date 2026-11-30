@@ -9,6 +9,7 @@ import {
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createAssetLink } from '@sue/board-common';
 import type { DocumentAttachment } from '@sue/board-react-text';
+import { WorkspaceButton } from '@sue/verd-board-ui';
 import 'pdfjs-dist/web/pdf_viewer.css';
 async function readPdfText(
   page: PDFPageProxy,
@@ -259,20 +260,27 @@ export default function PdfReader({
     };
   }, [pdf, query]);
   return (
-    <section>
+    <section className="workspace-pdf-reader">
       {passwordRequest && (
-        <div role="group" aria-label="PDF 密码">
-          <label>
+        <div
+          role="group"
+          aria-label="PDF 密码"
+          className="workspace-pdf-reader__password"
+        >
+          <label className="workspace-pdf-reader__field">
             PDF 密码
             <input
+              className="workspace-pdf-reader__input"
               type="password"
               autoComplete="off"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <button
+          <WorkspaceButton
             type="button"
+            intent="primary"
+            size="small"
             onClick={() => {
               passwordRequest.submit(password);
               setPassword('');
@@ -281,9 +289,11 @@ export default function PdfReader({
             }}
           >
             解锁
-          </button>
-          <button
+          </WorkspaceButton>
+          <WorkspaceButton
             type="button"
+            intent="ghost"
+            size="small"
             onClick={() => {
               passwordRequest.cancel();
               setPassword('');
@@ -291,109 +301,176 @@ export default function PdfReader({
             }}
           >
             取消
-          </button>
+          </WorkspaceButton>
         </div>
       )}
-      <nav>
-        <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          上一页
-        </button>
-        <label>
-          页码
-          <input
-            type="number"
-            min={1}
-            max={pdf?.numPages}
-            value={page}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (n >= 1 && n <= (pdf?.numPages ?? 1)) {
-                setError('');
-                setPage(n);
-              }
-            }}
-          />
-        </label>{' '}
-        / {pdf?.numPages ?? '…'}
-        <button
-          disabled={!pdf || page >= pdf.numPages}
-          onClick={() => setPage(page + 1)}
-        >
-          下一页
-        </button>
-        <button onClick={() => setScale(Math.max(0.25, scale - 0.25))}>
-          缩小
-        </button>
-        <button onClick={() => setScale(Math.min(4, scale + 0.25))}>
-          放大
-        </button>
-        <button
-          onClick={() => {
-            void pdf
-              ?.getPage(page)
-              .then((p) =>
-                setScale(
-                  Math.min(
-                    4,
-                    (text.current?.parentElement?.clientWidth || 800) /
-                      p.getViewport({ scale: 1 }).width,
-                  ),
-                ),
-              );
-          }}
-        >
-          适合宽度
-        </button>
-        <button
-          onClick={() => {
-            void pdf?.getPage(page).then((p) => {
-              const v = p.getViewport({ scale: 1 });
-              setScale(Math.min(1, 650 / v.height, 800 / v.width));
-            });
-          }}
-        >
-          适合整页
-        </button>
-        {value.src.startsWith('verd-asset:') && (
-          <button
+      <nav className="workspace-pdf-reader__toolbar">
+        <div className="workspace-pdf-reader__group">
+          <WorkspaceButton
+            type="button"
+            intent="ghost"
+            size="small"
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+          >
+            上一页
+          </WorkspaceButton>
+          <label className="workspace-pdf-reader__field">
+            页码
+            <input
+              className="workspace-pdf-reader__input workspace-pdf-reader__page-input"
+              type="number"
+              min={1}
+              max={pdf?.numPages}
+              value={page}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (n >= 1 && n <= (pdf?.numPages ?? 1)) {
+                  setError('');
+                  setPage(n);
+                }
+              }}
+            />
+          </label>
+          <span className="workspace-pdf-reader__page-total">
+            / {pdf?.numPages ?? '…'}
+          </span>
+          <WorkspaceButton
+            type="button"
+            intent="ghost"
+            size="small"
+            disabled={!pdf || page >= pdf.numPages}
+            onClick={() => setPage(page + 1)}
+          >
+            下一页
+          </WorkspaceButton>
+        </div>
+        <div className="workspace-pdf-reader__group">
+          <WorkspaceButton
+            type="button"
+            intent="ghost"
+            size="small"
+            onClick={() => setScale(Math.max(0.25, scale - 0.25))}
+          >
+            缩小
+          </WorkspaceButton>
+          <WorkspaceButton
+            type="button"
+            intent="ghost"
+            size="small"
+            onClick={() => setScale(Math.min(4, scale + 0.25))}
+          >
+            放大
+          </WorkspaceButton>
+          <WorkspaceButton
+            type="button"
+            intent="secondary"
+            size="small"
             onClick={() => {
-              const assetId = value.src.split('/').pop()!;
-              void navigator.clipboard
-                .writeText(createAssetLink({ assetId, page }))
-                .catch((e) => setError(String(e)));
+              void pdf
+                ?.getPage(page)
+                .then((p) =>
+                  setScale(
+                    Math.min(
+                      4,
+                      (text.current?.parentElement?.clientWidth || 800) /
+                        p.getViewport({ scale: 1 }).width,
+                    ),
+                  ),
+                );
             }}
           >
-            复制页码引用
-          </button>
+            适合宽度
+          </WorkspaceButton>
+          <WorkspaceButton
+            type="button"
+            intent="secondary"
+            size="small"
+            onClick={() => {
+              void pdf?.getPage(page).then((p) => {
+                const v = p.getViewport({ scale: 1 });
+                setScale(Math.min(1, 650 / v.height, 800 / v.width));
+              });
+            }}
+          >
+            适合整页
+          </WorkspaceButton>
+        </div>
+        {value.src.startsWith('verd-asset:') && (
+          <div className="workspace-pdf-reader__group">
+            <WorkspaceButton
+              type="button"
+              intent="secondary"
+              size="small"
+              onClick={() => {
+                const assetId = value.src.split('/').pop()!;
+                void navigator.clipboard
+                  .writeText(createAssetLink({ assetId, page }))
+                  .catch((e) => setError(String(e)));
+              }}
+            >
+              复制页码引用
+            </WorkspaceButton>
+          </div>
         )}
       </nav>
-      <label>
-        PDF 内查找
-        <input value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      {matches.map((n) => (
-        <button key={n} onClick={() => setPage(n)}>
-          第 {n} 页
-        </button>
-      ))}
+      <div className="workspace-pdf-reader__search">
+        <label className="workspace-pdf-reader__field">
+          PDF 内查找
+          <input
+            className="workspace-pdf-reader__input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        {matches.length > 0 && (
+          <div className="workspace-pdf-reader__matches">
+            {matches.map((n) => (
+              <WorkspaceButton
+                key={n}
+                type="button"
+                intent={n === page ? 'secondary' : 'ghost'}
+                size="small"
+                onClick={() => setPage(n)}
+              >
+                第 {n} 页
+              </WorkspaceButton>
+            ))}
+          </div>
+        )}
+      </div>
       {outline.length > 0 && (
-        <details>
-          <summary>目录</summary>
-          {outline.map((item, i) => (
-            <button key={i} onClick={() => setPage(item.page)}>
-              {item.title}
-            </button>
-          ))}
+        <details className="workspace-pdf-reader__panel">
+          <summary className="workspace-pdf-reader__summary">目录</summary>
+          <div className="workspace-pdf-reader__outline">
+            {outline.map((item, i) => (
+              <WorkspaceButton
+                key={i}
+                type="button"
+                intent="ghost"
+                size="small"
+                className="workspace-pdf-reader__outline-item"
+                onClick={() => setPage(item.page)}
+              >
+                {item.title}
+              </WorkspaceButton>
+            ))}
+          </div>
         </details>
       )}
       {pdf && (
-        <details>
-          <summary>缩略图</summary>
+        <details className="workspace-pdf-reader__panel">
+          <summary className="workspace-pdf-reader__summary">缩略图</summary>
           <PdfThumbnails pdf={pdf} onSelect={setPage} />
         </details>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="workspace-pdf-reader__error">
+          {error}
+        </p>
+      )}
       <div
+        className="workspace-pdf-reader__viewport"
         style={{ position: 'relative', overflow: 'auto', maxHeight: '70vh' }}
       >
         <canvas ref={canvas} />
@@ -435,10 +512,17 @@ function PdfThumbnail({
     };
   }, [pdf, page]);
   return (
-    <button type="button" onClick={onSelect} aria-label={`第 ${page} 页缩略图`}>
+    <WorkspaceButton
+      type="button"
+      intent="ghost"
+      size="small"
+      className="workspace-pdf-reader__thumbnail"
+      onClick={onSelect}
+      aria-label={`第 ${page} 页缩略图`}
+    >
       <canvas ref={canvas} style={{ maxHeight: 90 }} />
       <span>{page}</span>
-    </button>
+    </WorkspaceButton>
   );
 }
 function PdfThumbnails({

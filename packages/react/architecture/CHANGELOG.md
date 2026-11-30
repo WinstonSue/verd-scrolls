@@ -1,5 +1,12 @@
 # @sue/board-react-architecture
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @sue/board-react@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

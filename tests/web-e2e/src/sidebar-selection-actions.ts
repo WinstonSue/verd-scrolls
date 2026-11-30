@@ -44,7 +44,7 @@ export async function checkSidebarSelection(
               target.getClientRects().length > 0 &&
               getComputedStyle(target).visibility !== 'hidden',
             rect: rect?.toJSON(),
-            selected: target.getAttribute('aria-selected'),
+            selected: target.classList.contains('is-selected'),
           },
           selectedPaths: [
             ...document.querySelectorAll<HTMLElement>(
@@ -154,7 +154,9 @@ async function runSidebarSelection(
   await expect(target).toBeHidden();
   await link.click({ modifiers: ['ControlOrMeta'] });
   await expect(target.locator('.file-tree-main')).toBeFocused();
-  await expect(target).toHaveAttribute('aria-selected', 'true');
+  await expect(target.locator('.file-tree-main')).toHaveAccessibleDescription(
+    '已选择',
+  );
   await expect(highlighted).toHaveCount(1);
   await expect(sourceButton).toHaveAttribute('aria-current', 'page');
   await expect(source).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -163,7 +165,9 @@ async function runSidebarSelection(
 
   await target.locator('.file-tree-more').click();
   await page.keyboard.press('Escape');
-  await expect(target).toHaveAttribute('aria-selected', 'true');
+  await expect(target.locator('.file-tree-main')).toHaveAccessibleDescription(
+    '已选择',
+  );
   await sourceButton.click();
   await expect(selected).toHaveCount(0);
   await expect(highlighted).toHaveCount(1);
@@ -175,7 +179,9 @@ async function runSidebarSelection(
   await expect(target).toBeHidden();
   await link.click({ modifiers: ['ControlOrMeta'] });
   await expect(target.locator('.file-tree-main')).toBeFocused();
-  await expect(target).toHaveAttribute('aria-selected', 'true');
+  await expect(target.locator('.file-tree-main')).toHaveAccessibleDescription(
+    '已选择',
+  );
   await expect(highlighted).toHaveCount(1);
   await other
     .locator('.file-tree-main')
@@ -190,9 +196,13 @@ async function runSidebarSelection(
   // An ordinary click establishes the anchor for the next range selection.
   await target.locator('.file-tree-main').click();
   await other.locator('.file-tree-main').click({ modifiers: ['Shift'] });
-  await expect(other).toHaveAttribute('aria-selected', 'true');
-  await expect(target).toHaveAttribute('aria-selected', 'true');
-  await expect(source).not.toHaveAttribute('aria-selected', 'true');
+  await expect(other.locator('.file-tree-main')).toHaveAccessibleDescription(
+    '已选择',
+  );
+  await expect(target.locator('.file-tree-main')).toHaveAccessibleDescription(
+    '已选择',
+  );
+  await expect(sourceButton).not.toHaveAccessibleDescription('已选择');
   await expect(selected).toHaveCount(2);
   await sourceButton.focus();
   await sourceButton.press('Enter');

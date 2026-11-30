@@ -52,26 +52,70 @@ for (const appearance of ['light', 'dark'] as const) {
     await page.goto('/');
     await openActiveFile(page);
     await openDocument(page);
-    const trigger = active(page).getByRole('button', {
-      name: '内容管理',
-      exact: true,
-    });
-    const dialog = page.getByRole('dialog', { name: '内容管理', exact: true });
-    await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await dialog.getByRole('button', { name: '关闭', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(trigger).toHaveCSS('outline-style', 'none');
-    await expect(trigger).toHaveCSS('box-shadow', 'none');
-    await trigger.press('Enter');
-    await expect(dialog).toBeVisible();
+    for (const name of ['内容管理', '关联内容']) {
+      const trigger = active(page).getByRole('button', { name, exact: true });
+      const dialog = page.getByRole('dialog', { name: new RegExp('^' + name) });
+      await trigger.click();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(trigger).toHaveCSS('outline-style', 'none');
+      await expect(trigger).toHaveCSS('box-shadow', 'none');
+      await trigger.click();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toHaveCSS('outline-style', 'none');
+      await trigger.press('Enter');
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveCSS('outline-style', 'solid');
+      await expect(trigger).not.toHaveAttribute(
+        'data-dialog-pointer-focus',
+        '',
+      );
+    }
+
+    const paragraph = active(page).locator('.tiptap > p').first();
+    await paragraph.hover();
+    await active(page).getByRole('button', { name: '段落操作' }).click();
+    const blockMenu = active(page).getByRole('dialog', { name: '段落操作' });
+    const convert = blockMenu.getByRole('button', { name: '转换类型' });
+    await convert.press('ArrowRight');
+    const types = blockMenu.getByRole('menu', { name: '转换类型' });
+    await expect(types).toBeInViewport({ ratio: 1 });
+    await expect(types.getByRole('menuitem', { name: '标题 1' })).toBeVisible();
+    const [parentBounds, childBounds] = await Promise.all([
+      blockMenu.boundingBox(),
+      types.boundingBox(),
+    ]);
+    expect(childBounds!.x).not.toBe(parentBounds!.x);
     await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-    await expect(trigger).toHaveCSS('outline-style', 'solid');
-    await expect(trigger).not.toHaveAttribute('data-pointer-focus', 'true');
+    await expect(types).toHaveCount(0);
+    await expect(blockMenu).toBeVisible();
+    await expect(convert).toBeFocused();
+    const align = blockMenu.getByRole('button', { name: '对齐' });
+    await align.hover();
+    const alignment = blockMenu.getByRole('menu', { name: '对齐' });
+    const center = alignment.getByRole('menuitem', { name: '居中' });
+    await center.hover();
+    await expect(alignment).toBeVisible();
+    const copy = blockMenu.getByRole('button', { name: '复制此段链接' });
+    await copy.hover();
+    await expect(alignment).toHaveCount(0);
+    await align.press('ArrowRight');
+    await expect(
+      alignment.getByRole('menuitem', { name: '左对齐' }),
+    ).toBeFocused();
+    await copy.focus();
+    await expect(alignment).toHaveCount(0);
+    await align.hover();
+    await center.click();
+    await expect(blockMenu).toHaveCount(0);
+    await expect(paragraph).toHaveCSS('text-align', 'center');
   });
 }
 
@@ -119,7 +163,13 @@ for (const width of [800, 1440]) {
       'aria-label',
       '查找',
     );
-    await expect(toolbar.locator('button').nth(1)).toHaveText('发起 Agent');
+    const agent = toolbar.locator('button').nth(1);
+    await expect(agent).toHaveAccessibleName('发起 Agent');
+    await expect(agent).toHaveText('');
+    await agent.hover();
+    await expect(
+      page.getByRole('tooltip', { name: '发起 Agent' }),
+    ).toBeVisible();
     await expect(toolbar.locator('button').nth(2)).toHaveAttribute(
       'aria-label',
       '演示',

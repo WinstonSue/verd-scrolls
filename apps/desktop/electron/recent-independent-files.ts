@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RecentIndependentFile } from '@sue/verd-board-app';
-import { independentFileIdentity } from '@sue/verd-board-app/node';
+import { readIndependentFileDiagram } from '@sue/verd-board-app/node';
 import { createSerialQueue } from './storage-file';
 import { supportedDesktopFile } from './file-associations';
 
@@ -58,16 +58,17 @@ export function createRecentIndependentFiles(profile: () => string) {
       const entries = await read();
       const rows = await Promise.all(
         entries.map(async ({ id, source }) => {
-          const available = await independentFileIdentity(source).then(
-            () => true,
-            () => false,
-          );
+          const stat = await fs.lstat(source).catch(() => undefined);
+          const available = stat?.isFile() ?? false;
           if (available && (await hasWorkspaceOwner(source))) return null;
+          const diagram =
+            stat && (await readIndependentFileDiagram(source, stat));
           return {
             id,
             name: path.basename(source),
             folder: path.dirname(source),
             available,
+            ...(diagram && { diagram }),
           };
         }),
       );

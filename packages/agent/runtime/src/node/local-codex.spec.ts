@@ -439,6 +439,16 @@ it('previews only the selected document fragment and keeps marks and surrounding
       version: snapshot.entries[0].version,
       range: { from: 8, to: 16 },
     };
+    const { range, ...legacyTarget } = target;
+    expect(range).toEqual({ from: 8, to: 16 });
+    await expect(
+      runner.request('owner', directory, {
+        type: 'optimize',
+        target: legacyTarget as typeof target,
+        locale: 'en',
+        requestId: randomUUID(),
+      }),
+    ).rejects.toThrow('INVALID_TARGET');
     expect(
       await runner.request('owner', directory, {
         type: 'optimize',

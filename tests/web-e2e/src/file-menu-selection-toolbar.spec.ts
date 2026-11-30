@@ -138,7 +138,8 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   await toolbar
     .getByRole('button', { name: '更多文字格式', exact: true })
     .click();
-  await toolbar.getByLabel('Font size', { exact: true }).selectOption('24');
+  await toolbar.getByRole('button', { name: /^(字号|Font size)$/ }).click();
+  await toolbar.getByRole('menuitemradio', { name: '24', exact: true }).click();
   await expect(editor.locator('span[style*="24px"]')).toBeVisible();
   await page.screenshot({
     path: info.outputPath('selection-toolbar-expanded.png'),

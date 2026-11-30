@@ -67,7 +67,12 @@ export interface DocumentEditorProps {
   selectionAction?: {
     label: string;
     icon?: 'sparkles';
+    proseOnly?: boolean;
     select(text: string, range: { from: number; to: number }): void;
+  };
+  blockAction?: {
+    label: string;
+    select(range: { from: number; to: number }): void;
   };
   locale?: 'zh' | 'en';
   referenceChoices?: readonly DocumentReferenceChoice[];
@@ -159,6 +164,7 @@ export interface DocumentSearchOptions {
  */
 export interface DocumentEditorController {
   getSelectedText?(): string;
+  captureMarkdownPaste?(): ((source: string) => void) | null;
   clearReveal?(): void;
   focus(position?: 'start' | 'end' | 'preserve'): void;
   commit(): BoardTextDocument;
@@ -178,6 +184,8 @@ export interface DocumentEditorController {
     invocation?: ActionInvocation,
   ): Promise<ActionResult>;
   getHeadings(): DocumentHeading[];
+  /** Returns this editor's rendered heading at a position from getHeadings. */
+  getHeadingElement?(pos: number): HTMLElement | null;
   locateHeading(pos: number): void;
   /** Reveals the zero-based direct embed occurrence in the current body. */
   locateFrameReference(targetFrameId: string, occurrence: number): boolean;

@@ -1,19 +1,22 @@
 import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
 import { VmDialog } from '../shared/components/vm-dialog';
 import { IconButton } from '../shared/components/icon-button';
+import { workspaceFileIcon } from './workspace-file-icons';
 import {
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import {
   Bot,
   History,
-  Boxes,
   Plus,
   ChevronDown,
   ChevronRight,
@@ -27,16 +30,13 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  LayoutTemplate,
   LibraryBig,
-  Network,
   Pencil,
   Pin,
   PinOff,
   Trash2,
   TriangleAlert,
   Upload,
-  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 import { useActionSource, type ActionSource } from '@sue/board-react-actions';
@@ -112,6 +112,7 @@ export interface FileTreeProps {
   failedFiles?: readonly { path: string }[];
   activeFailedPath?: string | null;
   onOpenFailedFile?(path: string): void;
+  activeResourcePath?: string;
   onOpenResource?(path: string): void;
   onTrashResource?(path: string): void;
   activeFileId?: string | null;
@@ -352,15 +353,6 @@ function FileTreePrompt({
     </VmDialog>
   );
 }
-const diagramIcons = {
-  canvas: LayoutTemplate,
-  mind: Network,
-  workflow: Workflow,
-  architecture: Boxes,
-  'uml-class': Boxes,
-  'uml-sequence': Workflow,
-};
-
 export function FileTree({
   actionSource,
   manualOrder,
@@ -373,6 +365,7 @@ export function FileTree({
   failedFiles = [],
   activeFailedPath,
   onOpenFailedFile,
+  activeResourcePath,
   onOpenResource,
   onTrashResource,
   activeFileId,
@@ -401,6 +394,37 @@ export function FileTree({
 }: FileTreeProps) {
   useActionSource(actionSource);
   const t = labels[locale];
+  const treeBody = useRef<HTMLDivElement>(null);
+  const tabStop = useRef<string | undefined>(undefined);
+  const selectedDescription = useId();
+  const updateTabStop = (target?: HTMLElement) => {
+    const buttons = [
+      ...(treeBody.current?.querySelectorAll<HTMLButtonElement>(
+        '.file-tree-main',
+      ) ?? []),
+    ];
+    const pathOf = (button: HTMLElement) =>
+      button.closest<HTMLElement>('[data-entry-path]')?.dataset['entryPath'];
+    const current =
+      buttons.find((button) => target === button) ??
+      buttons.find((button) => pathOf(button) === tabStop.current) ??
+      buttons.find(
+        (button) => button.getAttribute('aria-current') === 'page',
+      ) ??
+      buttons[0];
+    tabStop.current = current && pathOf(current);
+    for (const button of buttons) {
+      const index = button === current ? 0 : -1;
+      if (button.tabIndex !== index) button.tabIndex = index;
+      const menu =
+        button.parentElement?.querySelector<HTMLButtonElement>(
+          '.file-tree-more',
+        );
+      if (menu && menu.tabIndex !== index) menu.tabIndex = index;
+    }
+  };
+  useLayoutEffect(() => updateTabStop());
+
   const [confirmation, setConfirmation] = useState<{
     title: string;
     message: string;
@@ -515,6 +539,64 @@ export function FileTree({
     return () => cancelAnimationFrame(frame);
   }, [revealFile, expandedDirs, tree]);
   const directoryButtons = useRef(new Map<string, HTMLButtonElement>());
+  const handleRowKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const target = event.currentTarget;
+    const row = target.closest<HTMLElement>('[data-entry-path]');
+    if (!row) return;
+    const buttons = Array.from(
+      treeBody.current?.querySelectorAll<HTMLButtonElement>(
+        '.file-tree-main',
+      ) ?? [],
+    );
+    const at = buttons.indexOf(target);
+    const path = row.dataset['entryPath'] ?? '';
+    if (
+      event.key === 'ContextMenu' ||
+      (event.shiftKey && event.key === 'F10')
+    ) {
+      const menu = row.querySelector<HTMLButtonElement>('.file-tree-more');
+      if (!menu) return;
+      event.preventDefault();
+      menu.focus();
+      menu.click();
+    } else if (
+      event.key === 'ArrowRight' &&
+      target.matches('.file-tree-dir-toggle')
+    ) {
+      event.preventDefault();
+      const following = buttons[at + 1];
+      if (target.getAttribute('aria-expanded') === 'false') target.click();
+      else if (
+        following
+          ?.closest('[data-entry-path]')
+          ?.getAttribute('data-entry-path')
+          ?.startsWith(path + '/')
+      )
+        following.focus();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (target.getAttribute('aria-expanded') === 'true') target.click();
+      else if (path.includes('/'))
+        directoryButtons.current
+          .get(path.slice(0, path.lastIndexOf('/')))
+          ?.focus();
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : Math.max(
+                0,
+                Math.min(
+                  buttons.length - 1,
+                  at + (event.key === 'ArrowDown' ? 1 : -1),
+                ),
+              );
+      buttons[next]?.focus();
+    }
+  };
   useEffect(() => {
     if (!revealDirectory) return;
     const frame = requestAnimationFrame(() => {
@@ -734,6 +816,7 @@ export function FileTree({
       <button
         type="button"
         className="file-tree-more"
+        tabIndex={-1}
         aria-label={t.actions(name)}
         aria-haspopup="menu"
         aria-expanded={menu?.key === key}
@@ -747,19 +830,17 @@ export function FileTree({
     const active = file.fileId === activeFileId;
     const items = fileItems(file);
     const key = JSON.stringify(['file', file.fileId]);
-    const Icon =
-      file.kind === 'document'
-        ? FileText
-        : diagramIcons[file.diagram ?? 'canvas'];
+    const Icon = workspaceFileIcon(
+      file.kind === 'document' ? 'document' : (file.diagram ?? 'canvas'),
+    );
     return (
-      <div key={key} className="file-tree-block">
+      <div key={key} className="file-tree-block" role="listitem">
         <div
           className={`file-tree-row file-tree-file${active ? ' is-active' : ''}${selectedPaths.includes(file.path) ? ' is-selected' : ''}${highlighted(file.path, active && !activeFailedPath) ? ' is-highlighted' : ''}${file.conflicted ? ' is-conflicted' : ''}${menu?.key === key ? ' is-menu-open' : ''}`}
           draggable={!readonly}
           data-entry-path={file.path}
           data-entry-kind="file"
           data-file-id={file.fileId}
-          aria-selected={selectedPaths.includes(file.path) || undefined}
           data-drop-side={
             dropTarget?.path === file.path ? dropTarget.side : undefined
           }
@@ -770,7 +851,13 @@ export function FileTree({
           <button
             type="button"
             className="file-tree-main file-tree-name"
+            onKeyDown={handleRowKey}
             title={file.path}
+            aria-describedby={
+              selectedPaths.includes(file.path)
+                ? selectedDescription
+                : undefined
+            }
             aria-current={active ? 'page' : undefined}
             ref={(node) => {
               if (node) fileButtons.current.set(file.fileId, node);
@@ -810,6 +897,7 @@ export function FileTree({
   ): ReactNode => {
     const { path } = resource;
     const name = path.split('/').pop()!;
+    const title = name.replace(/\.(?:md|markdown)$/i, '') || name;
     const key = JSON.stringify(['resource', path]);
     const items: FileTreeMenuItem[] = [
       ...(actionSource
@@ -878,23 +966,29 @@ export function FileTree({
           ]
         : []),
     ];
+    const active = path === activeResourcePath;
     return (
       <div
         key={key}
-        className={`file-tree-row file-tree-file${selectedPaths.includes(path) ? ' is-selected is-highlighted' : ''}${menu?.key === key ? ' is-menu-open' : ''}`}
+        className={`file-tree-row file-tree-file${active ? ' is-active' : ''}${selectedPaths.includes(path) ? ' is-selected' : ''}${highlighted(path, active) ? ' is-highlighted' : ''}${menu?.key === key ? ' is-menu-open' : ''}`}
         data-entry-path={path}
         data-entry-kind="resource"
         draggable={!readonly}
-        aria-selected={selectedPaths.includes(path) || undefined}
+        role="listitem"
         data-drop-side={dropTarget?.path === path ? dropTarget.side : undefined}
         style={{ '--depth': depth } as CSSProperties}
-        onContextMenu={(event) => openMenu(event, key, name, items)}
+        onContextMenu={(event) => openMenu(event, key, title, items)}
       >
         <span className="file-tree-twisty" aria-hidden />
         <button
           type="button"
           className="file-tree-main file-tree-name"
+          onKeyDown={handleRowKey}
           title={path}
+          aria-current={active ? 'page' : undefined}
+          aria-describedby={
+            selectedPaths.includes(path) ? selectedDescription : undefined
+          }
           onClick={() =>
             execute(
               'workspace.resource.open',
@@ -904,9 +998,9 @@ export function FileTree({
           }
         >
           <FileText className="file-tree-icon" size={16} aria-hidden />
-          <span className="file-tree-label">{name}</span>
+          <span className="file-tree-label">{title}</span>
         </button>
-        {moreButton(key, name, items)}
+        {moreButton(key, title, items)}
       </div>
     );
   };
@@ -1072,12 +1166,14 @@ export function FileTree({
       );
     const selected = selectedPaths.includes(dir.path);
     return (
-      <div key={dir.path || '__root'}>
+      <div
+        key={dir.path || '__root'}
+        role={dir.path ? 'listitem' : 'presentation'}
+      >
         {dir.path ? (
           <div
             draggable={!readonly}
             data-entry-path={dir.path}
-            aria-selected={selected || undefined}
             data-drop-side={
               dropTarget?.path === dir.path ? dropTarget.side : undefined
             }
@@ -1092,7 +1188,9 @@ export function FileTree({
                 else directoryButtons.current.delete(dir.path);
               }}
               className="file-tree-main file-tree-dir-toggle"
+              onKeyDown={handleRowKey}
               aria-expanded={open}
+              aria-describedby={selected ? selectedDescription : undefined}
               onClick={() =>
                 execute('workspace.directory.toggle', { path: dir.path }, () =>
                   onToggleDir(dir.path),
@@ -1117,7 +1215,10 @@ export function FileTree({
           </div>
         ) : null}
         {open || !dir.path ? (
-          <div className={dir.path ? 'file-tree-children' : undefined}>
+          <div
+            className={dir.path ? 'file-tree-children' : undefined}
+            role={dir.path ? 'list' : 'presentation'}
+          >
             {[
               ...dir.dirs.map((child) => ({
                 ref: 'path:' + child.path,
@@ -1160,9 +1261,7 @@ export function FileTree({
                 data-failed-path={failure.path}
                 data-entry-path={failure.path}
                 data-entry-kind="failed"
-                aria-selected={
-                  selectedPaths.includes(failure.path) || undefined
-                }
+                role="listitem"
                 draggable={!readonly}
                 style={{ '--depth': dir.path ? depth + 1 : 0 } as CSSProperties}
               >
@@ -1170,7 +1269,13 @@ export function FileTree({
                 <button
                   type="button"
                   className="file-tree-main file-tree-name"
+                  onKeyDown={handleRowKey}
                   title={failure.path}
+                  aria-describedby={
+                    selectedPaths.includes(failure.path)
+                      ? selectedDescription
+                      : undefined
+                  }
                   aria-current={
                     failure.path === activeFailedPath ? 'page' : undefined
                   }
@@ -1296,6 +1401,7 @@ export function FileTree({
               data-testid="file-tree-new"
               aria-label={locale === 'zh' ? '新建' : 'New'}
               aria-haspopup="menu"
+              aria-expanded={menu?.key === 'header-new'}
               onClick={(e) =>
                 setMenu({
                   key: 'header-new',
@@ -1309,7 +1415,22 @@ export function FileTree({
           {headerOptions}
         </div>
       </div>
-      <div className="file-tree-body">
+      <span id={selectedDescription} hidden>
+        {locale === 'zh' ? '已选择' : 'Selected'}
+      </span>
+      <div
+        className="file-tree-body"
+        ref={treeBody}
+        role="list"
+        aria-label={t.files}
+        onFocusCapture={(event) => {
+          if (
+            event.target instanceof HTMLButtonElement &&
+            event.target.matches('.file-tree-main')
+          )
+            updateTabStop(event.target);
+        }}
+      >
         {tree.dirs.length +
         tree.files.length +
         tree.resources.length +

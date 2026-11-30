@@ -1,6 +1,15 @@
-import { useId, useState, type ReactNode, type ComponentProps } from 'react';
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { WorkspaceButton } from '../workspace-design';
+export const NestedSettingsHeadings = createContext(false);
+
 export function SettingsPage({
   title,
   description,
@@ -10,10 +19,13 @@ export function SettingsPage({
   description?: string;
   status?: ReactNode;
 }) {
+  const Heading = useContext(NestedSettingsHeadings) ? 'h2' : 'h1';
   return (
     <header className="vm-settings-page__header">
       <div>
-        <h1 className="vm-settings-page__title">{title}</h1>
+        <Heading className="vm-settings-page__title" tabIndex={-1}>
+          {title}
+        </Heading>
         {description && (
           <p className="vm-settings-page__description">{description}</p>
         )}
@@ -28,15 +40,16 @@ export function SettingsSection({
   ...props
 }: Omit<ComponentProps<'section'>, 'title'> & { title: ReactNode }) {
   const id = useId();
+  const Heading = useContext(NestedSettingsHeadings) ? 'h3' : 'h2';
   return (
     <section
       {...props}
       className={`vm-settings-section ${props.className ?? ''}`}
       aria-labelledby={id}
     >
-      <h2 id={id} className="vm-settings-section__title">
+      <Heading id={id} className="vm-settings-section__title">
         {title}
-      </h2>
+      </Heading>
       {children}
     </section>
   );

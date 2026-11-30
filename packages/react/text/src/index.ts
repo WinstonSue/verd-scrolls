@@ -78,3 +78,6 @@ export {
   createDocumentFoldingRegistry,
   type DocumentFoldingAdapter,
 } from './components/document/folding-store';
+
+export { CascadingMenuItem } from './cascading-menu-item';
+export { DocumentMarkdownParserContext } from './components/document/document-markdown-paste';

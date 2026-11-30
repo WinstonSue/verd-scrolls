@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { captureTrashMove } from '../session/workspace-trash-feedback';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
 import { createDocumentFile } from '@sue/verd-board-workspace';
 import { openWorkspaceSession } from '@sue/verd-board-workspace';
@@ -103,6 +104,38 @@ describe('workspace organization', () => {
       session.dispose();
     }
   });
+  it('reports only confirmed trash entries from each queued operation', async () => {
+    const { host, handle, session } = await setup();
+    const report = vi.fn();
+    try {
+      const first = captureTrashMove(
+        session,
+        ['a'],
+        () => session.apply({ type: 'trash-directory', path: 'a' }),
+        report,
+      );
+      const second = captureTrashMove(
+        session,
+        ['two.verd-doc.json'],
+        () => session.apply({ type: 'trash-file', fileId: 'two' }),
+        report,
+      );
+      expect((await first).ok).toBe(true);
+      expect((await second).ok).toBe(true);
+      const disk = await host.readSnapshot(handle);
+      expect(report.mock.calls.map(([, entries]) => entries)).toEqual([
+        [disk.trash.find((entry) => entry.originalPath === 'a')],
+        [
+          disk.trash.find(
+            (entry) => entry.originalPath === 'two.verd-doc.json',
+          ),
+        ],
+      ]);
+    } finally {
+      session.dispose();
+    }
+  });
+
   it('rejects every move when a target is occupied', async () => {
     const { host, handle, session } = await setup();
     try {

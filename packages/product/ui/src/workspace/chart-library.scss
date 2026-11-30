@@ -37,10 +37,14 @@
 }
 .chart-library-filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   padding: 0 24px 18px;
   select {
-    min-width: 120px;
+    min-width: min(120px, 100%);
+    max-width: 100%;
+    height: var(--workspace-control-height, 34px);
     padding: 6px 10px;
     border: 1px solid var(--vm-border);
     border-radius: 8px;
@@ -54,9 +58,11 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  min-width: 120px;
-  max-width: 320px;
-  flex: 1;
+  min-width: 0;
+  max-width: min(320px, 100%);
+  flex: 1 1 160px;
+  box-sizing: border-box;
+  height: var(--workspace-control-height, 34px);
   border: 1px solid var(--vm-border);
   border-radius: 8px;
   color: var(--vm-foreground-tertiary);
@@ -64,7 +70,7 @@
     @include interaction.keyboard-focus;
     width: 100%;
     min-width: 0;
-    height: 32px;
+    height: 100%;
     padding: 0;
     border: 0;
     color: var(--vm-foreground);
@@ -106,14 +112,15 @@
   background: var(--vm-background-subtle);
 }
 .chart-library-table {
+  min-width: 420px;
   tbody tr:hover {
     background: var(--vm-fill-hover);
   }
   th:nth-child(2) {
     width: 30%;
   }
-  th:last-child {
-    width: 64px;
+  &:has(th:nth-child(4)) th:last-child {
+    width: 72px;
   }
   .workspace-button-ghost {
     @include interaction.keyboard-focus;
@@ -217,4 +224,27 @@
   min-height: 0;
   overflow: auto;
   padding: 0 24px 16px;
+}
+
+.chart-library-open {
+  @include interaction.flat-button;
+  @include interaction.keyboard-focus;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  color: var(--vm-primary);
+  font-weight: 600;
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+}
+
+@container workspace-management (max-width: 520px) {
+  .chart-library-header,
+  .chart-library-filters,
+  .chart-library-scroll {
+    padding-inline: 12px;
+  }
 }

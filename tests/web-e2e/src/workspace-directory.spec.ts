@@ -1,7 +1,7 @@
 import { expect, test, serviceFixture, type Page } from './service-fixture';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { openActiveFile, openTrash } from './app-actions';
+import { openActiveFile, openTrash, selectAppAction } from './app-actions';
 import { selectDrawingTool } from './drawing-tools';
 import { createFolder, directoryRow } from './workspace-file-actions';
 import { persistedWorkspace } from './workspace-nav';
@@ -93,6 +93,45 @@ test('independent diagrams have one real entry and keep references after rename,
   await expect(
     page.getByRole('button', { name: '整理已有图表', exact: true }),
   ).toHaveCount(0);
+});
+
+test('reference picker starts clean without replacing the ordinary chart library filters', async ({
+  page,
+}) => {
+  const id = await createChart(page);
+  const library = page.locator('.chart-library');
+  const query = library.getByRole('searchbox', { name: '搜索名称' });
+  const diagram = library.getByRole('combobox', { name: '类型' });
+  const openLibrary = async () => {
+    await page.getByRole('button', { name: '工作区', exact: true }).click();
+    await page
+      .locator('.content-tabs')
+      .getByRole('button', { name: '图表', exact: true })
+      .click();
+  };
+
+  await openLibrary();
+  await query.fill('流程');
+  await diagram.selectOption('workflow');
+  await source(page, id).locator('.file-tree-name').click();
+  await selectAppAction(page, '引用已有…');
+  await expect(
+    library.getByRole('heading', { name: '引用已有' }),
+  ).toBeVisible();
+  await expect(query).toHaveValue('');
+  await expect(diagram).toHaveValue('all');
+
+  await diagram.selectOption('workflow');
+  await library.getByRole('button', { name: '画布预览', exact: true }).click();
+  await expect(diagram).toHaveCount(0);
+  await expect(library.locator('tbody tr').first()).toBeVisible();
+  await library.getByRole('button', { name: '图表', exact: true }).click();
+  await expect(diagram).toHaveValue('workflow');
+
+  await library.getByRole('button', { name: '返回编辑', exact: true }).click();
+  await openLibrary();
+  await expect(query).toHaveValue('流程');
+  await expect(diagram).toHaveValue('workflow');
 });
 
 test('ordinary originals are visible, preview without copies and keep their bytes through rename and trash', async ({

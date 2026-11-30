@@ -101,6 +101,11 @@
     &:hover {
       background: var(--board-hover, var(--vm-fill-hover));
     }
+
+    &[aria-current='location'] {
+      background: var(--board-active, var(--vm-fill-active));
+      color: var(--board-primary, var(--vm-primary));
+    }
   }
 
   &__content {
@@ -136,10 +141,18 @@
     color: var(--board-primary, var(--vm-primary));
   }
 
-  &__notice {
+  &__notices {
     position: absolute;
     right: 16px;
     bottom: 40px;
+    max-width: calc(100% - 32px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  &__notice {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -149,6 +162,13 @@
     color: var(--board-danger, var(--vm-danger));
     font-size: var(--vm-text-md);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    overflow-wrap: anywhere;
+
+    &--hint {
+      background: var(--board-surface, var(--vm-background));
+      color: var(--board-text, var(--vm-foreground));
+      border: 1px solid var(--board-border, var(--vm-border));
+    }
 
     button {
       border: none;
@@ -156,6 +176,7 @@
       cursor: pointer;
       color: inherit;
       display: flex;
+      flex: none;
     }
   }
 }
@@ -315,22 +336,25 @@
   }
 }
 .doc-frame-picker {
-  position: absolute;
-  inset: 100px 15% auto;
-  max-height: 65vh;
-  overflow: auto;
-  z-index: 50;
-  padding: 16px;
-  border: 1px solid var(--board-border, var(--vm-border));
-  border-radius: 10px;
-  background: var(--board-bg, var(--vm-background));
-  box-shadow: 0 16px 48px var(--vm-shadow-tint);
-  button {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 10px;
+  &__results {
+    margin: 8px 0 0;
+    padding: 0;
+    max-height: min(45vh, 320px);
+    overflow: auto;
+    list-style: none;
   }
+
+  &__results button {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: var(--workspace-control-height, 32px);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   small {
     color: var(--board-text-secondary, var(--vm-foreground-secondary));
   }
@@ -379,6 +403,7 @@
   max-height: min(70vh, 520px);
   z-index: 100;
 }
-.doc-toolbar-submenu {
+.doc-toolbar-menu > .cascading-menu {
   @include app-menu-surface(200px);
+  @include app-menu-items;
 }

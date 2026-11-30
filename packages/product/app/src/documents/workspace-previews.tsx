@@ -17,6 +17,8 @@ import {
   useRichTextLinks,
   DocumentEditor,
   DocumentPreview,
+  WorkspaceButton,
+  WorkspaceInput,
   usePreviewMount,
   type DocumentEditorChange,
   type DocumentHistoryAdapter,
@@ -940,88 +942,93 @@ function DocumentFrameEditor({
     >
       {findOpen && (
         <div
-          className="doc-findbar"
-          style={{
-            position: 'absolute',
-            inset: '8px 8px auto',
-            zIndex: 1,
-            margin: 0,
-            padding: 6,
-            background: 'var(--board-surface, #fff)',
-            border: '1px solid #cbd5e1',
-            borderRadius: 6,
-            boxShadow: '0 2px 8px #0002',
-            font: '13px/20px system-ui, sans-serif',
-          }}
+          className="doc-findbar find-bar find-bar--floating workspace-preview-find"
+          role="search"
+          aria-label={english ? 'Find in embedded document' : '查找内嵌文档'}
         >
-          <input
-            ref={findInput}
-            value={query}
-            placeholder={english ? 'Find…' : '查找…'}
-            onChange={(event) => search(event.target.value)}
-          />
-          <span className="doc-findbar__count">
-            {matches.length ? `${matchIndex + 1}/${matches.length}` : '0/0'}
-          </span>
-          <button
-            type="button"
-            disabled={!matches.length}
-            aria-label={english ? 'Previous' : '上一个'}
-            onClick={() => stepMatch(-1)}
-          >
-            <ChevronUp strokeWidth={1.75} size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            disabled={!matches.length}
-            aria-label={english ? 'Next' : '下一个'}
-            onClick={() => stepMatch(1)}
-          >
-            <ChevronDown strokeWidth={1.75} size={16} aria-hidden="true" />
-          </button>
-          {findOpen === 'replace' && (
-            <>
-              <input
-                value={replacement}
-                placeholder={english ? 'Replace with…' : '替换为…'}
-                onChange={(event) => setReplacement(event.target.value)}
-              />
-              <button
+          <div className="find-bar__row">
+            <WorkspaceInput
+              className="find-bar__query"
+              ref={findInput}
+              value={query}
+              placeholder={english ? 'Find…' : '查找…'}
+              onChange={(event) => search(event.target.value)}
+            />
+            <div className="find-bar__controls">
+              <span className="doc-findbar__count find-bar__count">
+                {matches.length ? `${matchIndex + 1}/${matches.length}` : '0/0'}
+              </span>
+              <WorkspaceButton
                 type="button"
-                disabled={matchIndex < 0}
-                onClick={async () => {
-                  if (matches[matchIndex])
-                    await controller.current?.executeAction(
-                      'document.replace',
-                      { match: matches[matchIndex], text: replacement },
-                    );
-                  search(query);
-                }}
-              >
-                {english ? 'Replace' : '替换'}
-              </button>
-              <button
-                type="button"
+                intent="ghost"
+                size="small"
                 disabled={!matches.length}
-                onClick={async () => {
-                  await controller.current?.executeAction(
-                    'document.replace-all',
-                    { query, text: replacement },
-                  );
-                  search(query);
-                }}
-              >
-                {english ? 'Replace all' : '全部替换'}
-              </button>
-            </>
+                aria-label={english ? 'Previous' : '上一个'}
+                icon={<ChevronUp strokeWidth={1.75} size={16} aria-hidden />}
+                onClick={() => stepMatch(-1)}
+              />
+              <WorkspaceButton
+                type="button"
+                intent="ghost"
+                size="small"
+                disabled={!matches.length}
+                aria-label={english ? 'Next' : '下一个'}
+                icon={<ChevronDown strokeWidth={1.75} size={16} aria-hidden />}
+                onClick={() => stepMatch(1)}
+              />
+              <WorkspaceButton
+                type="button"
+                intent="ghost"
+                size="small"
+                aria-label={english ? 'Close' : '关闭'}
+                icon={<X strokeWidth={1.75} size={16} aria-hidden />}
+                onClick={closeFind}
+              />
+            </div>
+          </div>
+          {findOpen === 'replace' && (
+            <div className="find-bar__replacement">
+              <div className="find-bar__row">
+                <WorkspaceInput
+                  className="find-bar__query"
+                  value={replacement}
+                  placeholder={english ? 'Replace with…' : '替换为…'}
+                  onChange={(event) => setReplacement(event.target.value)}
+                />
+                <div className="find-bar__controls">
+                  <WorkspaceButton
+                    type="button"
+                    size="small"
+                    disabled={matchIndex < 0}
+                    onClick={async () => {
+                      if (matches[matchIndex])
+                        await controller.current?.executeAction(
+                          'document.replace',
+                          { match: matches[matchIndex], text: replacement },
+                        );
+                      search(query);
+                    }}
+                  >
+                    {english ? 'Replace' : '替换'}
+                  </WorkspaceButton>
+                  <WorkspaceButton
+                    type="button"
+                    size="small"
+                    disabled={!matches.length}
+                    onClick={async () => {
+                      await controller.current?.executeAction(
+                        'document.replace-all',
+                        { query, text: replacement },
+                      );
+                      search(query);
+                    }}
+                  >
+                    {english ? 'Replace all' : '全部替换'}
+                  </WorkspaceButton>
+                </div>
+              </div>
+            </div>
           )}
-          <button
-            type="button"
-            aria-label={english ? 'Close' : '关闭'}
-            onClick={closeFind}
-          >
-            <X strokeWidth={1.75} size={16} aria-hidden="true" />
-          </button>
         </div>
       )}
       <div
@@ -1148,12 +1155,14 @@ function WorkspaceExcerpt({
   const href = `verd://file/${encodeURIComponent(id)}#${encodeURIComponent('block:' + blockId)}`;
   return (
     <section className="workspace-excerpt" contentEditable={false}>
-      <button
+      <WorkspaceButton
         type="button"
+        intent="ghost"
+        size="small"
         onClick={() => options.openLink(href, options.path[0] ?? id)}
       >
         打开来源 · {file?.title ?? id}
-      </button>
+      </WorkspaceButton>
       {block && file && !options.path.includes(token) ? (
         <DocumentPreview
           value={{ ...file.text, content: { type: 'doc', content: [block] } }}

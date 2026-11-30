@@ -13,9 +13,13 @@ import {
   VmDialog,
   WorkspaceButton,
   WorkspaceInput,
+  workspaceFileIcon,
 } from '@sue/verd-board-ui';
 import {
   quickDiagramKinds,
+  isCanvasPath,
+  workspaceFileDisplayName,
+  type DiagramKind,
   type QuickFileEntry,
   type QuickFileKind,
   type OpenWorkspaceRequest,
@@ -23,6 +27,7 @@ import {
 } from '@sue/verd-board-workspace';
 import { IndependentFileRenameDialog } from './independent-file-rename-dialog';
 import { myWorkspaceEntries } from './management/workspace-switcher';
+import type { QuickFileTabsHost } from './quick-file-tabs';
 
 export interface WorkspaceFileOpenTarget {
   id: string;
@@ -41,6 +46,7 @@ export interface RecentIndependentFile {
   name: string;
   folder: string;
   available: boolean;
+  diagram?: DiagramKind;
 }
 
 export interface QuickFilesHost {
@@ -60,6 +66,7 @@ export interface ProductNavigationHost {
   startup?(): Promise<boolean>;
   workspaceIdle?(): Promise<void>;
   quickFiles?: QuickFilesHost;
+  quickFileTabs?: QuickFileTabsHost;
   onCreateWorkspace?(listener: () => void): () => void;
 }
 
@@ -127,7 +134,10 @@ export function ProductHome({
   const zh = locale === 'zh';
   const [query, setQuery] = useState('');
   const entries = myWorkspaceEntries(history, locale);
-  const words = query.trim().toLocaleLowerCase().split(/\s+/);
+  const words =
+    entries.length > 1
+      ? query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+      : [];
   const rows = entries.filter(({ name, description, directoryHint }) =>
     words.every((word) =>
       [name, description, directoryHint].some((value) =>
@@ -154,53 +164,76 @@ export function ProductHome({
       </header>
       <section className="product-home__group">
         <h2>{zh ? '我的工作区' : 'My workspaces'}</h2>
-        <WorkspaceInput
-          type="search"
-          className="product-home__search"
-          prefix={<Search strokeWidth={1.75} size={16} aria-hidden />}
-          aria-label={zh ? '搜索工作区' : 'Find workspaces'}
-          placeholder={
-            zh
-              ? '按名称或目录查找工作区…'
-              : 'Find a workspace by name or folder…'
-          }
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        {entries.length > 1 && (
+          <WorkspaceInput
+            type="search"
+            className="product-home__search"
+            prefix={<Search strokeWidth={1.75} size={16} aria-hidden />}
+            aria-label={zh ? '搜索工作区' : 'Find workspaces'}
+            placeholder={
+              zh
+                ? '按名称或目录查找工作区…'
+                : 'Find a workspace by name or folder…'
+            }
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        )}
         <ul className="product-page__list">
           {rows.map((entry) => {
             const current = entry.id === currentHistoryId;
             const unavailable =
               !!entry.availability && entry.availability !== 'available';
+            const name = (
+              <span className="product-workspace-name">
+                <span title={entry.name}>{entry.name}</span>
+                {(entry.description ?? entry.directoryHint) && (
+                  <small title={entry.directoryHint}>
+                    {entry.description ?? entry.directoryHint}
+                  </small>
+                )}
+              </span>
+            );
             return (
               <li key={entry.id}>
-                <WorkspaceButton
-                  className="product-home__row"
-                  intent="ghost"
-                  disabled={unavailable}
-                  aria-current={current ? 'true' : undefined}
-                  onClick={() =>
-                    current && onResume ? onResume() : onOpen(entry.id)
-                  }
-                >
-                  <Folder size={16} aria-hidden />
-                  <span className="product-workspace-name">
-                    <span title={entry.name}>{entry.name}</span>
-                    {(entry.description ?? entry.directoryHint) && (
-                      <small title={entry.directoryHint}>
-                        {entry.description ?? entry.directoryHint}
-                      </small>
-                    )}
-                  </span>
-                  {current && (
-                    <span className="vm-badge">{zh ? '当前' : 'Current'}</span>
-                  )}
-                  {unavailable && (
+                {unavailable ? (
+                  <div className="vm-list-row product-home__row">
+                    <Folder size={16} aria-hidden />
+                    {name}
                     <span className="vm-badge">
                       {zh ? '目录不可用' : 'Folder unavailable'}
                     </span>
-                  )}
-                </WorkspaceButton>
+                    {onOpenFolder && (
+                      <WorkspaceButton
+                        onClick={onOpenFolder}
+                        aria-label={
+                          zh
+                            ? `为 ${entry.name} 选择目录`
+                            : `Choose folder for ${entry.name}`
+                        }
+                      >
+                        {zh ? '选择目录…' : 'Choose folder…'}
+                      </WorkspaceButton>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="vm-btn vm-list-row product-home__row"
+                    aria-current={current ? 'true' : undefined}
+                    onClick={() =>
+                      current && onResume ? onResume() : onOpen(entry.id)
+                    }
+                  >
+                    <Folder size={16} aria-hidden />
+                    {name}
+                    {current && (
+                      <span className="vm-badge">
+                        {zh ? '当前' : 'Current'}
+                      </span>
+                    )}
+                  </button>
+                )}
               </li>
             );
           })}
@@ -220,13 +253,18 @@ export function ProductHome({
       {(onOpenBuiltin || onOpenPatterns) && (
         <section className="product-home__group">
           <h2>{zh ? '使用指南' : 'Guides'}</h2>
+          <p className="product-home__guide-note">
+            {zh
+              ? '选择指南会打开对应的内置工作区。'
+              : 'Selecting a guide opens its built-in workspace.'}
+          </p>
           <div className="product-page__actions">
             {onOpenBuiltin && (
               <WorkspaceButton
                 data-testid="workspace-open-builtin"
                 onClick={onOpenBuiltin}
               >
-                <House size={16} aria-hidden />
+                <BookOpen size={16} aria-hidden />
                 {zh ? '系统介绍' : 'System introduction'}
               </WorkspaceButton>
             )}
@@ -348,9 +386,11 @@ export function ProductWorkspaceDialog({
 export function ProductQuickFiles({
   actions,
   locale,
+  visible = true,
 }: {
   actions: QuickFilesHost;
   locale: Locale;
+  visible?: boolean;
 }) {
   const zh = locale === 'zh';
   const [directory, setDirectory] = useState('');
@@ -388,6 +428,7 @@ export function ProductQuickFiles({
   );
 
   useEffect(() => {
+    if (!visible) return;
     setLoading(true);
     const refresh = () => void load(directory);
     refresh();
@@ -398,7 +439,7 @@ export function ProductQuickFiles({
       window.removeEventListener('focus', refresh);
       unlisten();
     };
-  }, [actions, directory, load]);
+  }, [actions, directory, load, visible]);
 
   const run = async (task: () => Promise<unknown>) => {
     if (busy) return;
@@ -416,42 +457,46 @@ export function ProductQuickFiles({
     ref: IndependentFileRef,
     name: string,
     available = true,
-  ) => (
-    <div className="product-page__file-actions">
-      {available && (
-        <>
+  ) => {
+    const title = workspaceFileDisplayName(name);
+    return (
+      <div className="product-page__file-actions">
+        {available && (
+          <>
+            <WorkspaceButton
+              intent="ghost"
+              disabled={busy}
+              aria-label={zh ? `重命名 ${title}` : `Rename ${title}`}
+              onClick={() => setRename({ ref, name })}
+            >
+              {zh ? '重命名' : 'Rename'}
+            </WorkspaceButton>
+            <WorkspaceButton
+              intent="ghost"
+              disabled={busy}
+              danger
+              aria-label={zh ? `移到废纸篓 ${title}` : `Move ${title} to Trash`}
+              onClick={() => void run(() => actions.trashFile(ref))}
+            >
+              {zh ? '移到废纸篓' : 'Move to Trash'}
+            </WorkspaceButton>
+          </>
+        )}
+        {ref.kind === 'recent' && (
           <WorkspaceButton
             intent="ghost"
             disabled={busy}
-            aria-label={zh ? `重命名 ${name}` : `Rename ${name}`}
-            onClick={() => setRename({ ref, name })}
+            aria-label={
+              zh ? `从最近记录移除 ${title}` : `Remove ${title} from Recent`
+            }
+            onClick={() => void run(() => actions.forgetRecentFile(ref.id))}
           >
-            {zh ? '重命名' : 'Rename'}
+            {zh ? '从最近记录移除' : 'Remove from Recent'}
           </WorkspaceButton>
-          <WorkspaceButton
-            intent="ghost"
-            disabled={busy}
-            aria-label={zh ? `移到废纸篓 ${name}` : `Move ${name} to Trash`}
-            onClick={() => void run(() => actions.trashFile(ref))}
-          >
-            {zh ? '移到废纸篓' : 'Move to Trash'}
-          </WorkspaceButton>
-        </>
-      )}
-      {ref.kind === 'recent' && (
-        <WorkspaceButton
-          intent="ghost"
-          disabled={busy}
-          aria-label={
-            zh ? `从最近记录移除 ${name}` : `Remove ${name} from Recent`
-          }
-          onClick={() => void run(() => actions.forgetRecentFile(ref.id))}
-        >
-          {zh ? '从最近记录移除' : 'Remove from Recent'}
-        </WorkspaceButton>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+  };
   const create = (kind: QuickFileKind) =>
     void run(async () => {
       await actions.createQuickFile(kind);
@@ -464,6 +509,7 @@ export function ProductQuickFiles({
       <div className="product-page__actions">
         <WorkspaceButton
           intent="primary"
+          data-testid="quick-file-create-document"
           aria-disabled={busy}
           onClick={() => create('document')}
         >
@@ -529,49 +575,63 @@ export function ProductQuickFiles({
       {!loading && !entries.length && !error && (
         <p>{zh ? '这个目录为空' : 'This folder is empty'}</p>
       )}
-      <ul className="product-page__list" aria-busy={loading}>
-        {entries.map((entry) => (
-          <li key={entry.path}>
-            {entry.kind === 'other' ? (
-              <span>
-                <File size={16} aria-hidden /> {entry.name}
-              </span>
-            ) : (
-              <WorkspaceButton
-                intent="ghost"
-                disabled={busy || loading}
-                onClick={() => {
-                  setError('');
-                  if (entry.kind === 'directory') setDirectory(entry.path);
-                  else
-                    void run(async () => {
-                      try {
-                        await actions.openFile({
-                          kind: 'directory-entry',
-                          path: entry.path,
-                        });
-                      } catch (cause) {
-                        await load(directory);
-                        throw cause;
-                      }
-                    });
-                }}
-              >
-                {entry.kind === 'directory' ? (
-                  <FolderOpen size={16} aria-hidden />
-                ) : (
-                  <File size={16} aria-hidden />
-                )}{' '}
-                {entry.name}
-              </WorkspaceButton>
-            )}
-            {(entry.kind === 'document' || entry.kind === 'canvas') &&
-              rowActions(
-                { kind: 'directory-entry', path: entry.path },
-                entry.name,
+      <ul
+        className="product-page__list product-quick-file-list"
+        aria-busy={loading}
+      >
+        {entries.map((entry) => {
+          const Icon =
+            entry.kind === 'directory'
+              ? FolderOpen
+              : workspaceFileIcon(
+                  entry.kind === 'document'
+                    ? 'document'
+                    : (entry.diagram ?? 'canvas'),
+                );
+          return (
+            <li key={entry.path}>
+              {entry.kind === 'other' ? (
+                <span>
+                  <File size={16} aria-hidden /> {entry.name}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="vm-btn product-quick-file-open"
+                  disabled={busy || loading}
+                  onClick={() => {
+                    setError('');
+                    if (entry.kind === 'directory') setDirectory(entry.path);
+                    else
+                      void run(async () => {
+                        try {
+                          await actions.openFile({
+                            kind: 'directory-entry',
+                            path: entry.path,
+                          });
+                        } catch (cause) {
+                          await load(directory);
+                          throw cause;
+                        }
+                      });
+                  }}
+                >
+                  <Icon size={16} aria-hidden />
+                  <span>
+                    {entry.kind === 'directory'
+                      ? entry.name
+                      : workspaceFileDisplayName(entry.name)}
+                  </span>
+                </button>
               )}
-          </li>
-        ))}
+              {(entry.kind === 'document' || entry.kind === 'canvas') &&
+                rowActions(
+                  { kind: 'directory-entry', path: entry.path },
+                  entry.name,
+                )}
+            </li>
+          );
+        })}
       </ul>
       <h2>{zh ? '最近打开' : 'Recently opened'}</h2>
       {!recent.length && (
@@ -581,18 +641,23 @@ export function ProductQuickFiles({
             : 'No recently opened independent files'}
         </p>
       )}
-      <ul className="product-page__list">
+      <ul className="product-page__list product-quick-file-list">
         {recent.map((entry) => {
           const ref = { kind: 'recent', id: entry.id } as const;
+          const Icon = workspaceFileIcon(
+            isCanvasPath(entry.name) ? (entry.diagram ?? 'canvas') : 'document',
+          );
           return (
             <li key={entry.id}>
-              <WorkspaceButton
-                intent="ghost"
+              <button
+                type="button"
+                className="vm-btn product-quick-file-open"
                 disabled={busy || !entry.available}
                 onClick={() => void run(() => actions.openFile(ref))}
               >
-                <File size={16} aria-hidden /> {entry.name}
-              </WorkspaceButton>
+                <Icon size={16} aria-hidden />
+                <span>{workspaceFileDisplayName(entry.name)}</span>
+              </button>
               <span title={entry.folder}>
                 {entry.available
                   ? entry.folder

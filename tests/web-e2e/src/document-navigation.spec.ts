@@ -119,6 +119,9 @@ test('native documents navigate to unmounted files, duplicate sections and canva
   await expect(link).toHaveAttribute('href', /^verd:\/\/file\/e2e-target#/);
   await link.click();
   await expect(activeTabTitle(page)).toHaveText('Navigation source');
+  await expect(
+    activePane(page).getByText(/(?:⌘|Ctrl).*单击打开链接/),
+  ).toBeVisible();
   await link.click({ modifiers: ['ControlOrMeta'] });
   await expect(activeTabTitle(page)).toHaveText('Navigation target');
   await expect.poll(() => selectedHeadingIndex(page)).toBe(1);
@@ -205,4 +208,17 @@ test('native documents navigate to unmounted files, duplicate sections and canva
         .evaluate((element) => element.scrollTop),
     )
     .toBeGreaterThan(0);
+  const outline = activePane(page).getByRole('complementary', { name: '目录' });
+  const firstHeading = outline
+    .getByRole('button', { name: '目标章节', exact: true })
+    .first();
+  await firstHeading.press('Enter');
+  await expect(firstHeading).toBeFocused();
+  await expect(firstHeading).toHaveAttribute('aria-current', 'location');
+  await expect(
+    activePane(page)
+      .locator('.tiptap')
+      .getByRole('heading', { name: '目标章节', exact: true })
+      .first(),
+  ).toBeInViewport();
 });

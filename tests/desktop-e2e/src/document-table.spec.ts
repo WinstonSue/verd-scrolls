@@ -24,10 +24,15 @@ test('Desktop table edits commit to disk and survive a native close and restart'
         schemaVersion: 1,
         id: 'desktop-table',
         kind: 'block',
-        plainText: 'Header\nBefore',
+        plainText: 'Overview\nHeader\nBefore',
         content: {
           type: 'doc',
           content: [
+            {
+              type: 'heading',
+              attrs: { level: 2 },
+              content: [{ type: 'text', text: 'Overview' }],
+            },
             {
               type: 'table',
               content: ['Header', 'Before'].map((text, index) => ({
@@ -53,11 +58,24 @@ test('Desktop table edits commit to disk and survive a native close and restart'
     desktop = await electron.launch({ args: [launcher], env });
     let page = await desktop.firstWindow();
     await expect(page.locator('.workspace-shell')).toBeVisible();
+    await desktop.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(900, 800),
+    );
     await page
       .locator('.file-tree-name')
       .filter({ hasText: /^Table$/ })
       .click();
-    const cell = page.locator('.workspace-pane.is-active .tiptap td p');
+    const active = page.locator('.workspace-pane.is-active');
+    const outlineToggle = active.locator('.document-page__toc-toggle');
+    await expect(outlineToggle).toHaveAttribute('aria-expanded', 'false');
+    await outlineToggle.click();
+    const section = active
+      .locator('.document-page__toc')
+      .getByRole('button', { name: 'Overview', exact: true });
+    await section.press('Enter');
+    await expect(section).toHaveAttribute('aria-current', 'location');
+    await expect(active.locator('.tiptap')).toBeFocused();
+    const cell = active.locator('.tiptap td p');
     await cell.fill('Persisted');
     await expect(cell).toHaveText('Persisted');
     await expect

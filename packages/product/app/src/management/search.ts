@@ -45,12 +45,21 @@ export function extractSearchRecord(
   const fragments: SearchFragment[] = [];
   if (file.format === 'verd-document') {
     type TextNode = { type: string; text?: string; content?: TextNode[] };
+    const leafNodes = new Set([
+      'attachment',
+      'blockMath',
+      'documentExcerpt',
+      'frameReference',
+      'hardBreak',
+      'horizontalRule',
+      'image',
+      'inlineMath',
+      'webEmbed',
+    ]);
     const size = (node: TextNode): number =>
       node.type === 'text'
         ? (node.text?.length ?? 0)
-        : ['image', 'hardBreak', 'horizontalRule', 'frameReference'].includes(
-              node.type,
-            )
+        : leafNodes.has(node.type)
           ? 1
           : 2 +
             (node.content ?? []).reduce((sum, child) => sum + size(child), 0);

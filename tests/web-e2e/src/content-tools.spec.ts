@@ -271,9 +271,18 @@ test.describe('touch document controls', () => {
     await expect(formatting).toHaveAttribute('data-positioned', '');
     await expect(formatting).toBeInViewport({ ratio: 1 });
     await expect(formatting).toHaveCSS('background-color', 'rgb(30, 30, 30)');
+    const fontSize = formatting.getByRole('button', {
+      name: '字号',
+      exact: true,
+    });
+    await fontSize.tap();
+    const sizes = formatting.getByRole('menu', { name: '字号' });
     await expect(
-      formatting.getByRole('combobox', { name: '字号' }),
+      sizes.getByRole('menuitemradio', { name: '默认' }),
     ).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(sizes).toHaveCount(0);
+    await expect(fontSize).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(formatting).toHaveCount(0);
     await expect(toolbar).toBeVisible();
@@ -425,7 +434,12 @@ test('metadata, named versions and filtered views persist across reload', async 
     'Original decision',
   );
   await page.getByRole('button', { name: '工作区', exact: true }).click();
+  await page.getByRole('button', { name: '更多筛选', exact: true }).click();
   await page.getByRole('textbox', { name: '标签筛选' }).fill('design');
+  await page.getByRole('button', { name: '更多筛选', exact: true }).click();
+  const applied = page.getByRole('group', { name: '已应用筛选' });
+  await expect(applied).toContainText('design');
+  await page.getByRole('button', { name: '保存为视图', exact: true }).click();
   await page.getByRole('textbox', { name: '视图名称' }).fill('Design docs');
   await page.getByRole('button', { name: '保存筛选视图', exact: true }).click();
   await expect
@@ -445,6 +459,11 @@ test('metadata, named versions and filtered views persist across reload', async 
     page.getByRole('button', { name: 'Design docs', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Design docs', exact: true }).click();
+  await expect(applied).toContainText('design');
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
+  await expect(applied).toHaveCount(0);
+  await page.getByRole('button', { name: 'Design docs', exact: true }).click();
+  await page.getByRole('button', { name: '更多筛选', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '标签筛选' })).toHaveValue(
     'design',
   );

@@ -147,22 +147,39 @@
   gap: 6px;
   width: 230px;
   box-sizing: border-box;
-  overflow: auto;
+  overflow: hidden;
   padding: 8px;
   background: var(--vm-background);
   border: 1px solid var(--vm-border);
   border-radius: 12px;
   box-shadow: var(--vm-shadow-menu);
 }
+.frame-shape-scroll {
+  max-height: 420px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.frame-shape-group {
+  & + & {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--vm-border);
+  }
+  h3 {
+    margin: 0 0 4px 4px;
+    color: var(--vm-foreground-secondary);
+    font: 600 var(--vm-text-xs) / var(--vm-leading) var(--vm-font);
+  }
+}
 .frame-shape-grid {
   display: grid;
-  grid-template-columns: repeat(6, 32px);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
-  max-height: 140px;
-  overflow: auto;
 }
 .frame-shape-preview {
-  width: 32px;
+  width: 100%;
+  max-width: 32px;
   height: 32px;
   padding: 0;
   display: inline-flex;
@@ -257,36 +274,51 @@
   background: var(--vm-fill-active);
 }
 .frame-markdown-preview {
-  position: absolute;
-  z-index: 8;
-  left: 16px;
-  bottom: 64px;
-  width: min(420px, calc(100% - 32px));
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--vm-background);
-  border: 1px solid var(--vm-border);
-  box-shadow: var(--vm-shadow-menu);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   textarea {
+    box-sizing: border-box;
+    display: block;
     width: 100%;
-    min-height: 96px;
+    min-height: min(220px, 40dvh);
+    resize: vertical;
+    padding: 8px;
+    color: inherit;
+    background: var(--vm-background);
+    border: 1px solid var(--vm-border);
+    border-radius: var(--vm-radius-sm);
+    font: var(--vm-text-sm) / var(--vm-leading) monospace;
+  }
+  [role='status']:not(:empty),
+  [role='alert'] {
+    margin-top: 8px;
+  }
+  [role='alert'] {
+    color: var(--vm-danger-strong);
   }
 }
 .frame-error {
   position: absolute;
   z-index: 10;
-  bottom: 16px;
-  left: 140px;
-  padding: 12px;
+  bottom: calc(var(--frame-bottom-controls-height, 40px) + 24px);
+  inset-inline: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 480px;
+  max-height: 40%;
+  margin-inline: auto;
+  overflow: auto;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--vm-danger-bg);
   color: var(--vm-danger-strong);
-}
-.frame-error button {
-  margin-left: 12px;
+  &__message {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  button {
+    flex: none;
+  }
 }
 .frame-clear-confirm {
   @include surface;

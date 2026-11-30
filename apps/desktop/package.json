@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -47,7 +47,11 @@
       "dist{,/**/*}",
       "dist-electron{,/{main,preload}.js}",
       "!node_modules{,/**/*}",
-      "build/icon.png"
+      "build/icon.png",
+      "build/trayTemplate.png",
+      "build/trayTemplate@2x.png",
+      "build/trayDev.png",
+      "build/trayDev@2x.png"
     ],
     "mac": {
       "target": [

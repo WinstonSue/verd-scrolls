@@ -1,4 +1,6 @@
 import type {
+  LocalAgentClient,
+  QuickFileTabsHost,
   ProductNavigationHost,
   WorkspaceFile,
   WorkspaceFileOpenTarget,
@@ -9,8 +11,14 @@ export type { ExternalFileBinding } from '@sue/verd-board-app';
 import type { ExternalFileBinding } from '@sue/verd-board-app';
 export interface DesktopFilesApi {
   binding(): Promise<ExternalFileBinding | null>;
-  createQuickDocument(): Promise<ExternalFileBinding>;
-  releaseQuickDocument(key: string): Promise<void>;
+  quickTabs: Omit<QuickFileTabsHost, 'editor'>;
+  agent: {
+    request(
+      key: string,
+      request: Parameters<LocalAgentClient['request']>[1],
+    ): ReturnType<LocalAgentClient['request']>;
+    openHandoff(key: string, url: string): Promise<void>;
+  };
   product: ProductNavigationHost & { startup(): Promise<boolean> };
   host: Pick<
     WorkspaceHost,

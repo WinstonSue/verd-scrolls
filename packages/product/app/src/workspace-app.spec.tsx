@@ -443,7 +443,7 @@ describe('WorkspaceApp', () => {
         await advanceFrame();
         for (let reveal = 0; reveal < 2; reveal++) {
           await act(async () => sourceButton.click());
-          expect(target.hasAttribute('aria-selected')).toBe(false);
+          expect(targetButton.hasAttribute('aria-describedby')).toBe(false);
           const collapse = container.querySelector<HTMLButtonElement>(
             '[aria-label="收起侧栏"]',
           )!;
@@ -463,7 +463,10 @@ describe('WorkspaceApp', () => {
           expect(aside.classList.contains('management-collapsed')).toBe(false);
           await advanceFrame();
           expect(document.activeElement).toBe(targetButton);
-          expect(target.getAttribute('aria-selected')).toBe('true');
+          const description = targetButton.getAttribute('aria-describedby');
+          expect(document.getElementById(description ?? '')?.textContent).toBe(
+            '已选择',
+          );
           expect(
             container.querySelectorAll('.management-tree .is-highlighted'),
           ).toHaveLength(1);

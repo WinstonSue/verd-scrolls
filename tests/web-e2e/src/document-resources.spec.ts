@@ -142,3 +142,125 @@ test('new fold blocks stay open while editing their body', async ({ page }) => {
   await expect(details).toHaveClass(/is-open/);
   await expect(body).toHaveText('Folded body');
 });
+
+test('pastes Markdown as rich content, preserves HTML and supports explicit paste', async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await page
+    .locator(
+      'input[accept=".json,.verd,.verd.json,.verd-doc.json,.md,.markdown"]',
+    )
+    .setInputFiles({
+      name: 'Clipboard draft.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('Original paragraph\n'),
+    });
+  await page
+    .locator('.file-tree-name')
+    .filter({ hasText: /^Clipboard draft$/ })
+    .click();
+  const pane = page.locator('.workspace-pane.is-active');
+  const editor = pane.locator('.tiptap');
+  const paste = async (plain: string, html?: string) => {
+    await editor.evaluate(
+      (element, { plain, html }) => {
+        const clipboard = new DataTransfer();
+        clipboard.setData('text/plain', plain);
+        if (html) clipboard.setData('text/html', html);
+        element.dispatchEvent(
+          new ClipboardEvent('paste', {
+            clipboardData: clipboard,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      { plain, html },
+    );
+  };
+  const append = async () => {
+    await editor.press('ControlOrMeta+End');
+    await editor.press('Enter');
+  };
+  await editor.click();
+  await append();
+  await paste('## Pasted heading\n\n- **List content**');
+  await expect(
+    editor.getByRole('heading', { name: 'Pasted heading' }),
+  ).toBeVisible();
+  await expect(editor.locator('li strong')).toHaveText('List content');
+  await editor.press('ControlOrMeta+z');
+  await expect(
+    editor.getByRole('heading', { name: 'Pasted heading' }),
+  ).toHaveCount(0);
+  await expect(editor.locator('li')).toHaveCount(0);
+  await expect(editor).toContainText('Original paragraph');
+
+  await paste('## Do not parse', '<p><em>Rich from clipboard</em></p>');
+  await expect(editor.locator('em')).toHaveText('Rich from clipboard');
+  await expect(editor.getByRole('heading')).toHaveCount(0);
+
+  await append();
+  await page.keyboard.down('Shift');
+  try {
+    await paste('## Literal Markdown', '<h2>Rich heading</h2>');
+  } finally {
+    await page.keyboard.up('Shift');
+  }
+  await expect(
+    editor.getByText('## Literal Markdown', { exact: true }),
+  ).toBeVisible();
+  await expect(editor.getByRole('heading')).toHaveCount(0);
+
+  const pasteAsMarkdown = async () => {
+    await pane.getByRole('button', { name: '文档', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: '文档', exact: true })
+      .getByRole('button', { name: '粘贴为 Markdown', exact: true })
+      .click();
+  };
+  await append();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('## Explicit heading'),
+  );
+  await pasteAsMarkdown();
+  await expect(
+    editor.getByRole('heading', { name: 'Explicit heading' }),
+  ).toBeVisible();
+
+  await append();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'readText', {
+      value: () => Promise.reject(new Error('Clipboard unavailable')),
+      configurable: true,
+    });
+  });
+  await pasteAsMarkdown();
+  const fallback = page.getByRole('dialog', {
+    name: '粘贴为 Markdown',
+    exact: true,
+  });
+  await fallback
+    .getByRole('textbox', { name: 'Markdown 源文' })
+    .fill('## Manual heading');
+  await fallback.getByRole('button', { name: '插入', exact: true }).click();
+  await expect(fallback).toHaveCount(0);
+  await expect(
+    editor.getByRole('heading', { name: 'Manual heading' }),
+  ).toBeVisible();
+  await expect(pane.getByTestId('save-status')).toHaveAttribute(
+    'data-save-state',
+    'saved',
+  );
+  await page.reload();
+  await page
+    .locator('.file-tree-name')
+    .filter({ hasText: /^Clipboard draft$/ })
+    .click();
+  await expect(
+    editor.getByRole('heading', { name: 'Manual heading' }),
+  ).toBeVisible();
+});

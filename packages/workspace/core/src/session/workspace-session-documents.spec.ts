@@ -299,6 +299,48 @@ describe('WorkspaceSession documents', () => {
     );
   });
 
+  it('preserves a legacy canvas suffix when renaming its title in place', async () => {
+    const { session, host, handle } = await openSession();
+    await session.apply({
+      type: 'create-file',
+      file: frameFile('legacy', 'Old board'),
+      path: 'Old board.VERD.JSON',
+    });
+    expect(await session.flush()).toBe(true);
+    const version = session.getState().files.get('legacy')!.version!;
+    expect(
+      await session.apply({
+        type: 'rename-canvas',
+        fileId: 'legacy',
+        title: 'New board',
+        preserveSuffix: true,
+        expectedVersion: version,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await session.flush()).toBe(true);
+    expect((await host.readSnapshot(handle)).canvases).toMatchObject([
+      {
+        path: 'New board.VERD.JSON',
+        file: { frame: { id: 'legacy', name: 'New board' } },
+      },
+    ]);
+    expect(
+      await session.apply({
+        type: 'rename-canvas',
+        fileId: 'legacy',
+        title: 'Stale board',
+        preserveSuffix: true,
+        expectedVersion: version,
+      }),
+    ).toMatchObject({
+      ok: false,
+      diagnostics: [{ message: 'TARGET_CHANGED' }],
+    });
+    expect(session.getState().files.get('legacy')?.path).toBe(
+      'New board.VERD.JSON',
+    );
+  });
+
   it('rejects renames onto occupied paths and empty titles', async () => {
     const { session } = await openSession();
     await session.apply({

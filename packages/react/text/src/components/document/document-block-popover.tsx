@@ -1,4 +1,5 @@
-import { GripVertical } from 'lucide-react';
+import { CascadingMenuItem } from '../../cascading-menu-item';
+import { GripVertical, Sparkles } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -30,6 +31,7 @@ import { tableSelection, tableScopeKey } from './document-table';
 import {
   documentBlockHandleLeft,
   hasDocumentTextSelection,
+  hasOptimizableDocumentText,
 } from './document-controls';
 
 const highlightKey = new PluginKey('documentBlockHighlight');
@@ -161,6 +163,7 @@ export function DocumentBlockPopover({
   onNotice,
   onEditLink,
   selectionAction,
+  blockAction,
   suspended,
 }: {
   editor: Editor;
@@ -170,10 +173,12 @@ export function DocumentBlockPopover({
   onNotice(message: string): void;
   onEditLink?: () => void;
   selectionAction?: import('../../types/document').DocumentEditorProps['selectionAction'];
+  blockAction?: import('../../types/document').DocumentEditorProps['blockAction'];
   suspended?: boolean;
 }) {
   const [target, setTarget] = useState<Block | null>(null);
   const [open, setOpen] = useState<OpenBlock | null>(null);
+  const [submenu, setSubmenu] = useState<'type' | 'align' | null>(null);
   const [gripPosition, setGripPosition] = useState<{
     left: number;
     centerY: number;
@@ -216,6 +221,7 @@ export function DocumentBlockPopover({
       const selection = tableSelection(state.doc, block.start, 'table');
       if (selection) {
         setOpen(null);
+        setSubmenu(null);
         setTextToolbarVisible(false);
         view.dispatch(
           state.tr
@@ -250,6 +256,7 @@ export function DocumentBlockPopover({
 
   const close = (restore = false) => {
     setOpen(null);
+    setSubmenu(null);
     if (restore && open && open.previous.$from.doc === editor.state.doc) {
       editor.view.dispatch(editor.state.tr.setSelection(open.previous));
       editor.view.focus();
@@ -478,6 +485,7 @@ export function DocumentBlockPopover({
     if (suspended || readonly) stopDrag();
     if (suspended) {
       setOpen(null);
+      setSubmenu(null);
       setTextToolbarVisible(false);
     }
   }, [readonly, stopDrag, suspended]);
@@ -498,9 +506,7 @@ export function DocumentBlockPopover({
       if (!open || focusedMenu.current === open) return;
       focusedMenu.current = open;
       host
-        .querySelector<HTMLElement>(
-          'button:not(:disabled), select:not(:disabled)',
-        )
+        .querySelector<HTMLElement>('button:not(:disabled)')
         ?.focus({ preventScroll: true });
     },
     [open],
@@ -753,6 +759,7 @@ export function DocumentBlockPopover({
         <DocumentTableControls
           editor={editor}
           controller={controller}
+          blockAction={blockAction}
           zh={zh}
           onNotice={onNotice}
         />
@@ -845,7 +852,14 @@ export function DocumentBlockPopover({
               if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
-                close(true);
+                if (submenu) {
+                  menu.current
+                    ?.querySelector<HTMLElement>(
+                      '.cascading-menu-trigger[aria-expanded=true]',
+                    )
+                    ?.focus({ preventScroll: true });
+                  setSubmenu(null);
+                } else close(true);
               }
               if (
                 (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
@@ -853,7 +867,7 @@ export function DocumentBlockPopover({
               ) {
                 const buttons = [
                   ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                    'button:not(:disabled)',
+                    ':scope > button:not(:disabled)',
                   ),
                 ];
                 const index = buttons.indexOf(event.target);
@@ -886,55 +900,70 @@ export function DocumentBlockPopover({
                 )}
                 {!atom && group !== 'table' && (
                   <>
-                    <select
-                      aria-label={zh ? '转换类型' : 'Turn into'}
-                      value=""
-                      onChange={(event) => {
-                        const action = open.actions.get(
-                          'document.' + event.target.value,
-                        );
-                        if (action?.getState().enabled) void invoke(action);
-                      }}
+                    <CascadingMenuItem
+                      label={zh ? '转换类型' : 'Turn into'}
+                      open={submenu === 'type'}
+                      onOpenChange={(expanded) =>
+                        setSubmenu((current) =>
+                          expanded
+                            ? 'type'
+                            : current === 'type'
+                              ? null
+                              : current,
+                        )
+                      }
                     >
-                      <option value="" disabled>
-                        {zh ? '转换类型' : 'Turn into'}
-                      </option>
-                      {types.map(([id, title]) => (
-                        <option
-                          key={id}
-                          value={id}
-                          disabled={
-                            !open.actions.get('document.' + id)?.getState()
-                              .enabled
-                          }
-                        >
-                          {title}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={zh ? '对齐' : 'Alignment'}
-                      value=""
-                      onChange={(event) => {
-                        const action = open.actions.get(
-                          'document.' + event.target.value,
+                      {types.map(([id, title]) => {
+                        const action = open.actions.get('document.' + id);
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="menuitem"
+                            disabled={!action?.getState().enabled}
+                            onClick={() => {
+                              if (action) void invoke(action);
+                            }}
+                          >
+                            {title}
+                          </button>
                         );
-                        if (action?.getState().enabled) void invoke(action);
-                      }}
+                      })}
+                    </CascadingMenuItem>
+                    <CascadingMenuItem
+                      label={zh ? '对齐' : 'Alignment'}
+                      open={submenu === 'align'}
+                      onOpenChange={(expanded) =>
+                        setSubmenu((current) =>
+                          expanded
+                            ? 'align'
+                            : current === 'align'
+                              ? null
+                              : current,
+                        )
+                      }
                     >
-                      <option value="" disabled>
-                        {zh ? '对齐' : 'Alignment'}
-                      </option>
-                      <option value="align-left">
-                        {zh ? '左对齐' : 'Left'}
-                      </option>
-                      <option value="align-center">
-                        {zh ? '居中' : 'Center'}
-                      </option>
-                      <option value="align-right">
-                        {zh ? '右对齐' : 'Right'}
-                      </option>
-                    </select>
+                      {[
+                        ['align-left', zh ? '左对齐' : 'Left'],
+                        ['align-center', zh ? '居中' : 'Center'],
+                        ['align-right', zh ? '右对齐' : 'Right'],
+                      ].map(([id, title]) => {
+                        const action = open.actions.get('document.' + id);
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="menuitem"
+                            disabled={!action?.getState().enabled}
+                            onClick={() => {
+                              if (action) void invoke(action);
+                            }}
+                          >
+                            {title}
+                          </button>
+                        );
+                      })}
+                    </CascadingMenuItem>
                     <hr />
                   </>
                 )}
@@ -943,6 +972,31 @@ export function DocumentBlockPopover({
             {item('anchor-block', zh ? '复制此段链接' : 'Copy block link')}
             {!readonly && (
               <>
+                {blockAction &&
+                  hasOptimizableDocumentText(
+                    open.block.doc,
+                    open.block.start,
+                    open.block.start + open.block.node.nodeSize,
+                  ) && (
+                    <button
+                      type="button"
+                      className="document-block-action-with-icon"
+                      data-testid="document-block-ai-optimize"
+                      onClick={() => {
+                        const { doc, start, node } = open.block;
+                        if (editor.isDestroyed || editor.state.doc !== doc)
+                          return;
+                        close(true);
+                        blockAction.select({
+                          from: start,
+                          to: start + node.nodeSize,
+                        });
+                      }}
+                    >
+                      <Sparkles size={16} strokeWidth={1.75} aria-hidden />
+                      <span>{blockAction.label}</span>
+                    </button>
+                  )}
                 {item('block-duplicate', zh ? '复制' : 'Duplicate')}
                 {item('block-up', zh ? '上移' : 'Move up')}
                 {item('block-down', zh ? '下移' : 'Move down')}

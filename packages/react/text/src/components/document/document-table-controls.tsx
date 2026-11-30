@@ -7,12 +7,13 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { GripHorizontal, GripVertical } from 'lucide-react';
+import { GripHorizontal, GripVertical, Sparkles } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import type { Selection } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import type { BoundAction } from '@sue/board-common';
 import type { DocumentEditorController } from '../../types/document';
+import { hasOptimizableDocumentText } from './document-controls';
 import { useDocumentBubble } from './document-editor-bubble';
 import {
   planTableMove,
@@ -137,11 +138,13 @@ function measureTable(editor: Editor, start: number): Geometry | null {
 export function DocumentTableControls({
   editor,
   controller,
+  blockAction,
   zh,
   onNotice,
 }: {
   editor: Editor;
   controller: DocumentEditorController;
+  blockAction?: import('../../types/document').DocumentEditorProps['blockAction'];
   zh: boolean;
   onNotice(message: string): void;
 }) {
@@ -651,6 +654,12 @@ export function DocumentTableControls({
     );
   };
   const selectedStart = scope?.kind === 'row' ? scope.top : (scope?.left ?? 0);
+  const tableDocument = editor.state.doc;
+  const tableFrom = scope?.kind === 'table' ? scope.tableStart - 1 : -1;
+  const table = tableFrom < 0 ? null : tableDocument.nodeAt(tableFrom);
+  const tableRange = table
+    ? { from: tableFrom, to: tableFrom + table.nodeSize }
+    : null;
   const menuContent = visible && scope && (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The dialog navigates between its child buttons with arrow keys.
     <div
@@ -748,6 +757,28 @@ export function DocumentTableControls({
           {item('toggle-header-column', '表头列', 'Header column')}
           <hr />
           {item('anchor-block', '复制表格链接', 'Copy table link')}
+          {blockAction &&
+            tableRange &&
+            hasOptimizableDocumentText(
+              tableDocument,
+              tableRange.from,
+              tableRange.to,
+            ) && (
+              <button
+                type="button"
+                data-testid="document-block-ai-optimize"
+                onClick={() => {
+                  if (editor.isDestroyed || editor.state.doc !== tableDocument)
+                    return;
+                  close(true);
+                  blockAction.select(tableRange);
+                }}
+              >
+                <Sparkles size={16} strokeWidth={1.75} aria-hidden />
+                {blockAction.label}
+              </button>
+            )}
+
           {item('block-duplicate', '复制表格', 'Duplicate table')}
           {item('block-up', '整表上移', 'Move table up')}
           {item('block-down', '整表下移', 'Move table down')}

@@ -1,5 +1,19 @@
 # @sue/verd-board-app
 
+## 0.2.2
+
+### Patch Changes
+
+- Open Quick Create files in main-window tabs. Improve file navigation, inline renaming, Markdown editing, resource previews, and file-scoped Agent actions.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-markdown-to-text@0.2.1
+  - @sue/board-react-text@0.2.2
+  - @sue/verd-board-workspace@0.2.2
+  - @sue/verd-board-ui@0.2.2
+  - @sue/board-react-uml@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

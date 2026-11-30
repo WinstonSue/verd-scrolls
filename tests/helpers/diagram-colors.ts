@@ -406,7 +406,7 @@ export async function exerciseMindThemeColors(page: Page, info: TestInfo) {
     '[data-cell-id="theme-br-3"] path[data-frame-node-outline]',
   );
   const styles = () => pane.getByRole('group', { name: '风格色', exact: true });
-  const theme = () => pane.getByLabel('Theme', { exact: true });
+  const theme = () => pane.getByLabel('主题', { exact: true });
   const scheme = () => pane.getByLabel('Mind color scheme', { exact: true });
   await expectPropertyValue(theme(), 'default');
   await expectPropertyValue(scheme(), 'default');

@@ -8,6 +8,7 @@ import {
 import { materializeWorkflowPositions } from '@sue/board-workflow';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
+import { useWorkspaceNativeDialog } from '../../shared/components/workspace-dialog-focus';
 
 interface FrameImportDialogProps {
   registry: CellRegistry;
@@ -39,12 +40,8 @@ export function FrameImportDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<FrameCanvasController>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-    input.current?.focus();
-  }, []);
+  useWorkspaceNativeDialog(dialog, { initialFocus: 'textarea' });
   useEffect(() => {
     let current = true;
     setPreview(null);
@@ -113,7 +110,10 @@ export function FrameImportDialog({
       ref={dialog}
       className="frame-import-dialog"
       aria-label={zh ? '文本导入' : 'Import text'}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
     >
       <header>
         <h2>{zh ? '文本导入' : 'Import text'}</h2>
@@ -132,7 +132,6 @@ export function FrameImportDialog({
       </label>
       <div className="frame-import-body">
         <textarea
-          ref={input}
           aria-label={zh ? '源文本' : 'Source text'}
           value={text}
           onChange={(event) => setText(event.target.value)}

@@ -1,6 +1,7 @@
 /* eslint-disable jsx-a11y/media-has-caption -- Preview original local media; transcription and caption authoring are outside this feature. */
 import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import type { DocumentAttachment } from '@sue/board-react-text';
+import { useWorkspaceNativeDialog, WorkspaceButton } from '@sue/verd-board-ui';
 const PdfReader = lazy(() => import('./pdf-reader'));
 export function WebResource({
   url,
@@ -38,42 +39,57 @@ export function WebResource({
   }
   return (
     <section className="workspace-resource-card">
-      <strong>{title || url}</strong>
-      <div>{url}</div>
-      {caption && <p>{caption}</p>}
+      <div className="workspace-resource-card__body">
+        <strong className="workspace-resource-card__title">
+          {title || url}
+        </strong>
+        <div className="workspace-resource-card__meta">{url}</div>
+        {caption && (
+          <p className="workspace-resource-card__caption">{caption}</p>
+        )}
+      </div>
       {valid && (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(event) => {
-            const api = (
-              window as unknown as {
-                electronAPI?: { openExternal?(url: string): void };
+        <div className="workspace-resource-card__actions">
+          <a
+            className="workspace-resource-card__link"
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              const api = (
+                window as unknown as {
+                  electronAPI?: { openExternal?(url: string): void };
+                }
+              ).electronAPI;
+              if (api?.openExternal) {
+                event.preventDefault();
+                api.openExternal(url);
               }
-            ).electronAPI;
-            if (api?.openExternal) {
-              event.preventDefault();
-              api.openExternal(url);
-            }
-          }}
-        >
-          外部打开
-        </a>
-      )}
-      {!preview && valid && (
-        <button type="button" onClick={() => setOpen(!open)}>
-          {open ? '收起' : '加载网页'}
-        </button>
+            }}
+          >
+            外部打开
+          </a>
+          {!preview && (
+            <WorkspaceButton
+              type="button"
+              intent="secondary"
+              size="small"
+              onClick={() => setOpen(!open)}
+            >
+              {open ? '收起' : '加载网页'}
+            </WorkspaceButton>
+          )}
+        </div>
       )}
       {open && !preview && (
-        <>
+        <div className="workspace-resource-card__embed">
           {waiting && (
-            <p role="status">
+            <p role="status" className="workspace-resource-card__status">
               正在加载，页面可能禁止嵌入或需要登录；可随时外部打开。
             </p>
           )}
           <iframe
+            className="workspace-resource-card__frame"
             title={title || url}
             src={url}
             sandbox="allow-scripts allow-forms allow-same-origin"
@@ -81,16 +97,20 @@ export function WebResource({
             allow="camera 'none'; microphone 'none'; geolocation 'none'; display-capture 'none'; clipboard-read 'none'; clipboard-write 'none'; usb 'none'; serial 'none';"
             style={{ width, maxWidth: '100%', height, border: 0 }}
           />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              setTimeout(() => setOpen(true), 0);
-            }}
-          >
-            重试
-          </button>
-        </>
+          <div className="workspace-resource-card__actions">
+            <WorkspaceButton
+              type="button"
+              intent="ghost"
+              size="small"
+              onClick={() => {
+                setOpen(false);
+                setTimeout(() => setOpen(true), 0);
+              }}
+            >
+              重试
+            </WorkspaceButton>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -104,14 +124,25 @@ export function AttachmentCard({
 }) {
   return (
     <section className="workspace-resource-card">
-      <strong>{value.name}</strong>
-      <div>
-        {value.mime} · {(value.size / 1024).toFixed(1)} KiB
+      <div className="workspace-resource-card__body">
+        <strong className="workspace-resource-card__title">{value.name}</strong>
+        <div className="workspace-resource-card__meta">
+          {value.mime} · {(value.size / 1024).toFixed(1)} KiB
+        </div>
+        {value.caption && (
+          <p className="workspace-resource-card__caption">{value.caption}</p>
+        )}
       </div>
-      {value.caption && <p>{value.caption}</p>}
-      <button type="button" onClick={onOpen}>
-        打开资料
-      </button>
+      <div className="workspace-resource-card__actions">
+        <WorkspaceButton
+          type="button"
+          intent="secondary"
+          size="small"
+          onClick={onOpen}
+        >
+          打开资料
+        </WorkspaceButton>
+      </div>
     </section>
   );
 }
@@ -129,13 +160,7 @@ export function ResourceReader({
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const active = document.activeElement as HTMLElement | null;
-    ref.current?.showModal();
-    return () => {
-      if (active?.isConnected) active.focus();
-    };
-  }, []);
+  useWorkspaceNativeDialog(ref);
   useEffect(() => {
     let alive = true;
     let owned = '';
@@ -162,68 +187,77 @@ export function ResourceReader({
       aria-modal="true"
       aria-label={value.name}
       className="workspace-resource-reader"
-      style={{
-        position: 'fixed',
-        inset: 24,
-        zIndex: 10000,
-        background: 'Canvas',
-        color: 'CanvasText',
-        border: '1px solid',
-        padding: 20,
-        overflow: 'auto',
-      }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      <header>
-        <strong>{value.name}</strong>
-        <button type="button" onClick={onClose}>
-          关闭
-        </button>
-        {url && (
-          <a href={url} download={value.name}>
-            下载原件
-          </a>
-        )}
+      <header className="workspace-resource-reader__header">
+        <strong className="workspace-resource-reader__title">
+          {value.name}
+        </strong>
+        <div className="workspace-resource-reader__actions">
+          {url && (
+            <a
+              className="workspace-resource-reader__download"
+              href={url}
+              download={value.name}
+            >
+              下载原件
+            </a>
+          )}
+          <WorkspaceButton
+            type="button"
+            intent="ghost"
+            size="small"
+            onClick={onClose}
+          >
+            关闭
+          </WorkspaceButton>
+        </div>
       </header>
-      {error && <p role="alert">{error}</p>}
-      {url &&
-        (value.mime === 'application/pdf' ||
-        value.name.toLowerCase().endsWith('.pdf') ? (
-          <Suspense fallback={<p>正在加载 PDF…</p>}>
-            <PdfReader url={url} value={value} initialPage={page} />
-          </Suspense>
-        ) : value.mime.startsWith('image/') ? (
-          <img
-            src={url}
-            alt={value.name}
-            style={{
-              maxWidth: '100%',
-              maxHeight: '80vh',
-              objectFit: 'contain',
-            }}
-            onError={() => setError('无法预览此图片，请下载原件')}
-          />
-        ) : value.mime.startsWith('audio/') ? (
-          <audio
-            controls
-            preload="metadata"
-            src={url}
-            onError={() => setError('无法播放此格式，请下载原件')}
-          />
-        ) : value.mime.startsWith('video/') ? (
-          <video
-            controls
-            preload="metadata"
-            src={url}
-            style={{ maxWidth: '100%' }}
-            onError={() => setError('无法播放此格式，请下载原件')}
-          />
-        ) : (
-          <p>此文件可下载后使用相应应用打开。</p>
-        ))}
+      {error && (
+        <p role="alert" className="workspace-resource-reader__error">
+          {error}
+        </p>
+      )}
+      <div className="workspace-resource-reader__body">
+        {url &&
+          (value.mime === 'application/pdf' ||
+          value.name.toLowerCase().endsWith('.pdf') ? (
+            <Suspense fallback={<p>正在加载 PDF…</p>}>
+              <PdfReader url={url} value={value} initialPage={page} />
+            </Suspense>
+          ) : value.mime.startsWith('image/') ? (
+            <img
+              src={url}
+              alt={value.name}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '80vh',
+                objectFit: 'contain',
+              }}
+              onError={() => setError('无法预览此图片，请下载原件')}
+            />
+          ) : value.mime.startsWith('audio/') ? (
+            <audio
+              controls
+              preload="metadata"
+              src={url}
+              onError={() => setError('无法播放此格式，请下载原件')}
+            />
+          ) : value.mime.startsWith('video/') ? (
+            <video
+              controls
+              preload="metadata"
+              src={url}
+              style={{ maxWidth: '100%' }}
+              onError={() => setError('无法播放此格式，请下载原件')}
+            />
+          ) : (
+            <p>此文件可下载后使用相应应用打开。</p>
+          ))}
+      </div>
     </dialog>
   );
 }

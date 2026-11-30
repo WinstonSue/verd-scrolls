@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DocumentPreview,
   VmDialog,
@@ -59,10 +59,7 @@ export function ContentTools({
     [revisions, setRevisions] = useState<Revision[]>([]),
     [loadingRevisions, setLoadingRevisions] = useState(false);
   const [comparison, setComparison] = useState<WorkspaceFile | null>(null);
-  const lastInteraction = useRef<'pointer' | 'keyboard'>('keyboard');
-  const [pointerFocus, setPointerFocus] = useState(false);
   const closeTools = () => {
-    setPointerFocus(lastInteraction.current === 'pointer');
     setShown(false);
   };
   const zh = locale === 'zh';
@@ -399,20 +396,10 @@ export function ContentTools({
   return (
     <>
       <WorkspaceButton
-        className="workspace-content-tools-trigger"
-        data-pointer-focus={pointerFocus ? 'true' : undefined}
         aria-haspopup="dialog"
         aria-expanded={shown}
         intent="ghost"
         type="button"
-        onPointerDownCapture={() => {
-          lastInteraction.current = 'pointer';
-        }}
-        onKeyDownCapture={() => {
-          lastInteraction.current = 'keyboard';
-          setPointerFocus(false);
-        }}
-        onBlur={() => setPointerFocus(false)}
         onClick={() => setShown(true)}
       >
         {t('内容管理', 'Content management')}
@@ -423,12 +410,6 @@ export function ContentTools({
           title={t('内容管理', 'Content management')}
           closeLabel={t('关闭', 'Close')}
           busy={busy}
-          onPointerDownCapture={() => {
-            lastInteraction.current = 'pointer';
-          }}
-          onKeyDownCapture={() => {
-            lastInteraction.current = 'keyboard';
-          }}
           onClose={closeTools}
         >
           <WorkspaceDialogTabs

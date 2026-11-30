@@ -1,3 +1,5 @@
+import { CascadingMenuItem } from '../../cascading-menu-item';
+import { hasOptimizableDocumentText } from './document-controls';
 import {
   useCallback,
   useEffect,
@@ -73,6 +75,7 @@ export function DocumentSelectionToolbar({
   close(): void;
 }) {
   const [activePanel, setPanel] = useState<Panel | null>(null);
+  const [fontSizeOpen, setFontSizeOpen] = useState(false);
   const [link, setLink] = useState('');
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const panelId = useId();
@@ -87,6 +90,7 @@ export function DocumentSelectionToolbar({
   const running = useRef(false);
   const closePanel = useCallback(() => {
     setPanel(null);
+    setFontSizeOpen(false);
     captured.current = null;
   }, []);
   useSyncExternalStore(
@@ -144,6 +148,7 @@ export function DocumentSelectionToolbar({
       selection: editor.state.selection,
     };
     focusPanel.current = keyboard;
+    setFontSizeOpen(false);
     setPanel(name);
   };
   const canShow = useCallback(
@@ -213,7 +218,13 @@ export function DocumentSelectionToolbar({
       if (event.isComposing || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      closePanel();
+      const activeCascade = floating.querySelector<HTMLElement>(
+        '.cascading-menu-trigger[aria-expanded=true]',
+      );
+      if (activeCascade) {
+        activeCascade.focus({ preventScroll: true });
+        setFontSizeOpen(false);
+      } else closePanel();
     };
     const changed = () => {
       if (
@@ -528,24 +539,31 @@ export function DocumentSelectionToolbar({
   else if (activePanel === 'more')
     content = (
       <>
-        <label className="document-selection-row">
-          <Type strokeWidth={1.75} size={16} aria-hidden="true" />
-          <span>{text('字号', 'Font size')}</span>
-          <select
-            aria-label={text('字号', 'Font size')}
-            value={toolbarState.marks.fontSize ?? ''}
-            onChange={(event) =>
-              void run('set-font-size', event.target.value || null)
-            }
-          >
-            <option value="">{text('默认', 'Default')}</option>
-            {sizes.map((value) => (
-              <option key={value} value={value + 'px'}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <CascadingMenuItem
+          label={text('字号', 'Font size')}
+          icon={<Type strokeWidth={1.75} size={16} aria-hidden />}
+          open={fontSizeOpen}
+          onOpenChange={setFontSizeOpen}
+        >
+          {['', ...sizes.map((value) => value + 'px')].map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={(toolbarState.marks.fontSize ?? '') === value}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                panel.current
+                  ?.querySelector<HTMLElement>('.cascading-menu-trigger')
+                  ?.focus({ preventScroll: true });
+                setFontSizeOpen(false);
+                void run('set-font-size', value || null);
+              }}
+            >
+              {value ? value.slice(0, -2) : text('默认', 'Default')}
+            </button>
+          ))}
+        </CascadingMenuItem>
         {hidden.has('block') && (
           <button
             type="button"
@@ -645,7 +663,12 @@ export function DocumentSelectionToolbar({
         if (event.nativeEvent.isComposing || event.key !== 'Escape') return;
         event.stopPropagation();
         event.preventDefault();
-        if (activePanel) {
+        if (fontSizeOpen) {
+          panel.current
+            ?.querySelector<HTMLElement>('.cascading-menu-trigger')
+            ?.focus({ preventScroll: true });
+          setFontSizeOpen(false);
+        } else if (activePanel) {
           triggerFor(activePanel)?.focus({ preventScroll: true });
           closePanel();
         } else close();
@@ -716,27 +739,38 @@ export function DocumentSelectionToolbar({
           text('颜色与背景', 'Color and background'),
           Highlighter,
         )}
-        {selectionAction && (
-          <button
-            type="button"
-            aria-label={selectionAction.label}
-            title={selectionAction.label}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const { doc, selection } = editor.state;
-              const { from, to } = selection;
-              const selected = doc.textBetween(from, to, '\n', '\n');
-              if (selected) selectionAction.select(selected, { from, to });
-              close();
-            }}
-          >
-            {selectionAction.icon === 'sparkles' ? (
-              <Sparkles strokeWidth={1.75} size={16} aria-hidden />
-            ) : (
-              <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
-            )}
-          </button>
-        )}
+        {selectionAction &&
+          (!selectionAction.proseOnly ||
+            hasOptimizableDocumentText(
+              editor.state.doc,
+              editor.state.selection.from,
+              editor.state.selection.to,
+            )) && (
+            <button
+              type="button"
+              aria-label={selectionAction.label}
+              title={selectionAction.label}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const { doc, selection } = editor.state;
+                const { from, to } = selection;
+                const selected = doc.textBetween(from, to, '\n', '\n');
+                if (
+                  selected &&
+                  (!selectionAction.proseOnly ||
+                    hasOptimizableDocumentText(doc, from, to))
+                )
+                  selectionAction.select(selected, { from, to });
+                close();
+              }}
+            >
+              {selectionAction.icon === 'sparkles' ? (
+                <Sparkles strokeWidth={1.75} size={16} aria-hidden />
+              ) : (
+                <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
+              )}
+            </button>
+          )}
         {divider}
         {dropdown(
           'more',

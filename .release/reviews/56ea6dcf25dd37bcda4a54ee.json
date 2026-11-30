@@ -1,0 +1,157 @@
+{
+  "format": "verd-release-review",
+  "version": 1,
+  "targets": [
+    {
+      "name": "@sue/board-markdown-to-text",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/board-react",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-architecture",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-draw",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-mind",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-text",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-uml",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react-workflow",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-agent",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-agent-patterns",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-app",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-ui",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-workspace",
+      "version": "0.2.2"
+    },
+    {
+      "name": "desktop",
+      "version": "0.2.2"
+    },
+    {
+      "name": "service",
+      "version": "0.2.2"
+    }
+  ],
+  "previous": "1639827e2cbec0e31695f367.json",
+  "previousDigest": "97137ee93c8adbf948b9b3ff6a8b0fd5d5eb6503815d7c360a948517ddabe307",
+  "sourceDigest": "2b6d38ed7f6af2f4270836782c2552b9898480e368f49ed2d61c733efba2e485",
+  "versions": {
+    "@sue/board-architecture": "0.2.1",
+    "@sue/board-common": "0.2.0",
+    "@sue/board-core": "0.2.1",
+    "@sue/board-draw": "0.2.1",
+    "@sue/board-layouts": "0.2.0",
+    "@sue/board-markdown-to-board": "0.2.1",
+    "@sue/board-markdown-to-text": "0.2.1",
+    "@sue/board-mermaid-to-board": "0.2.1",
+    "@sue/board-mind": "0.2.1",
+    "@sue/board-react": "0.2.2",
+    "@sue/board-react-actions": "0.2.0",
+    "@sue/board-react-architecture": "0.2.2",
+    "@sue/board-react-draw": "0.2.2",
+    "@sue/board-react-mind": "0.2.2",
+    "@sue/board-react-text": "0.2.2",
+    "@sue/board-react-uml": "0.2.2",
+    "@sue/board-react-workflow": "0.2.2",
+    "@sue/board-text": "0.2.0",
+    "@sue/board-uml": "0.2.1",
+    "@sue/board-workflow": "0.2.1",
+    "@sue/verd-board-agent": "0.2.2",
+    "@sue/verd-board-agent-patterns": "0.2.2",
+    "@sue/verd-board-app": "0.2.2",
+    "@sue/verd-board-file-workspace": "0.2.0",
+    "@sue/verd-board-source": "0.1.0",
+    "@sue/verd-board-ui": "0.2.2",
+    "@sue/verd-board-workspace": "0.2.2",
+    "consumer-vite": "0.1.0",
+    "desktop": "0.2.2",
+    "service": "0.2.2",
+    "web": "0.1.0",
+    "web-e2e": "0.1.0"
+  },
+  "introduction": {
+    "project-doc:architecture/ARCHITECTURE": "27f03244c8cab9f00ba5d572d863c24c41dbaee7240efe973ac646a28f57b793",
+    "project-doc:development/README": "4cdb5fd8d831ed5c4630271701b99d3bd19238ac2b2f4194ea3bec1d5f6dde2c",
+    "project-doc:DOCUMENTATION_GUIDE": "d9fa1b9dd57b16941dc191d3bf88de1fe3ccff80bb5b5df672e9947b314e97fb",
+    "project-doc:guides/ai-canvas-data-spec": "83ed2832e3aa021ee7d2d12ea82ad2c917a18fc37ab24650a8438eaa8599e3b6",
+    "project-doc:guides/SETUP": "8c52658c5da4dd83d5dee9544f95ae9c6675e28cfc61474770b69c3fa80b9cc2",
+    "project-doc:guides/体验回归验收": "4eb8e5c5eb9b3d90e4386436af9e7fa97640e7c4c6cd97e9c79ea2a6b5b6f4f2",
+    "project-doc:guides/配置与源码索引": "a28775324f1c4ea7c2ac9d4c0644e585c54f0d3108d95a10e1cdc472dd8a7fd0",
+    "project-doc:packages/board/arrangement": "c2cf271f6e5d2123ff24ffac63f233fe0bf46b845a315298c07b2c6e36e9d1f5",
+    "project-doc:packages/board/canvas-modes": "456330d0c9db4168ad7947e49b8adf9ead7166ac8851f0c1e90828827efa3c31",
+    "project-doc:packages/board/CHANGELOG": "667de424eceb440d44771974283be20a554c345b7126a758fa9e34eed18d70e5",
+    "project-doc:packages/board/frame-converters": "0d2338a8c98632db21f47334d1331c83d64f8fa05a14c5d9aa1f228a9b9c5ec5",
+    "project-doc:packages/board/mind-features": "459c1c62a752387ff8264079048ef90b36dc47a69523f7974931965c8df80cfb",
+    "project-doc:packages/board/NODE_WIDTH_SPECIFICATION": "a2ad80a9948531eac2ac4e57d4b03c18e15022e76136253f5ea011497da4674b",
+    "project-doc:packages/board/README": "ac14b19d8821f62bb2dded9d4ef47e2f2cd2cf84a36e14fc56563a93c9bb026f",
+    "project-doc:packages/board/README.zh-CN": "a3d7c5250c6a021bf0c463ce5b1f75ce73333c8a6cf71ac404022bdb7d695e0a",
+    "project-doc:packages/react/README": "5ca4cedb2702d6fd59addf18bcef36e026a2dd1ba93ccaad946523311e9d0f77",
+    "project-doc:packages/README": "ed715870d44ced4d8c34dbf7534716b93226bf05013638f887450844b6c6df67",
+    "project-doc:packages/release-2": "be260e4071157b33435b07c8f161f63ed4809ec9bea593fd506e7dff0455e0c4",
+    "project-doc:product/产品概览": "69552e01b4f09475ed1b7493f0465f47f51d0014bc3d6b48bb10ab5c7caa25e4",
+    "project-doc:README": "222cd5995b6e696a564195ba0862a57f18d1084f93833d44feccd9191b619bca",
+    "project-doc:README_en": "3d68a8a0485a97ed3c47dd79c17a05f1ee96148ff60148984e6a866015dace84"
+  },
+  "reviews": {
+    "agent": {
+      "status": "updated",
+      "reason": "运行时支持从独立文件向 Codex 交接草稿，并在隔离的临时目录生成限定文件范围的优化建议。文档优化要求明确的文本范围。原生内容编写 Skill 和执行模板继续适用。",
+      "files": [
+        "packages/agent/runtime/src/node/local-codex.ts",
+        "packages/agent/runtime/src/node/local-codex.spec.ts",
+        "packages/agent/runtime/src/node/local-optimization.ts",
+        "packages/agent/patterns/agent/skills/verd-authoring/SKILL.md"
+      ]
+    },
+    "recommendations": {
+      "status": "reviewed",
+      "reason": "首页只读浏览、可编辑副本和独立 CLI 的编写流程仍与推荐库一致。快速创建和局部优化的操作入口由产品概览和桌面指南说明。",
+      "files": [
+        "packages/agent/patterns/workspace/范式导航.verd-doc.json",
+        "packages/agent/patterns/workspace/图表编写规范.verd-doc.json"
+      ]
+    },
+    "introduction": {
+      "status": "updated",
+      "reason": "中英文导航、产品概览和桌面指南同步快速创建标签、独立文件的打开方式、保存和恢复行为，以及 Markdown 粘贴和文档局部优化的入口。开发指南同步远程测试的执行位置说明。",
+      "files": [
+        "workspace/Documentation.verd-doc.json",
+        "workspace/文档导航.verd-doc.json",
+        "workspace/文档/产品/产品概览.verd-doc.json",
+        "workspace/文档/指南/桌面安装与使用.verd-doc.json",
+        "workspace/文档/开发/开发指南.verd-doc.json"
+      ]
+    }
+  }
+}

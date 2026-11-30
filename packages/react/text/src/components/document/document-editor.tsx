@@ -48,6 +48,11 @@ import {
   DocumentInsertPopover,
   type DocumentInsertSession,
 } from './document-insert-popover';
+import {
+  DocumentMarkdownParserContext,
+  isDocumentCodeSelection,
+  markdownPasteTransaction,
+} from './document-markdown-paste';
 import { DocumentBlockPopover } from './document-block-popover';
 import { LinkEditorHost, requestDocumentLink } from '../../link-editor-host';
 import './document-editor.scss';
@@ -87,6 +92,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
   referenceChoices,
   onEditSelectionLink,
   selectionAction,
+  blockAction,
   selectionLinkOpen,
   captureInsertionScope,
   onInsertionError,
@@ -255,6 +261,12 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
     result: { status: 'completed' } as ActionResult,
   });
   const emissionSequence = useRef(0);
+  const plainClipboardRef = useRef(false);
+  const markdownParser = useContext(DocumentMarkdownParserContext);
+  const markdownParserRef = useRef(markdownParser);
+  markdownParserRef.current = markdownParser;
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const pendingSourceRef = useRef<DocumentChangeSource | null>(null);
   const lastSelectionRef = useRef<DocumentSelection>({
     from: 0,
@@ -692,26 +704,54 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
           if (event.key === 'Enter') groupTrackerRef.current!.breakStructural();
           return false;
         },
+        transformPastedText: (text, plain) => {
+          plainClipboardRef.current = plain;
+          queueMicrotask(() => {
+            plainClipboardRef.current = false;
+          });
+          return text;
+        },
         handlePaste: (view, event) => {
-          const file = event.clipboardData?.files[0];
+          if (!view.editable || readonlyRef.current) return false;
+          const clipboard = event.clipboardData;
+          const file = clipboard?.files[0];
           if (file && insertImageFile(file, view.state.selection.from))
             return true;
-          const pasted = event.clipboardData?.getData('text/plain').trim();
-          if (
-            pasted &&
-            /^https:\/\/\S+$/.test(pasted) &&
-            !readonlyRef.current
-          ) {
-            setWebEdit({
-              url: pasted,
-              title: '',
-              caption: '',
-              from: view.state.selection.from,
-              to: view.state.selection.to,
-              revision: view.state.doc,
-              documentId: originalElementRef.current.id,
-            });
-            return true;
+          const plain = clipboard?.getData('text/plain') ?? '';
+          const markdown = clipboard?.getData('text/markdown') ?? '';
+          const literal =
+            plainClipboardRef.current ||
+            isDocumentCodeSelection(view.state.selection);
+          plainClipboardRef.current = false;
+          if (!literal && !file && !clipboard?.getData('text/html')) {
+            if (!markdown && /^https:\/\/\S+$/.test(plain.trim())) {
+              setWebEdit({
+                url: plain.trim(),
+                title: '',
+                caption: '',
+                from: view.state.selection.from,
+                to: view.state.selection.to,
+                revision: view.state.doc,
+                documentId: originalElementRef.current.id,
+              });
+              return true;
+            }
+            try {
+              const transaction = markdownPasteTransaction(
+                view.state,
+                markdownParserRef.current?.(markdown || plain, !!markdown),
+              );
+              if (transaction) {
+                withSource('paste', () => view.dispatch(transaction));
+                return true;
+              }
+            } catch {
+              // Let ProseMirror paste the supplied text when Markdown cannot fit.
+            }
+            if (markdown && !plain) {
+              view.pasteText(markdown);
+              return true;
+            }
           }
           pendingSourceRef.current = 'paste';
           queueMicrotask(() => {
@@ -782,6 +822,49 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
       typeof editor.commands.redo === 'function';
     baselineEditorDocument.current = editor.state.doc;
     const controller = createDocumentController(editor, {
+      captureMarkdownPaste: () => {
+        const { doc, selection } = editor.state;
+        if (
+          !markdownParserRef.current ||
+          !editor.isEditable ||
+          isDocumentCodeSelection(selection)
+        )
+          return null;
+        const isCurrent = insertHost.current.captureInsertionScope?.();
+        return (source) => {
+          const zh = localeRef.current === 'zh';
+          if (
+            editor.isDestroyed ||
+            !editor.isEditable ||
+            editor.state.doc !== doc ||
+            editor.view.composing ||
+            (isCurrent && !isCurrent())
+          )
+            throw new Error(
+              zh
+                ? '编辑位置已变化，请重新粘贴'
+                : 'The paste target changed. Try again.',
+            );
+          let transaction;
+          try {
+            transaction = markdownPasteTransaction(
+              editor.state,
+              markdownParserRef.current?.(source, true),
+              selection,
+            );
+          } catch {
+            // Keep the source available for another attempt.
+          }
+          if (!transaction)
+            throw new Error(
+              zh
+                ? '无法安全插入这段 Markdown'
+                : 'This Markdown could not be inserted.',
+            );
+          withSource('paste', () => editor.view.dispatch(transaction));
+          editor.commands.focus();
+        };
+      },
       canOpenInsert: (kind) => {
         const host = insertHost.current;
         return kind === 'image'
@@ -805,10 +888,10 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
             documentId: originalElementRef.current.id,
           });
         } else if (kind === 'frame') {
-          const action = controller
-            .actions()
-            .find((item) => item.id === 'document.insert-frame-reference');
-          if (action) insertHost.current.onPickFrame?.(action.capture());
+          const host = insertHost.current;
+          host.onPickFrame?.(
+            controller.captureFrameInsertion(host.captureInsertionScope?.()),
+          );
         } else {
           pickedFile.current = captureFileInsertion(editor, kind, from, to);
           if (resourceInput.current) {
@@ -965,6 +1048,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
               onNotice={setBlockNotice}
               onEditLink={editLinkRef.current}
               selectionAction={selectionAction}
+              blockAction={blockAction}
               suspended={
                 selectionLinkOpen || !!insertPopup || !!webEdit || !!mathEdit
               }

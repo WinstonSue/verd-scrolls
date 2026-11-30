@@ -104,6 +104,8 @@ export function KnowledgePanel({
       <WorkspaceButton
         intent="ghost"
         ref={trigger}
+        aria-haspopup="dialog"
+        aria-expanded={shown}
         type="button"
         onClick={() => {
           setSelected(null);

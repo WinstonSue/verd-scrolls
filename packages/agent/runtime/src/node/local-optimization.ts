@@ -51,19 +51,18 @@ export function checkedOptimizationTarget(
   if (target.kind === 'document') {
     const range = target.range;
     if (
-      range !== undefined &&
-      (!range ||
-        !Number.isSafeInteger(range.from) ||
-        !Number.isSafeInteger(range.to) ||
-        range.from < 0 ||
-        range.from >= range.to)
+      !range ||
+      !Number.isSafeInteger(range.from) ||
+      !Number.isSafeInteger(range.to) ||
+      range.from < 0 ||
+      range.from >= range.to
     )
       throw new Error('INVALID_TARGET');
     return {
       kind: 'document',
       fileId,
       version,
-      range: range && { from: range.from, to: range.to },
+      range: { from: range.from, to: range.to },
     };
   }
   if (target.kind === 'nodes' && validIds(target.ids) && target.ids.length)

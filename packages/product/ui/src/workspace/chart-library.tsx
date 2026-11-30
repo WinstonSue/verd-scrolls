@@ -1,24 +1,9 @@
 import { useActionSource, type ActionSource } from '@sue/board-react-actions';
 import { bindWorkspaceAction } from './workspace-action-bindings';
 import { useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  Boxes,
-  LayoutTemplate,
-  Network,
-  Search,
-  TriangleAlert,
-  Workflow,
-} from 'lucide-react';
+import { ArrowLeft, Search, TriangleAlert } from 'lucide-react';
+import { workspaceDiagramIcons as diagramIcons } from './workspace-file-icons';
 
-const diagramIcons = {
-  canvas: LayoutTemplate,
-  mind: Network,
-  workflow: Workflow,
-  architecture: Boxes,
-  'uml-class': Boxes,
-  'uml-sequence': Workflow,
-};
 export interface ChartLibraryRow {
   frameId: string;
   name: string;
@@ -89,6 +74,15 @@ export function ChartLibrary({
   >('all');
   const query = queryProp ?? localQuery;
   const diagram = diagramProp ?? localDiagram;
+  const effectiveDiagram =
+    picker === 'preview'
+      ? 'all'
+      : picker === 'chart' && diagram === 'canvas'
+        ? 'all'
+        : diagram;
+  const diagramKinds = (
+    Object.keys(diagramIcons) as ChartLibraryRow['diagram'][]
+  ).filter((kind) => picker !== 'chart' || kind !== 'canvas');
   const filtered = useMemo(
     () =>
       rows
@@ -98,13 +92,13 @@ export function ChartLibrary({
               (picker === 'chart'
                 ? row.diagram !== 'canvas'
                 : row.diagram === 'canvas')) &&
-            (diagram === 'all' || row.diagram === diagram) &&
+            (effectiveDiagram === 'all' || row.diagram === effectiveDiagram) &&
             `${row.name} ${row.path}`
               .toLowerCase()
               .includes(query.trim().toLowerCase()),
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [rows, picker, diagram, query],
+    [rows, picker, effectiveDiagram, query],
   );
   const back = bindWorkspaceAction(actionSource, 'workspace.library.back', {
     present: onBack,
@@ -177,22 +171,24 @@ export function ChartLibrary({
             }
           />
         </label>
-        <select
-          aria-label={zh ? '类型' : 'Type'}
-          value={diagram}
-          onChange={(event) =>
-            (onDiagramChange ?? setLocalDiagram)(
-              event.target.value as typeof diagram,
-            )
-          }
-        >
-          <option value="all">{zh ? '全部类型' : 'All types'}</option>
-          {Object.keys(diagramIcons).map((kind) => (
-            <option key={kind} value={kind}>
-              {diagramLabel(kind as ChartLibraryRow['diagram'], zh)}
-            </option>
-          ))}
-        </select>
+        {picker !== 'preview' && (
+          <select
+            aria-label={zh ? '类型' : 'Type'}
+            value={effectiveDiagram}
+            onChange={(event) =>
+              (onDiagramChange ?? setLocalDiagram)(
+                event.target.value as typeof diagram,
+              )
+            }
+          >
+            <option value="all">{zh ? '全部类型' : 'All types'}</option>
+            {diagramKinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {diagramLabel(kind, zh)}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {!filtered.length ? (
         <p>
@@ -207,6 +203,10 @@ export function ChartLibrary({
       ) : (
         <div
           className="chart-library-scroll"
+          role="region"
+          aria-label={zh ? '图表列表' : 'Chart table'}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users must be able to scroll this region.
+          tabIndex={0}
           ref={(node) => {
             if (node && node.scrollTop !== scrollTop)
               node.scrollTop = scrollTop;
@@ -216,10 +216,10 @@ export function ChartLibrary({
           <table className="chart-library-table">
             <thead>
               <tr>
-                <th>{zh ? '类型' : 'Type'}</th>
-                <th>{zh ? '名称' : 'Name'}</th>
-                <th>{zh ? '引用' : 'References'}</th>
-                <th />
+                <th scope="col">{zh ? '名称' : 'Name'}</th>
+                <th scope="col">{zh ? '类型' : 'Type'}</th>
+                <th scope="col">{zh ? '引用' : 'References'}</th>
+                {picker && <th scope="col">{zh ? '操作' : 'Action'}</th>}
               </tr>
             </thead>
             <tbody>
@@ -230,24 +230,37 @@ export function ChartLibrary({
                   picker ? 'workspace.library.pick' : 'workspace.file.open',
                   {
                     fileId: row.frameId,
-                    origin: picker ? undefined : 'library',
                     ...(picker ? { present: () => onPick?.(row.frameId) } : {}),
                   },
                 );
+                const enabled = open ? open.getState().enabled : !actionSource;
+                const activate = () => {
+                  if (open) void open.execute();
+                  else if (!actionSource) {
+                    if (picker && onPick) onPick(row.frameId);
+                    else onOpen(row.frameId);
+                  }
+                };
                 return (
                   <tr
                     key={row.frameId}
                     data-conflict={row.conflicted ? 'true' : undefined}
                   >
                     <td>
-                      <span className="chart-library-type">
-                        <Icon size={15} aria-hidden />
-                        {diagramLabel(row.diagram, zh)}
-                      </span>
-                    </td>
-                    <td>
                       <div className="chart-library-name">
-                        <span>{row.name}</span>
+                        {picker ? (
+                          <span>{row.name}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="chart-library-open"
+                            disabled={!enabled}
+                            onClick={activate}
+                            title={row.name}
+                          >
+                            {row.name}
+                          </button>
+                        )}
                         {row.conflicted ? (
                           <TriangleAlert
                             size={13}
@@ -265,36 +278,25 @@ export function ChartLibrary({
                         {row.path}
                       </div>
                     </td>
-                    <td>{row.referenceLabel}</td>
                     <td>
-                      <button
-                        type="button"
-                        className={
-                          picker
-                            ? 'workspace-button-primary'
-                            : 'workspace-button-ghost'
-                        }
-                        disabled={
-                          open ? !open.getState().enabled : !!actionSource
-                        }
-                        onClick={() => {
-                          if (open) void open.execute();
-                          else if (!actionSource) {
-                            if (picker && onPick) onPick(row.frameId);
-                            else onOpen(row.frameId);
-                          }
-                        }}
-                      >
-                        {open?.label(locale) ??
-                          (picker
-                            ? zh
-                              ? '选用'
-                              : 'Use'
-                            : zh
-                              ? '打开'
-                              : 'Open')}
-                      </button>
+                      <span className="chart-library-type">
+                        <Icon size={15} aria-hidden />
+                        {diagramLabel(row.diagram, zh)}
+                      </span>
                     </td>
+                    <td>{row.referenceLabel}</td>
+                    {picker && (
+                      <td>
+                        <button
+                          type="button"
+                          className="workspace-button-primary"
+                          disabled={!enabled}
+                          onClick={activate}
+                        >
+                          {open?.label(locale) ?? (zh ? '选用' : 'Use')}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}

@@ -2,6 +2,7 @@
 @use './components/line/line-text.css';
 @use './components/paragraph/paragraph-text';
 @use './components/document/document-editor';
+@use './cascading-menu-item';
 
 @use 'katex/dist/katex.min.css';
 .document-list-fold {

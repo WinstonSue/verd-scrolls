@@ -361,13 +361,69 @@ export function parseMarkdownToTextDocument(
   markdown: string,
   options: { id?: string } = {},
 ): MarkdownParseResult {
+  return convertMarkdown(parseMarkdown(markdown), options.id);
+}
+
+const markdownParser = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkMath);
+
+function parseMarkdown(markdown: string): Root {
+  return markdownParser.parse(markdown) as Root;
+}
+
+/** Plain clipboard text is Markdown only when the parser finds explicit syntax. */
+export function parseMarkdownClipboard(
+  markdown: string,
+  explicit: boolean,
+): MarkdownParseResult | undefined {
+  if (!markdown.trim()) return undefined;
+  const tree = parseMarkdown(markdown);
+  const recognized = (node: Root | RootContent | PhrasingContent): boolean => {
+    const start = node.position?.start.offset;
+    switch (node.type) {
+      case 'heading':
+      case 'list':
+      case 'blockquote':
+      case 'table':
+      case 'thematicBreak':
+      case 'strong':
+      case 'emphasis':
+      case 'delete':
+      case 'inlineCode':
+      case 'inlineMath':
+      case 'math':
+      case 'image':
+      case 'imageReference':
+      case 'linkReference':
+      case 'break':
+        return true;
+      case 'code':
+        return (
+          start !== undefined &&
+          /^[ \t]{0,3}(?:`{3,}|~{3,})/.test(markdown.slice(start))
+        );
+      case 'link':
+        return start !== undefined && /^[\[<]/.test(markdown.slice(start));
+      default:
+        return (
+          'children' in node &&
+          node.children.some((child) =>
+            recognized(child as RootContent | PhrasingContent),
+          )
+        );
+    }
+  };
+  return explicit || recognized(tree) ? convertMarkdown(tree) : undefined;
+}
+
+function convertMarkdown(
+  tree: Root,
+  id: string = generateId(),
+): MarkdownParseResult {
   const warnings: MarkdownConversionWarning[] = [];
   const warn: Warn = (message) => warnings.push({ message });
-  const tree = unified()
-    .use(remarkParse)
-    .use(remarkGfm)
-    .use(remarkMath)
-    .parse(markdown) as Root;
   const definitions = new Map<string, Definition>();
   const collect = (node: Root | RootContent | Definition) => {
     if (node.type === 'definition')
@@ -382,7 +438,6 @@ export function parseMarkdownToTextDocument(
     content: tree.children.flatMap((child) => blockToNodes(child, ctx)),
   };
   if (!content.content?.length) content.content = [paragraph()];
-  const id = options.id ?? generateId();
   return {
     document: {
       schemaVersion: 1,

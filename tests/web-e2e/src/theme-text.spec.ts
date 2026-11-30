@@ -130,7 +130,7 @@ test('real legacy text marks follow all five themes in static text, editing, ref
 }, testInfo) => {
   test.setTimeout(180_000);
   await seed(page);
-  const selector = pane(page).getByLabel('Theme', { exact: true });
+  const selector = pane(page).getByLabel('主题', { exact: true });
   for (const theme of ['default', 'colorful', 'soft', 'retro', 'dark']) {
     const svg = pane(page).locator('svg[data-surface="root"]').first();
     const bounds = (await svg.boundingBox())!;
@@ -213,7 +213,7 @@ test('explicitly choosing the displayed color creates a persistent custom overri
   await appearance(page, 'dark');
   const task = pane(page).locator('[data-cell-id="text-task"]');
   await task.click();
-  const color = pane(page).getByLabel('Selection text color', { exact: true });
+  const color = pane(page).getByLabel('选区文字颜色', { exact: true });
   await expect(color).toHaveValue('#e4e7ec');
   await color.dispatchEvent('input');
   const source = async () => {
@@ -237,9 +237,7 @@ test('explicitly choosing the displayed color creates a persistent custom overri
     'rgb(228, 231, 236)',
   );
   await task.click();
-  await pane(page)
-    .getByLabel('Reset selection text color to theme', { exact: true })
-    .click();
+  await pane(page).getByLabel('恢复选区主题文字颜色', { exact: true }).click();
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
     'rgb(30, 41, 59)',

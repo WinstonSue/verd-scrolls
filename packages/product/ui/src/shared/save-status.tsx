@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { WorkspaceButton } from './workspace-design';
 
 export function FrameSaveStatus({
   status = 'idle',
@@ -49,7 +50,14 @@ export function FrameSaveStatus({
         {time ? ` · ${time}` : ''}
       </span>
       {status === 'error' && onRetrySave && (
-        <button onClick={onRetrySave}>{t('save.retry')}</button>
+        <WorkspaceButton
+          type="button"
+          intent="secondary"
+          size="small"
+          onClick={onRetrySave}
+        >
+          {t('save.retry')}
+        </WorkspaceButton>
       )}
     </>
   );

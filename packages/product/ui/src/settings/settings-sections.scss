@@ -308,16 +308,47 @@
   gap: 8px;
   margin: 12px 0 20px;
 }
+.workspace-default-skill-viewer {
+  min-width: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--vm-border);
+  border-radius: var(--vm-radius-sm);
+  padding: 12px;
+}
+.workspace-default-skill-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .workspace-default-skill-heading {
-  margin-block: 20px 8px;
+  margin: 0;
   font-size: var(--vm-text-lg);
 }
 .workspace-default-skill-content {
   @include tokens.document;
   min-width: 0;
+  padding-top: 8px;
+
+  .board-document-content {
+    padding: 0;
+  }
+
   > pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-family: var(--vm-font-mono);
   }
+}
+
+.settings-search-count {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--vm-foreground-secondary);
+  font-size: var(--vm-text-xs);
+}
+
+.settings-sections-nav [data-testid^='settings-nav-']:focus-visible {
+  outline: 2px solid var(--vm-focus);
+  outline-offset: -2px;
 }

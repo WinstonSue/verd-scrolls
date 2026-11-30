@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+  <style>
+    [data-development] .template { display: none; }
+    [data-development] .development { display: inline; }
+  </style>
+  <defs>
+    <!-- The scroll uses the same paths as the center of icon.svg. -->
+    <path id="paper" d="M293 236h368c51 0 92 41 92 92v361c0 54-43 98-97 98H349c-43 0-78-35-78-78V323c0-34-8-64-24-87z"/>
+    <path id="upper-roll" d="M288 236c-45 0-81 36-81 81v43h162v-43c0-45-36-81-81-81z"/>
+    <path id="lower-roll" d="M350 657h309v49c0 45 36 81 81 81H350c-36 0-65-29-65-65s29-65 65-65z"/>
+    <path id="roll-seams" d="M288 236c45 0 81 36 81 81v43M350 657h309"/>
+    <path id="text-lines" d="M433 390h196M433 475h196M433 560h124"/>
+    <mask id="scroll-template" maskUnits="userSpaceOnUse" x="0" y="0" width="22" height="22">
+      <g transform="translate(-2.93 -3.83) scale(.029)">
+        <use href="#paper" fill="white"/>
+        <use href="#upper-roll" fill="white"/>
+        <use href="#lower-roll" fill="white"/>
+        <use href="#roll-seams" fill="none" stroke="black" stroke-width="24" stroke-linecap="round"/>
+        <use href="#text-lines" fill="none" stroke="black" stroke-width="33" stroke-linecap="round"/>
+      </g>
+    </mask>
+  </defs>
+  <rect class="template" width="22" height="22" fill="black" mask="url(#scroll-template)"/>
+  <g class="development" display="none">
+    <g transform="translate(-2.93 -3.83) scale(.029)" stroke="#818e97" stroke-width="14" stroke-linejoin="round">
+      <use href="#paper" fill="#f6f7f3"/>
+      <use href="#upper-roll" fill="#d9e3e6"/>
+      <use href="#lower-roll" fill="#d9e3e6"/>
+      <use href="#text-lines" fill="none" stroke="#344451" stroke-width="33" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(-12.5 -15.9) scale(.034 .039)">
+      <rect x="614" y="778" width="364" height="174" rx="44" fill="#FAAD14" stroke="#fffef5" stroke-width="12"/>
+      <path d="M670 824v80h20q32 0 32-40t-32-40zM802 824h-44v80h44m-44-40h36M836 824l28 80 28-80" fill="none" stroke="#243438" stroke-width="22" stroke-linejoin="round" stroke-linecap="square"/>
+    </g>
+  </g>
+</svg>

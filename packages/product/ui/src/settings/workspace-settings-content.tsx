@@ -14,7 +14,7 @@ import { ArrowUp, ArrowDown, X, Plus } from 'lucide-react';
 import { type ActionSource } from '@sue/board-react-actions';
 import { ConfigPanel, defineSettings } from '@sue/board-react';
 import './settings-sections.scss';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type BuiltinWorkspaceSettingsProps } from './builtin-workspace-settings';
 import type { WorkspaceSkillsSettingsProps } from './workspace-skills-settings';
 
@@ -353,6 +353,15 @@ function EntryDocuments({
 }) {
   const [query, setQuery] = useState('');
   const [picker, setPicker] = useState(false);
+  const addEntry = useRef<HTMLButtonElement>(null);
+  const entrySearch = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (picker) entrySearch.current?.focus({ preventScroll: true });
+  }, [picker]);
+  const closePicker = () => {
+    setPicker(false);
+    addEntry.current?.focus({ preventScroll: true });
+  };
   const [drag, setDrag] = useState<string>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -384,6 +393,7 @@ function EntryDocuments({
           type="button"
           icon={<Plus strokeWidth={1.75} size={16} aria-hidden />}
           disabled={disabled || pending}
+          ref={addEntry}
           onClick={() => setPicker(true)}
         >
           {zh ? '添加入口…' : 'Add entry…'}
@@ -467,7 +477,7 @@ function EntryDocuments({
             if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
-              setPicker(false);
+              closePicker();
             }
           }}
           role="dialog"
@@ -476,7 +486,7 @@ function EntryDocuments({
           <header>
             <WorkspaceInput
               disabled={disabled || pending}
-              ref={(element) => element?.focus()}
+              ref={entrySearch}
               type="search"
               aria-label={zh ? '搜索文件' : 'Find files'}
               value={query}
@@ -487,7 +497,7 @@ function EntryDocuments({
               intent="ghost"
               icon={<X strokeWidth={1.75} size={16} aria-hidden />}
               aria-label={zh ? '关闭' : 'Close'}
-              onClick={() => setPicker(false)}
+              onClick={closePicker}
             />
           </header>
           <div className="settings-entry-choices">

@@ -179,14 +179,12 @@ describe('local canvas view subscriptions', () => {
     const inspector = test.container.querySelector('.frame-inspector')!;
     expect(inspector.querySelector('select')).toBeNull();
     expect(
-      inspector.querySelector(
-        '[aria-label="Selection font size"][role="combobox"]',
-      ),
+      inspector.querySelector('[aria-label="选区字号"][role="combobox"]'),
     ).not.toBeNull();
     await test.select([]);
     expect(inspector.querySelector('select')).toBeNull();
     expect(
-      inspector.querySelector('[aria-label="Theme"][role="combobox"]'),
+      inspector.querySelector('[aria-label="主题"][role="combobox"]'),
     ).not.toBeNull();
   });
 

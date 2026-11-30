@@ -175,7 +175,7 @@ test('Desktop inspector dropdowns remain anchored after window movement, resize 
       });
     });
     await ready(page);
-    const theme = panel(page).getByLabel('Theme', { exact: true });
+    const theme = panel(page).getByLabel('主题', { exact: true });
     const combo = propertySelectRoot(theme).getByRole('combobox');
     await expect(panel(page).locator('select')).toHaveCount(0);
     let popup = await expectPropertyPopupAnchored(theme);

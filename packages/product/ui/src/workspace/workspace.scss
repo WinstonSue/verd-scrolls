@@ -91,11 +91,6 @@
   }
 }
 
-.workspace-sidebar-nav
-  > .workspace-search-trigger[data-pointer-focus='true']:focus {
-  outline: none;
-}
-
 .workspace-sidebar
   :is(
     .file-tree-main,
@@ -481,6 +476,12 @@ button.workspace-reference-action,
   flex: 1;
   min-height: 0;
 }
+.workspace-content:is(
+  [data-management-view='all'],
+  [data-management-view='library']
+) {
+  container: workspace-management / inline-size;
+}
 .workspace-panes {
   position: absolute;
   inset: 0;
@@ -559,6 +560,10 @@ button.workspace-reference-action,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  > .inline-file-title {
+    max-width: 100%;
+  }
 }
 .workspace-file-navigation-status {
   display: flex;
@@ -569,6 +574,10 @@ button.workspace-reference-action,
   > .document-page__save {
     white-space: nowrap;
     font-size: var(--vm-text-xs);
+    color: var(--vm-foreground-secondary);
+  }
+  > .frame-save-status[data-save-state='error'] {
+    color: var(--vm-danger);
   }
 }
 .workspace-file-navigation-actions {
@@ -580,11 +589,14 @@ button.workspace-reference-action,
   margin-left: auto;
   min-width: 0;
   max-width: calc(100% - 64px);
-  .workspace-file-navigation-return {
+  > .workspace-file-navigation-return {
     flex: 0 1 auto;
+    min-width: 0;
     span {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
     svg {
       flex: none;
@@ -766,6 +778,23 @@ button.workspace-reference-action,
   background: var(--vm-danger-bg);
   color: var(--vm-danger);
 }
+.workspace-trash-receipt {
+  position: absolute;
+  inset-inline-end: var(--vm-space-16);
+  inset-block-end: var(--vm-space-16);
+  z-index: 20;
+  box-sizing: border-box;
+  max-width: calc(100% - 60px);
+
+  > span {
+    min-width: 0;
+  }
+
+  button:focus-visible {
+    outline: var(--vm-focus-width) solid currentColor;
+    outline-offset: 2px;
+  }
+}
 .workspace-conflict-banner {
   border-color: var(--vm-warning-border);
   color: var(--vm-warning);
@@ -921,4 +950,8 @@ button.workspace-reference-action,
 
 .workspace-menu-icon--unchecked {
   opacity: 0;
+}
+
+ylib-tabs.workspace-tabs[hidden] {
+  display: none;
 }

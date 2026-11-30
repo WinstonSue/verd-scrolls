@@ -255,7 +255,7 @@ test('opens a board mind in exclusive edit and writes children back', async ({
 
 test('switches theme scheme and restores it after reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await selectPropertyValue(page.getByLabel('Theme', { exact: true }), 'dark');
+  await selectPropertyValue(page.getByLabel('主题', { exact: true }), 'dark');
   await expect(canvas(page)).toHaveCSS(
     'background-color',
     'rgb(242, 248, 249)',
@@ -268,7 +268,7 @@ test('switches theme scheme and restores it after reload', async ({ page }) => {
     })
     .toBe('dark');
   await page.reload();
-  await expectPropertyValue(page.getByLabel('Theme', { exact: true }), 'dark');
+  await expectPropertyValue(page.getByLabel('主题', { exact: true }), 'dark');
   await expect(canvas(page)).toHaveCSS(
     'background-color',
     'rgb(242, 248, 249)',

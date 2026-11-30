@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { useAppearancePreference } from './preferences/appearance-preferences';
 import { useI18n } from '../i18n';
+import { trackWorkspaceDialogActivation } from './components/workspace-dialog-focus';
 
 export {
   Alert as WorkspaceAlert,
@@ -34,6 +35,7 @@ export {
 } from '@sue/design-web-react';
 
 export function WorkspaceDesignProvider({ children }: { children: ReactNode }) {
+  useEffect(() => trackWorkspaceDialogActivation(document), []);
   const { appearance } = useAppearancePreference();
   const { language } = useI18n();
   const config = useMemo(
@@ -44,6 +46,22 @@ export function WorkspaceDesignProvider({ children }: { children: ReactNode }) {
         colorPrimary: appearance === 'dark' ? '#a5b4fc' : '#4f46e5',
         borderRadius: 8,
         controlHeight: 34,
+      },
+      components: {
+        Button:
+          appearance === 'dark'
+            ? {
+                primaryColor: '#0f172a',
+                colorPrimary: '#a5b4fc',
+                colorPrimaryHover: '#c7d2fe',
+                colorPrimaryActive: '#818cf8',
+              }
+            : {
+                primaryColor: '#fff',
+                colorPrimary: '#4f46e5',
+                colorPrimaryHover: '#4338ca',
+                colorPrimaryActive: '#3730a3',
+              },
       },
     }),
     [appearance],

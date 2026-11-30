@@ -1,6 +1,11 @@
 import '@ylib/tabs';
+import type { ActionResult } from '@sue/board-common';
 import { applyWorkspaceTabIcons } from './workspace-tab-icons';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LayoutDashboard, Zap } from 'lucide-react';
+import { IconButton } from '../shared/components/icon-button';
+import { VmDialog } from '../shared/components/vm-dialog';
+import { WorkspaceButton, WorkspaceInput } from '../shared/workspace-design';
 import { useActionSource, type ActionSource } from '@sue/board-react-actions';
 import {
   bindWorkspaceAction,
@@ -31,15 +36,56 @@ export interface WorkspaceTabItem {
   title: string;
 }
 
+export function WorkspaceTabBar({
+  overview,
+  active,
+  locale,
+  hidden,
+  onOverview,
+  children,
+}: {
+  overview: 'workspace' | 'quick-create';
+  active: boolean;
+  locale: 'zh' | 'en';
+  hidden?: boolean;
+  onOverview(): void;
+  children?: ReactNode;
+}) {
+  const quick = overview === 'quick-create';
+  const label = quick
+    ? locale === 'zh'
+      ? '返回快速创建列表'
+      : 'Back to Quick Create'
+    : locale === 'zh'
+      ? '打开工作区概览'
+      : 'Open workspace overview';
+  return (
+    <div className="workspace-tab-bar" hidden={hidden}>
+      <IconButton
+        icon={quick ? Zap : LayoutDashboard}
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+        className="workspace-tab-bar__overview"
+        data-testid={quick ? 'fixed-quick-create-tab' : 'fixed-workspace-tab'}
+        onClick={onOverview}
+      />
+      {children}
+    </div>
+  );
+}
+
 export interface WorkspaceTabsProps {
   actionSource?: ActionSource;
+  hidden?: boolean;
+  reorderable?: boolean;
   tabs: WorkspaceTabItem[];
   activeTabId: string | null;
   locale?: 'zh' | 'en';
   onActivate(id: string): void;
-  onClose(id: string): void;
+  onClose(id: string): void | Promise<void>;
   onCloseMany?(id: string, scope: 'left' | 'right' | 'others'): void;
   groups?: TabGroup[];
+  nonemptyGroupIds?: readonly string[];
   activeGroupId?: string;
   onSwitchGroup?(id: string): void;
   onCreateGroup?(name: string): void;
@@ -60,6 +106,8 @@ export interface WorkspaceTabsProps {
  */
 export function WorkspaceTabs({
   actionSource,
+  hidden,
+  reorderable = true,
   tabs,
   activeTabId,
   locale = 'zh',
@@ -67,6 +115,7 @@ export function WorkspaceTabs({
   onClose,
   onCloseMany,
   groups,
+  nonemptyGroupIds,
   activeGroupId,
   onSwitchGroup,
   onCreateGroup,
@@ -89,6 +138,7 @@ export function WorkspaceTabs({
     onReorder,
     onCloseMany,
     groups,
+    nonemptyGroupIds,
     onSwitchGroup,
     onCreateGroup,
     onRenameGroup,
@@ -103,6 +153,7 @@ export function WorkspaceTabs({
     onReorder,
     onCloseMany,
     groups,
+    nonemptyGroupIds,
     onSwitchGroup,
     onCreateGroup,
     onRenameGroup,
@@ -114,6 +165,34 @@ export function WorkspaceTabs({
     title?: string;
     submit?(name: string): void;
   } | null>(null);
+  const [removal, setRemoval] = useState<{
+    label: string;
+    execute(): void | Promise<ActionResult>;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removalError, setRemovalError] = useState<string>();
+  const restoreGroupFocus = () => {
+    requestAnimationFrame(() => {
+      const target = element.current?.shadowRoot?.querySelector<HTMLElement>(
+        '[part="group-toggle"]',
+      );
+      (target?.getClientRects().length
+        ? target
+        : document.querySelector<HTMLElement>(
+            '.content-tabs [aria-current="page"]',
+          )
+      )?.focus({ preventScroll: true });
+    });
+  };
+  const closePrompt = () => {
+    setPrompt(null);
+    restoreGroupFocus();
+  };
+  const closeRemoval = () => {
+    setRemoval(null);
+    setRemovalError(undefined);
+    restoreGroupFocus();
+  };
   const applyShadowActions = useRef<() => void>(() => {});
   const contextBindings = useRef(
     new Map<HTMLButtonElement, WorkspaceActionBinding>(),
@@ -197,10 +276,21 @@ export function WorkspaceTabs({
           if (result.status !== 'completed' && result.status !== 'noop')
             captured.tab.removeAttribute('data-closing');
         });
-      else
-        invoke('workspace.tab.close', { fileId: tabId(event) }, () =>
-          handlers.current.onClose(tabId(event)),
-        );
+      else {
+        const fileId = tabId(event);
+        invoke('workspace.tab.close', { fileId }, () => {
+          const result = handlers.current.onClose(fileId);
+          if (result)
+            void result.catch(() => {
+              for (const tab of node.shadowRoot?.querySelectorAll<HTMLElement>(
+                '[data-closing]',
+              ) ?? []) {
+                if (tab.dataset['tabId'] === fileId)
+                  tab.removeAttribute('data-closing');
+              }
+            });
+        });
+      }
     };
     const add = () =>
       invoke('workspace.create-canvas', { dirPath: '' }, () =>
@@ -323,14 +413,29 @@ export function WorkspaceTabs({
       [tabsEvents.renameGroup, (event) => openPrompt(groupId(event))],
       [
         tabsEvents.deleteGroup,
-        (event) =>
-          invoke('workspace.group.delete', { groupId: groupId(event) }, () =>
-            handlers.current.onDeleteGroup?.(groupId(event)),
-          ),
+        (event) => {
+          const id = groupId(event);
+          const current = handlers.current;
+          const group = current.groups?.find((item) => item.id === id);
+          if (!group) return;
+          const action = bindWorkspaceAction(
+            current.actionSource,
+            'workspace.group.delete',
+            { groupId: id },
+          );
+          if (current.actionSource && !action?.getState().enabled) return;
+          const execute = () =>
+            action ? action.execute() : current.onDeleteGroup?.(id);
+          if (current.nonemptyGroupIds?.includes(id))
+            setRemoval({ label: group.name, execute });
+          else {
+            void execute();
+            restoreGroupFocus();
+          }
+        },
       ],
     ];
     const contextMenu = (event: Event) => {
-      if (!handlers.current.actionSource) return;
       const tab = event
         .composedPath()
         .find(
@@ -342,6 +447,13 @@ export function WorkspaceTabs({
         '[part="context-menu"]',
       );
       if (!fileId || !menu) return;
+      if (!handlers.current.actionSource) {
+        if (!handlers.current.onCloseMany) {
+          for (const button of [...menu.querySelectorAll('button')].slice(1))
+            button.remove();
+        }
+        return;
+      }
       contextBindings.current.clear();
       const buttons = [
         'close',
@@ -521,7 +633,7 @@ export function WorkspaceTabs({
       if (node.activeTabId !== (activeTabId ?? ''))
         node.activeTabId = activeTabId ?? '';
       if (node.locale !== locale) node.locale = locale;
-      if (!node.reorderable) node.reorderable = true;
+      if (node.reorderable !== reorderable) node.reorderable = reorderable;
       if (JSON.stringify(node.groups) !== JSON.stringify(groups ?? []))
         node.groups = groups ?? [];
       if (node.activeGroupId !== (activeGroupId ?? ''))
@@ -551,6 +663,7 @@ export function WorkspaceTabs({
     tabs,
     activeTabId,
     locale,
+    reorderable,
     groups,
     activeGroupId,
     onSwitchGroup,
@@ -564,7 +677,7 @@ export function WorkspaceTabs({
 
   return (
     <>
-      <ylib-tabs ref={element} class="workspace-tabs" />
+      <ylib-tabs ref={element} class="workspace-tabs" hidden={hidden} />
       {prompt && (
         <TabGroupPrompt
           key={prompt.groupId ?? 'create'}
@@ -572,15 +685,62 @@ export function WorkspaceTabs({
           initialValue={prompt.value}
           rename={!!prompt.groupId}
           title={prompt.title}
-          onClose={() => setPrompt(null)}
+          onClose={closePrompt}
           onSubmit={(name) => {
             if (prompt.submit) prompt.submit(name);
             else if (prompt.groupId)
               handlers.current.onRenameGroup?.(prompt.groupId, name);
             else handlers.current.onCreateGroup?.(name);
-            setPrompt(null);
+            closePrompt();
           }}
         />
+      )}
+      {removal && (
+        <VmDialog
+          title={locale === 'zh' ? '删除分组' : 'Delete group'}
+          closeLabel={locale === 'zh' ? '关闭' : 'Close'}
+          busy={removing}
+          onClose={closeRemoval}
+          restoreFocus={false}
+          footer={
+            <>
+              <WorkspaceButton disabled={removing} onClick={closeRemoval}>
+                {locale === 'zh' ? '取消' : 'Cancel'}
+              </WorkspaceButton>
+              <WorkspaceButton
+                danger
+                busy={removing}
+                disabled={removing}
+                onClick={async () => {
+                  setRemoving(true);
+                  setRemovalError(undefined);
+                  const fallback =
+                    locale === 'zh'
+                      ? '未能删除分组，请重试。'
+                      : 'The group could not be deleted. Try again.';
+                  try {
+                    const result = await removal.execute();
+                    if (!result || !('code' in result)) closeRemoval();
+                    else setRemovalError(result.message || fallback);
+                  } catch {
+                    setRemovalError(fallback);
+                  } finally {
+                    setRemoving(false);
+                  }
+                }}
+              >
+                {locale === 'zh' ? '删除分组' : 'Delete group'}
+              </WorkspaceButton>
+            </>
+          }
+        >
+          <p>
+            {locale === 'zh'
+              ? `将关闭「${removal.label}」中的标签，文件保留在工作区。`
+              : `Tabs in “${removal.label}” will close. Files stay in the workspace.`}
+          </p>
+          {removalError && <p role="alert">{removalError}</p>}
+        </VmDialog>
       )}
     </>
   );
@@ -601,9 +761,7 @@ function TabGroupPrompt({
   onSubmit(name: string): void;
   onClose(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const titleId = useId();
   const [value, setValue] = useState(initialValue);
   const title =
     actionTitle ??
@@ -615,20 +773,16 @@ function TabGroupPrompt({
         ? 'Rename group'
         : 'New group');
   useEffect(() => {
-    dialog.current?.showModal();
     input.current?.focus();
     input.current?.select();
   }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="file-tree-prompt workspace-tab-group-dialog"
-      aria-labelledby={titleId}
+    <VmDialog
+      className="workspace-tab-group-dialog"
+      title={title}
+      closeLabel={locale === 'zh' ? '关闭' : 'Close'}
       onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+      restoreFocus={false}
     >
       <form
         onSubmit={(event) => {
@@ -636,32 +790,25 @@ function TabGroupPrompt({
           if (value.trim()) onSubmit(value.trim());
         }}
       >
-        <h2 id={titleId} className="file-tree-prompt__title">
-          {title}
-        </h2>
-        <input
+        <WorkspaceInput
           ref={input}
           aria-label={locale === 'zh' ? '分组名称' : 'Group name'}
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />
         <div className="file-tree-prompt__actions">
-          <button
-            type="button"
-            className="workspace-button-ghost"
-            onClick={onClose}
-          >
+          <WorkspaceButton intent="ghost" onClick={onClose}>
             {locale === 'zh' ? '取消' : 'Cancel'}
-          </button>
-          <button
+          </WorkspaceButton>
+          <WorkspaceButton
             type="submit"
-            className="workspace-button-primary"
+            intent="primary"
             disabled={!value.trim()}
           >
             {locale === 'zh' ? '确定' : 'OK'}
-          </button>
+          </WorkspaceButton>
         </div>
       </form>
-    </dialog>
+    </VmDialog>
   );
 }

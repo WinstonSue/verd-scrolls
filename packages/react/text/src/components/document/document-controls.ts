@@ -8,6 +8,23 @@ export function hasDocumentTextSelection(selection: Selection): boolean {
   );
 }
 
+/** Matches the editor ranges the optimization runtime can use. */
+export function hasOptimizableDocumentText(
+  doc: import('@tiptap/pm/model').Node,
+  from: number,
+  to: number,
+): boolean {
+  let found = false;
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (found || node.type.spec.code) return false;
+    if (node.isText && !node.marks.some((mark) => mark.type.spec.code)) {
+      found = !!node.text?.slice(Math.max(0, from - pos), to - pos).trim();
+    }
+    return !found;
+  });
+  return found;
+}
+
 const contexts = new WeakMap<Document, CanvasRenderingContext2D>();
 function markerWidth(text: string, font: string, document: Document) {
   let context = contexts.get(document);

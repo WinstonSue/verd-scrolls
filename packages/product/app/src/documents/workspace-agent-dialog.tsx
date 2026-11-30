@@ -224,7 +224,7 @@ export function WorkspaceOptimizationDialog({
   run: OptimizationRun;
   locale: Locale;
   onClose(): void;
-  onSettings(): void;
+  onSettings?(): void;
   apply(
     target: LocalOptimizationTarget,
     file: WorkspaceFile,
@@ -397,6 +397,7 @@ export function WorkspaceOptimizationDialog({
         <p role="alert">{knownAgentError(locale, state.message)}</p>
       )}
       {state.state === 'failed' &&
+        onSettings &&
         state.message.includes('AGENT_TOOLS_REQUIRED') && (
           <WorkspaceButton onClick={onSettings}>
             {t('打开 Agent 设置', 'Open Agent settings')}

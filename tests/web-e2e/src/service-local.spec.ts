@@ -1,3 +1,4 @@
+import { openDocumentBlockMenu } from './document-block-actions';
 import { chooseLocalDirectory as chooseDirectory } from './service-actions';
 import { test, expect } from './service-fixture';
 import * as fs from 'node:fs/promises';
@@ -132,9 +133,13 @@ test.describe('local Codex', () => {
     localService,
   }) => {
     const file = path.join(localService.workspace, 'codex.verd-doc.json');
-    const initial = JSON.stringify(
-      documentWithText('codex-document', 'Selected words'),
-    );
+    const fixture = documentWithText('codex-document', 'Selected words');
+    fixture.text.content.content!.push({
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'Second paragraph' }],
+    });
+    fixture.text.plainText += '\nSecond paragraph';
+    const initial = JSON.stringify(fixture);
     await fs.writeFile(file, initial);
     await page.goto('/');
     await enableAgentTools(page);
@@ -186,18 +191,48 @@ test.describe('local Codex', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(initial);
     await apply.click();
     await expect(dialog).toHaveCount(0);
-    await expect(editor).toHaveText('Reviewed Codex change words');
+    await expect(editor.locator('p')).toHaveText([
+      'Reviewed Codex change words',
+      'Second paragraph',
+    ]);
     await expect
       .poll(
         async () => JSON.parse(await fs.readFile(file, 'utf8')).text.plainText,
       )
-      .toBe('Reviewed Codex change words');
+      .toBe('Reviewed Codex change words\nSecond paragraph');
     await selectHistoryAction(page, '撤销');
     await expect
       .poll(
         async () => JSON.parse(await fs.readFile(file, 'utf8')).text.plainText,
       )
-      .toBe('Selected words');
+      .toBe('Selected words\nSecond paragraph');
+    await expect(editor.locator('p')).toHaveText([
+      'Selected words',
+      'Second paragraph',
+    ]);
+    await editor.focus();
+    await editor.evaluate((element) => {
+      const [first, second] = element.querySelectorAll('p');
+      getSelection()?.setBaseAndExtent(
+        first.firstChild!,
+        9,
+        second.firstChild!,
+        6,
+      );
+    });
+    await expect
+      .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+      .toMatch(/^words\s+Second$/);
+    await optimize.click();
+    await expect(
+      dialog.getByText('Codex read words', { exact: true }),
+    ).toBeVisible();
+    await apply.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(editor.locator('p')).toHaveText([
+      'Selected Reviewed Codex change',
+      'Second paragraph',
+    ]);
   });
 
   test('applies a reviewed node optimization and rejects a stale proposal', async ({
@@ -455,6 +490,13 @@ test.describe('local Codex', () => {
     const launch = page
       .locator('.workspace-pane.is-active')
       .getByTestId('document-agent-launch');
+    await expect(launch).toHaveText('');
+    await expect(launch).toHaveAccessibleName('发起 Agent');
+    await launch.hover();
+    await expect(
+      page.getByRole('tooltip', { name: '发起 Agent', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId('document-ai-optimize')).toHaveCount(0);
     await launch.press('Enter');
     const dialog = page.getByTestId('workspace-agent-handoff');
     await expect(
@@ -489,22 +531,44 @@ test.describe('local Codex', () => {
     await page.goto('/');
     await enableAgentTools(page);
     await openActiveFile(page);
-    const optimize = page
-      .locator('.workspace-pane.is-active')
-      .getByTestId('document-ai-optimize');
+    const active = page.locator('.workspace-pane.is-active');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const menu = await openDocumentBlockMenu(
+        active,
+        active.locator('.tiptap p').first(),
+      );
+      const action = menu.getByTestId('document-block-ai-optimize');
+      const icon = (await action.locator('svg').boundingBox())!;
+      const label = (await action.locator('span').boundingBox())!;
+      expect(label.x).toBeGreaterThan(icon.x + icon.width);
+      expect(label.y + label.height / 2).toBeCloseTo(
+        icon.y + icon.height / 2,
+        0,
+      );
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+    const optimize = async () => {
+      const menu = await openDocumentBlockMenu(
+        active,
+        active.locator('.tiptap p').first(),
+      );
+      await menu.getByTestId('document-block-ai-optimize').click();
+    };
     const dialog = page.getByTestId('workspace-ai-optimization');
     const pidFile = path.join(
       localService.workspace,
       '.verdscrolls/codex-fixture.pid',
     );
-    await optimize.click();
+    await optimize();
     await expect
       .poll(() => fs.readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);
     await dialog.getByRole('button', { name: '取消任务', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await fs.rm(pidFile);
-    await optimize.click();
+    await optimize();
     await expect
       .poll(() => fs.readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);

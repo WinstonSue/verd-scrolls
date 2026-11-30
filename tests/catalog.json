@@ -549,6 +549,7 @@
       "directory": "apps/desktop",
       "packages": ["desktop"],
       "runner": "vitest",
+      "inputs": ["scripts/generate-desktop-icons.mjs"],
       "tests": [
         "apps/desktop/electron/application-identity.spec.ts",
         "apps/desktop/electron/builtin-workspace-update.spec.ts",
@@ -2753,8 +2754,10 @@
       "tests": ["tests/desktop-e2e/src/workspace-agent.spec.ts"],
       "inputs": [
         "scripts/test-agent-resources.mjs",
+        "tests/fixtures/ai-canvas/whiteboard-basic.verd.json",
         "tests/fixtures/codex-test-cli.ts",
-        "tests/fixtures/local-codex.mjs"
+        "tests/fixtures/local-codex.mjs",
+        "tests/web-e2e/src/property-group.ts"
       ]
     },
     {

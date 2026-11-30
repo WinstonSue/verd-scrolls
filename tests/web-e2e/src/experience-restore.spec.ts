@@ -157,7 +157,7 @@ test('restores editing, gestures, summaries, and file open', async ({
       await more.click();
       if (width === 800) {
         await expect(page.locator('.frame-inspector.is-open')).toBeVisible();
-        const theme = page.getByLabel('Theme', { exact: true });
+        const theme = page.getByLabel('主题', { exact: true });
         await selectPropertyValue(theme, 'dark');
         await expect
           .poll(async () => {
@@ -191,12 +191,8 @@ test('restores editing, gestures, summaries, and file open', async ({
     const point = await cellBodyPoint(cells(page, 'mind-root').last());
     await page.mouse.click(point.x, point.y);
   }
-  await page
-    .getByRole('button', { name: 'Selection bold', exact: true })
-    .click();
-  await page
-    .getByLabel('Selection text color', { exact: true })
-    .fill('#ff0000');
+  await page.getByRole('button', { name: '选区粗体', exact: true }).click();
+  await page.getByLabel('选区文字颜色', { exact: true }).fill('#ff0000');
   await page.getByRole('button', { name: '编辑链接', exact: true }).click();
   const linkDialog = page.getByRole('dialog', {
     name: '编辑链接',
@@ -475,7 +471,7 @@ test('restores editing, gestures, summaries, and file open', async ({
   await expect(cells(page, 'image')).toHaveCount(0);
 
   const themeBeforeOpen = await readPropertyValue(
-    page.getByLabel('Theme', { exact: true }),
+    page.getByLabel('主题', { exact: true }),
   );
   const openInput = page
     .locator('.workspace-pane.is-active')
@@ -488,14 +484,14 @@ test('restores editing, gestures, summaries, and file open', async ({
   await expect(
     cells(page, 'geometry').filter({ hasText: 'Opened node' }),
   ).toHaveCount(1);
-  await expectPropertyValue(page.getByLabel('Theme', { exact: true }), 'dark');
+  await expectPropertyValue(page.getByLabel('主题', { exact: true }), 'dark');
   await expect
     .poll(async () => world(page).getAttribute('transform'))
     .toContain('scale(1)');
   const fittedOpenView = await world(page).getAttribute('transform');
   await selectHistoryAction(page, '撤销');
   await expectPropertyValue(
-    page.getByLabel('Theme', { exact: true }),
+    page.getByLabel('主题', { exact: true }),
     themeBeforeOpen,
   );
   await expect
@@ -509,7 +505,7 @@ test('restores editing, gestures, summaries, and file open', async ({
   await expectPropertyValue(
     page
       .locator('.workspace-pane.is-active')
-      .getByLabel('Theme', { exact: true }),
+      .getByLabel('主题', { exact: true }),
     themeBeforeOpen,
   );
   await expect(

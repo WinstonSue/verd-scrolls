@@ -11,16 +11,16 @@ export async function exerciseDefaultSkillViewer(
     await page.getByTestId('settings-nav-personal.general').click();
     await selectSetting(page.getByTestId('settings-appearance'), appearance);
     await page.getByTestId('settings-nav-workspace.skills').click();
-    await page.getByTestId('workspace-skill-default').click();
+    const trigger = page.getByTestId('workspace-skill-default');
+    await trigger.click();
     const viewer = page.getByTestId('workspace-default-skill-viewer');
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(page.getByTestId('my-page')).toContainText(
-      '默认 Skill 与规则',
+      '内置 Skill 与规则',
     );
-    await expect(
-      viewer.getByTestId('workspace-default-skill-back'),
-    ).toBeFocused();
-    await expect(page.getByTestId('workspace-skill-body')).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('workspace-skill-body')).toBeVisible();
     const editor = viewer.locator('.tiptap');
     await expect(editor).toHaveAttribute('contenteditable', 'false');
     const paragraph = editor.locator('p').first();
@@ -89,7 +89,8 @@ export async function exerciseDefaultSkillViewer(
     await expect(viewer.locator('.tiptap')).toContainText('通用表达与事实');
     await viewer.getByTestId('workspace-default-skill-back').click();
     await expect(viewer).toHaveCount(0);
-    await expect(page.getByTestId('workspace-skill-default')).toBeFocused();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('dialog')).toHaveCount(1);
   }
 }

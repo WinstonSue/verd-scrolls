@@ -157,3 +157,14 @@ export const documentPathFor = (
 
 export const documentDisplayName = (path: string) =>
   baseName(path).replace(/\.verd-doc\.json$/, '');
+
+export function splitWorkspaceFileName(name: string) {
+  const extension =
+    /\.(?:verd-doc\.json|verd\.json|verd|markdown|md)$/i.exec(name)?.[0] ?? '';
+  return { stem: name.slice(0, name.length - extension.length), extension };
+}
+
+/** Display a file's name without its format suffix. Paths keep their full name. */
+export function workspaceFileDisplayName(name: string) {
+  return splitWorkspaceFileName(name).stem || name;
+}

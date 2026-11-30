@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './service-fixture';
+import { test, expect, serviceFixture, type Page } from './service-fixture';
 import { setAppLanguage } from './app-actions';
 import { persistedNavigation, persistedWorkspace } from './workspace-nav';
 import {
@@ -7,6 +7,7 @@ import {
   createGroup,
   switchGroup,
   deleteGroup,
+  requestDeleteGroup,
 } from './tab-actions';
 import { renameFile } from './workspace-file-actions';
 
@@ -24,10 +25,15 @@ const close = async (page: Page, id: string, label: string) => {
   await tab(page, id).click({ button: 'right' });
   await strip(page).getByRole('button', { name: label, exact: true }).click();
 };
-async function seed(page: Page) {
+async function seed(page: Page, moreTabs = 0) {
   await page.goto('/');
   await setAppLanguage(page, 'zh');
-  const files = ['a', 'b', 'c'].map((id) => ({
+  const files = [
+    'a',
+    'b',
+    'c',
+    ...Array.from({ length: moreTabs }, (_, index) => String(index)),
+  ].map((id) => ({
     format: 'verd-frame',
     version: 2,
     frame: {
@@ -92,6 +98,105 @@ async function seed(page: Page) {
       .click();
   await expect.poll(() => ids(page)).toEqual(['a', 'b', 'c', 'doc']);
 }
+
+test('keeps the Workspace overview entry fixed before file tabs', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1040, height: 800 });
+  await seed(page, 12);
+  const pinned = page.getByTestId('fixed-workspace-tab');
+  const sidebar = page.locator('.management-navigation');
+  const workspace = sidebar.getByRole('button', {
+    name: '工作区',
+    exact: true,
+  });
+  const current = sidebar.locator('[aria-current="page"]');
+  await expect(current).toHaveText('Tab document');
+  await expect(pinned).toHaveText('');
+  await page.keyboard.press('Tab');
+  await pinned.focus();
+  await expect(
+    page.getByRole('tooltip', { name: '打开工作区概览', exact: true }),
+  ).toBeVisible();
+  await expect(pinned).not.toHaveAttribute('aria-current', 'page');
+  for (let index = 0; index < 12; index++) {
+    await page
+      .locator('.file-tree-name')
+      .getByText('Tab ' + index, { exact: true })
+      .click();
+  }
+  await expect(
+    strip(page).locator('[part="scroll-left-button"]'),
+  ).toBeVisible();
+  await expect(pinned).toBeInViewport({ ratio: 1 });
+  const before = await ids(page);
+  await pinned.click();
+  await expect(pinned).toHaveAttribute('aria-current', 'page');
+  await expect(current).toHaveText('工作区');
+  await page.getByRole('button', { name: '图表', exact: true }).click();
+  await expect(pinned).toHaveAttribute('aria-current', 'page');
+  await expect(current).toHaveText('工作区');
+  await pinned.click();
+  await expect(
+    page.getByRole('heading', { name: '工作区', exact: true }),
+  ).toBeVisible();
+  await expect(workspace).toHaveAttribute('aria-current', 'page');
+  expect(await ids(page)).toEqual(before);
+  const last = before.at(-1)!;
+  await close(page, last, '关闭其他所有');
+  await expect(strip(page).getByRole('tab')).toHaveCount(1);
+  const item = tab(page, last);
+  await item.hover();
+  await item.locator('[part="close-button"]').click();
+  await expect(item).toHaveCount(0);
+  await pinned.click();
+  await expect(pinned).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page).getByRole('tab')).toHaveCount(0);
+});
+
+test('saves the inline title before switching workspace tabs and retains the file identity', async ({
+  page,
+}) => {
+  await seed(page);
+  const title = active(page).getByTestId('inline-file-title');
+  const input = active(page).getByRole('textbox', {
+    name: '文件名',
+    exact: true,
+  });
+  await expect(title).toHaveText('Tab document');
+  await title.click();
+  await input.fill('Edited document');
+  await tab(page, 'a').click();
+  await expect(tab(page, 'a')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'doc')).toContainText('Edited document');
+  await expect(
+    page.locator('.file-tree-name[title="Edited document.verd-doc.json"]'),
+  ).toHaveText('Edited document');
+  await expect
+    .poll(async () => {
+      const disk = await serviceFixture(page).readDisk();
+      return disk.nodes
+        .filter((node) => node.kind === 'file')
+        .map((node) => node.path);
+    })
+    .toContain('Edited document.verd-doc.json');
+
+  await title.click();
+  await input.fill('Tab B');
+  await input.press('Enter');
+  await expect(
+    active(page).locator('.inline-file-title [role="alert"]'),
+  ).toContainText('Path is occupied');
+  await expect(title).toHaveText('Tab A');
+  await expect(tab(page, 'a')).toContainText('Tab A');
+  await title.click();
+  await input.fill('Edited board');
+  await input.press('Enter');
+  await expect(tab(page, 'a')).toContainText('Edited board');
+  await expect
+    .poll(async () => (await persistedWorkspace(page))?.paths.a)
+    .toBe('Edited board.verd');
+});
 
 test('real tab menus close left, right and others after dragging, preserving the active tab and saved content', async ({
   page,
@@ -229,6 +334,15 @@ test('groups retain independent tab sets, share one editor, rename, delete and r
     .getByText('Tab document', { exact: true })
     .click();
   await renameFile(page, 'doc', 'Group source title');
+  await requestDeleteGroup(page, 'Writing');
+  await expect(
+    page.getByRole('dialog', { name: '删除分组', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    strip(page).getByLabel('选择分组', { exact: true }),
+  ).toBeFocused();
+  await expect.poll(() => ids(page)).toEqual(['doc', 'a']);
   await deleteGroup(page, 'Writing');
   await expect.poll(() => ids(page)).toEqual(['a', 'b', 'c', 'doc']);
   await expect(active(page).locator('.board-document-content')).toContainText(

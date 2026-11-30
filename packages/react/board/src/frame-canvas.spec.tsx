@@ -53,6 +53,68 @@ const snapshot = (): FrameSnapshot => ({
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 describe('FrameCanvas', () => {
+  it.each([
+    ['canvas', false],
+    ['host', true],
+  ] as const)(
+    'reports a conflicting shortcut once through the %s without rejecting an edit',
+    async (_, hosted) => {
+      const container = document.createElement('div');
+      const root = createRoot(container);
+      const execute = vi.fn(() => ({ status: 'noop' as const }));
+      const onReject = vi.fn();
+      const onFailure = vi.fn();
+      try {
+        await act(async () =>
+          root.render(
+            <FrameCanvas
+              value={snapshot()}
+              registry={testCellRegistry}
+              onReject={onReject}
+              onFailure={hosted ? onFailure : undefined}
+              actionHost={{
+                actions: ['first', 'second'].map((id) => ({
+                  id: `test.${id}`,
+                  label: id,
+                  category: 'test',
+                  effect: 'view',
+                  shortcuts: [{ key: 'F9' }],
+                  shortcutWhen: () => true,
+                  execute,
+                })),
+              }}
+            />,
+          ),
+        );
+        await act(async () =>
+          container
+            .querySelector('svg[aria-label="Frame canvas"]')!
+            .dispatchEvent(
+              new KeyboardEvent('keydown', {
+                bubbles: true,
+                cancelable: true,
+                key: 'F9',
+              }),
+            ),
+        );
+        const alerts = container.querySelectorAll('[role="alert"]');
+        if (hosted) {
+          expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+            'Conflicting shortcuts',
+          );
+          expect(alerts).toHaveLength(0);
+        } else {
+          expect(alerts).toHaveLength(1);
+          expect(alerts[0].textContent).toBe('Conflicting shortcuts');
+        }
+        expect(execute).not.toHaveBeenCalled();
+        expect(onReject).not.toHaveBeenCalled();
+      } finally {
+        await act(async () => root.unmount());
+      }
+    },
+  );
+
   it('gives an active pointer gesture the keyboard until Escape cancels it', async () => {
     const container = document.createElement('div'),
       root = createRoot(container),
@@ -692,7 +754,7 @@ describe('FrameCanvas', () => {
       release({ status: 'rejected', message: 'Denied' });
       await request;
     });
-    expect(onReject).toHaveBeenCalledWith({
+    expect(onReject).toHaveBeenCalledExactlyOnceWith({
       status: 'rejected',
       message: 'Denied',
     });

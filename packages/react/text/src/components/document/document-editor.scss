@@ -372,6 +372,15 @@
   .document-block-danger {
     color: var(--vm-danger, #cf4646);
   }
+  .document-block-action-with-icon {
+    display: flex;
+    align-items: center;
+    gap: var(--vm-space-8, 8px);
+
+    > svg {
+      flex: none;
+    }
+  }
 }
 .document-block-caption {
   padding: 5px 8px;

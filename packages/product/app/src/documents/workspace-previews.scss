@@ -1,0 +1,18 @@
+.workspace-preview-find.find-bar {
+  --find-gap: 6px;
+  --find-border: var(--vm-border);
+  --find-radius: var(--vm-radius-sm);
+  --find-background: var(--vm-background);
+  --find-shadow: var(--vm-shadow-toolbar);
+  --find-text-secondary: var(--vm-foreground-secondary);
+
+  position: absolute;
+  inset: 8px 8px auto;
+  z-index: 1;
+  width: auto;
+  margin: 0;
+}
+
+.workspace-preview-find .find-bar__replacement .find-bar__row {
+  flex-wrap: wrap;
+}

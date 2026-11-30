@@ -194,3 +194,24 @@ test('readonly workspace trash remains visible and its menu works in narrow Engl
   await page.getByTestId('workspace-settings-back').click();
   await expect(page.getByTestId('workspace-menu-trigger')).toBeFocused();
 });
+
+test('the trash receipt restores only the entries from the current move', async ({
+  page,
+}) => {
+  await createFolder(page, '先前条目');
+  await createFolder(page, '本次条目');
+  await trashFolder(page, '先前条目');
+  await expect(page.getByTestId('workspace-trash-receipt')).toBeVisible();
+  await trashFolder(page, '本次条目');
+  await page
+    .getByTestId('workspace-trash-receipt')
+    .getByRole('button', { name: '撤回', exact: true })
+    .click();
+  await expect(directoryRow(page, '本次条目')).toBeVisible();
+  await expect(directoryRow(page, '先前条目')).toHaveCount(0);
+  await openTrash(page);
+  await expect(page.getByTestId('workspace-trash-count')).toHaveText('1');
+  await expect(
+    page.getByRole('button', { name: '还原 先前条目', exact: true }),
+  ).toBeVisible();
+});

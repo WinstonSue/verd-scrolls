@@ -13,12 +13,6 @@
     @include interaction.keyboard-focus;
   }
 
-  .vm-search > input {
-    @include interaction.keyboard-focus;
-    width: 100%;
-    padding-inline-start: 32px;
-  }
-
   .workspace-search-scopes {
     display: flex;
     gap: 4px;
@@ -32,6 +26,10 @@
   [role='listbox'] {
     overflow: auto;
     max-height: 42dvh;
+
+    > [role='group'] + [role='group'] {
+      border-top: 1px solid var(--vm-border);
+    }
 
     button {
       @include interaction.flat-button;
@@ -58,6 +56,11 @@
       > .vm-badge {
         flex: none;
       }
+    }
+
+    .workspace-search-fragment {
+      min-height: var(--vm-list-row);
+      padding-inline-start: calc(var(--vm-space-8) * 2 + 16px);
     }
   }
 

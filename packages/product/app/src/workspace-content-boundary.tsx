@@ -1,4 +1,8 @@
-import { Disclosure, SettingsActions } from '@sue/verd-board-ui';
+import {
+  Disclosure,
+  SettingsActions,
+  WorkspaceButton,
+} from '@sue/verd-board-ui';
 import { Component, useState, type ReactNode } from 'react';
 
 export function WorkspaceFileError({
@@ -37,8 +41,9 @@ export function WorkspaceFileError({
       {retryError && <p>{retryError}</p>}
       <SettingsActions>
         {onRetry && (
-          <button
+          <WorkspaceButton
             type="button"
+            intent="primary"
             disabled={pending}
             onClick={async () => {
               setPending(true);
@@ -55,12 +60,12 @@ export function WorkspaceFileError({
             }}
           >
             {pending ? (en ? 'Retrying…' : '正在重试…') : en ? 'Retry' : '重试'}
-          </button>
+          </WorkspaceButton>
         )}
         {onClose && (
-          <button type="button" onClick={onClose}>
+          <WorkspaceButton type="button" intent="secondary" onClick={onClose}>
             {en ? 'Close' : '关闭'}
-          </button>
+          </WorkspaceButton>
         )}
       </SettingsActions>
     </section>

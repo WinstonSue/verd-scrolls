@@ -3,7 +3,10 @@ import { test, expect, type ElectronApplication } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setAppLanguage } from '../../web-e2e/src/app-actions';
+import {
+  openDocumentInsert,
+  setAppLanguage,
+} from '../../web-e2e/src/app-actions';
 import { activeTabTitle } from '../../web-e2e/src/tab-actions';
 import { cellBodyPoint } from '../../helpers/port-controls';
 
@@ -160,6 +163,20 @@ test('Desktop previews documents in every canvas, adopts external edits and pres
     await expect(
       active.locator('.board-document-content').first(),
     ).toContainText('External source update');
+    const insert = await openDocumentInsert(page);
+    await insert.getByRole('button', { name: '图表', exact: true }).click();
+    const chartPicker = page.getByRole('dialog', {
+      name: '插入图表',
+      exact: true,
+    });
+    await expect(
+      chartPicker.getByRole('searchbox', { name: '搜索图表' }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(chartPicker).toBeHidden();
+    await expect(
+      active.getByRole('button', { name: '文档', exact: true }),
+    ).toBeFocused();
     await page
       .locator('.file-tree-name')
       .filter({ hasText: /^Desktop whiteboard-basic$/ })

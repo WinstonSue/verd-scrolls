@@ -1,11 +1,11 @@
-import { ChevronDown, ChevronRight, Ellipsis, Plus } from 'lucide-react';
+import { CascadingMenuItem } from '@sue/board-react-text';
+import { ChevronDown, Plus } from 'lucide-react';
 import { usePortalRoot } from '../shared/components/portal-root';
 import { flushSync } from 'react-dom';
 import {
   useState,
   useRef,
   useCallback,
-  useId,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -15,7 +15,6 @@ import {
   flip,
   shift,
   offset,
-  size,
   useFloating,
   useClick,
   useDismiss,
@@ -33,7 +32,7 @@ function moveMenuFocus(event: KeyboardEvent<HTMLElement>) {
     return;
   const controls = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input, select',
+      ':scope > button:not(:disabled)',
     ),
   ];
   if (!controls.length) return;
@@ -52,14 +51,12 @@ function moveMenuFocus(event: KeyboardEvent<HTMLElement>) {
 
 export function DocumentToolbarMenu({
   label,
-  iconOnly = false,
   children,
   onOpen,
   buttonRef,
   secondary,
 }: {
   label: string;
-  iconOnly?: boolean;
   children(close: () => void): ReactNode;
   onOpen?(): void;
   buttonRef?(node: HTMLButtonElement | null): void;
@@ -71,7 +68,6 @@ export function DocumentToolbarMenu({
   const portalRoot = usePortalRoot();
   const [open, setOpen] = useState(false);
   const [secondaryOpen, setSecondaryOpen] = useState(false);
-  const secondaryId = useId();
   const { refs, floatingStyles, context } = useFloating({
     open,
     onOpenChange(value) {
@@ -79,28 +75,11 @@ export function DocumentToolbarMenu({
       setSecondaryOpen(false);
       setOpen(value);
     },
-    placement: iconOnly ? 'bottom-end' : 'bottom-start',
+    placement: 'bottom-end',
     strategy: 'fixed',
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [offset(4), flip(), shift({ padding: 8 })],
-  });
-  const submenu = useFloating({
-    open: secondaryOpen,
-    placement: 'right-start',
-    strategy: 'fixed',
-    whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(8),
-      flip({ padding: 8, fallbackAxisSideDirection: 'end' }),
-      shift({ padding: 8 }),
-      size({
-        padding: 8,
-        apply({ availableHeight, availableWidth, elements }) {
-          elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
-          elements.floating.style.maxWidth = `${Math.max(0, availableWidth)}px`;
-        },
-      }),
-    ],
   });
   const latestButtonRef = useRef(buttonRef);
   latestButtonRef.current = buttonRef;
@@ -124,7 +103,9 @@ export function DocumentToolbarMenu({
     });
   const closeSecondary = () => {
     flushSync(() => setSecondaryOpen(false));
-    (submenu.refs.domReference.current as HTMLElement | null)?.focus();
+    refs.floating.current
+      ?.querySelector<HTMLElement>('.cascading-menu-trigger')
+      ?.focus({ preventScroll: true });
   };
   return (
     <>
@@ -132,20 +113,13 @@ export function DocumentToolbarMenu({
         type="button"
         className="doc-toolbar__menu-trigger"
         aria-label={label}
-        title={iconOnly ? label : undefined}
         ref={setReference}
         {...getReferenceProps({
           onMouseDown: (event: MouseEvent) => event.preventDefault(),
         })}
       >
-        {iconOnly ? (
-          <Ellipsis strokeWidth={1.75} size={16} aria-hidden />
-        ) : (
-          <>
-            {label}
-            <ChevronDown strokeWidth={1.75} size={14} aria-hidden />
-          </>
-        )}
+        {label}
+        <ChevronDown strokeWidth={1.75} size={14} aria-hidden />
       </button>
       {open && (
         <FloatingPortal root={portalRoot}>
@@ -181,65 +155,17 @@ export function DocumentToolbarMenu({
               })}
             >
               {secondary && (
-                <button
-                  ref={submenu.refs.setReference}
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-expanded={secondaryOpen}
-                  aria-controls={secondaryOpen ? secondaryId : undefined}
-                  onClick={() =>
-                    secondaryOpen ? closeSecondary() : setSecondaryOpen(true)
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key !== 'ArrowRight') return;
-                    event.preventDefault();
-                    if (secondaryOpen)
-                      submenu.refs.floating.current
-                        ?.querySelector<HTMLElement>('button:not(:disabled)')
-                        ?.focus();
-                    else setSecondaryOpen(true);
-                  }}
+                <CascadingMenuItem
+                  label={secondary.label}
+                  role="dialog"
+                  icon={<Plus strokeWidth={1.75} size={16} aria-hidden />}
+                  open={secondaryOpen}
+                  onOpenChange={setSecondaryOpen}
                 >
-                  <Plus strokeWidth={1.75} size={16} aria-hidden />
-                  <span>{secondary.label}</span>
-                  <ChevronRight strokeWidth={1.75} size={14} aria-hidden />
-                </button>
+                  {secondary.render(close)}
+                </CascadingMenuItem>
               )}
               {children(close)}
-              {secondary && secondaryOpen && (
-                <FloatingPortal>
-                  <FloatingFocusManager
-                    context={submenu.context}
-                    modal={false}
-                    returnFocus={false}
-                    closeOnFocusOut={false}
-                  >
-                    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The dialog routes keyboard navigation between its child controls. */}
-                    <div
-                      id={secondaryId}
-                      ref={submenu.refs.setFloating}
-                      style={submenu.floatingStyles}
-                      className="doc-toolbar-menu doc-toolbar-submenu"
-                      role="dialog"
-                      aria-label={secondary.label}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === 'Escape' ||
-                          event.key === 'ArrowLeft'
-                        ) {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          closeSecondary();
-                          return;
-                        }
-                        moveMenuFocus(event);
-                      }}
-                    >
-                      {secondary.render(close)}
-                    </div>
-                  </FloatingFocusManager>
-                </FloatingPortal>
-              )}
             </div>
           </FloatingFocusManager>
         </FloatingPortal>

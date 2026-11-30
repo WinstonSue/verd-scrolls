@@ -1,3 +1,4 @@
+import { DocumentMarkdownHost } from './documents/document-markdown';
 import { VersionHistoryPanel } from './documents/version-history-panel';
 import {
   ProductHome,
@@ -8,14 +9,17 @@ import {
   type ProductPage,
   type WorkspaceFileOpenTarget,
 } from './product-navigation';
+import { useQuickFileTabs } from './quick-file-tabs';
 import type { VersionScope } from '@sue/verd-board-workspace';
 import { enterDocumentPresentation } from './documents/presentation-entry';
 import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
+import { captureTrashMove } from './session/workspace-trash-feedback';
 import { createWorkspaceSkillsModel } from './management/workspace-skills-model';
 import { findFoldersById } from '@sue/verd-board-workspace';
 import {
   WorkspaceManagementResize,
   WorkspaceManagementToggle,
+  WorkspaceManagementViewport,
 } from './management/workspace-management-slots';
 import { WorkspaceSwitcher } from './management/workspace-switcher';
 import { VersionSettingsPanel } from './documents/version-settings-panel';
@@ -44,7 +48,6 @@ import {
 import { readOrganization } from '@sue/verd-board-workspace';
 import { searchRevision, type SearchHit } from './management/search';
 import {
-  aiOptimizeLabel,
   readDefaultAgent,
   useInteractionPreferences,
 } from '@sue/verd-board-ui';
@@ -57,6 +60,11 @@ import {
   WorkspaceFileError,
 } from './workspace-content-boundary';
 import { WorkspaceDocumentPage } from './workspace-document-page';
+import {
+  applyFileOptimization,
+  prepareFileAgentTask,
+  startFileOptimization,
+} from './documents/file-agent';
 import {
   AgentHandoffDialog,
   WorkspaceOptimizationDialog,
@@ -100,7 +108,6 @@ import {
 } from '@sue/board-common';
 import type { FrameCanvasController } from '@sue/verd-board-ui';
 import type { DocumentEditorController } from '@sue/verd-board-ui';
-import { createDocumentSchema } from '@sue/board-react-text/schema';
 import {
   resolveWorkspaceTarget,
   type NavigationOrigin,
@@ -140,6 +147,7 @@ import {
   FileTree,
   I18nProvider,
   PreviewMountProvider,
+  WorkspaceButton,
   WorkspaceDesignProvider,
   WorkspaceLinkEditor,
   useWorkspaceDesignVariables,
@@ -151,7 +159,10 @@ import {
   WorkspaceEmpty,
   VmDialog,
   SettingsCenter,
+  WorkspaceTabBar,
   WorkspaceTabs,
+  InlineFileTitle,
+  type InlineFileTitleController,
   WorkspaceFileNavigation,
   bindWorkspaceAction,
   type WorkspaceReferenceLocationGroup,
@@ -174,6 +185,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import {
   createCanvasSession,
@@ -226,10 +238,13 @@ import {
 } from '@sue/verd-board-workspace';
 import {
   canvasDisplayName,
+  workspaceFileDisplayName,
+  splitWorkspaceFileName,
   documentDisplayName,
   openWorkspaceSession,
   type WorkspaceFileEntry,
   type WorkspaceSession,
+  type WorkspaceTrashMeta,
   type WorkspaceSessionSnapshot,
   type LocalAgentClient,
   type LocalAgentHandoff,
@@ -298,7 +313,9 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     <I18nProvider>
       <WorkspaceDesignProvider>
         <PreviewMountProvider>
-          <WorkspaceAppShell {...props} />
+          <DocumentMarkdownHost>
+            <WorkspaceAppShell {...props} />
+          </DocumentMarkdownHost>
         </PreviewMountProvider>
       </WorkspaceDesignProvider>
     </I18nProvider>
@@ -327,6 +344,16 @@ function WorkspaceAppShell({
   const [productPage, setProductPage] = useState<ProductPage | 'loading'>(
     productNavigation ? 'loading' : 'workspace',
   );
+  const enterQuickFiles = useRef<() => Promise<boolean>>(async () => false);
+  const quickTabs = useQuickFileTabs(productNavigation?.quickFileTabs, {
+    ready: productPage !== 'loading',
+    visible: productPage === 'quick-create',
+    locale,
+    enter: () => enterQuickFiles.current(),
+  });
+  const flushQuickEditing = async () => {
+    if (productPage === 'quick-create') await quickTabs.flushActive();
+  };
   const [createProductWorkspace, setCreateProductWorkspace] = useState(false);
   const [productError, setProductError] = useState('');
   const productNavigationWrites = useRef(Promise.resolve());
@@ -416,7 +443,10 @@ function WorkspaceAppShell({
   >({});
   const workspaceScope = useRef<ActionScopeValue | null>(null);
   const workspaceEditing = useRef<
-    () => () => Promise<import('@sue/board-common').ActionResult>
+    (options?: {
+      fileId: string;
+      includeTitle: boolean;
+    }) => () => Promise<ActionResult>
   >(() => async () => ({ status: 'completed' }));
   const workspaceSurfaceState = useRef({
     allowWorkspaceSwitching: allowWorkspaceSwitching && !presentationReadonly,
@@ -427,6 +457,9 @@ function WorkspaceAppShell({
     hasOrigin: false,
     returnSources: new Map<string, string>(),
   });
+  const reportTrash = useRef<
+    (owner: WorkspaceSession, entries: WorkspaceTrashMeta[]) => void
+  >(() => {});
   const workspaceActions = useMemo(
     () =>
       withNavigationFeedback(
@@ -437,6 +470,7 @@ function WorkspaceAppShell({
             flushEditing: workspaceEditing.current(),
           }),
           dialogs: createWorkspaceSurfaceActions({
+            onTrashed: (owner, entries) => reportTrash.current(owner, entries),
             getState: () => workspaceSurfaceState.current,
             invoke: (id, args) =>
               workspaceDialogs.current[id]?.(args) as
@@ -569,12 +603,33 @@ function WorkspaceAppShell({
           ok: false as const,
           diagnostics: [{ message: 'stale-context' }],
         };
-      return workspaceActionCommandResult(
-        await workspaceActionsRef.current.executeAction(
-          `workspace.${command.type}`,
-          command,
-        ),
-      );
+      const run = async () =>
+        workspaceActionCommandResult(
+          await workspaceActionsRef.current.executeAction(
+            `workspace.${command.type}`,
+            command,
+          ),
+        );
+      if (!session) return run();
+      const state = session.getState();
+      const fileId =
+        command.type === 'trash-file'
+          ? (command.fileId ?? command.frameId)
+          : undefined;
+      const filePath = fileId
+        ? (state.files.get(fileId)?.path ?? state.documents.get(fileId)?.path)
+        : undefined;
+      const paths =
+        command.type === 'organize-entries'
+          ? command.trashPaths
+          : command.type === 'trash-directory'
+            ? [command.path]
+            : filePath
+              ? [filePath]
+              : undefined;
+      return paths?.length
+        ? captureTrashMove(session, paths, run, reportTrash.current)
+        : run();
     },
     [session],
   );
@@ -615,6 +670,50 @@ function WorkspaceAppShell({
     },
     [message],
   );
+  const [trashNotice, setTrashNotice] = useState<{
+    owner: WorkspaceSession;
+    entries: WorkspaceTrashMeta[];
+  } | null>(null);
+  const [restoringTrash, setRestoringTrash] = useState(false);
+  reportTrash.current = (owner, entries) => {
+    if (owner === workspaceActionContext.current.session)
+      setTrashNotice({ owner, entries });
+  };
+  useEffect(() => {
+    setTrashNotice(null);
+    setRestoringTrash(false);
+  }, [session]);
+  const undoTrashMove = async () => {
+    if (
+      !trashNotice ||
+      trashNotice.owner !== workspaceActionContext.current.session ||
+      restoringTrash ||
+      readonly
+    )
+      return;
+    const request = trashNotice;
+    setRestoringTrash(true);
+    try {
+      const result = await applyWorkspaceAction({
+        type: 'organize-entries',
+        restores: request.entries.map(({ entryId, originalPath }) => ({
+          entryId,
+          toPath: originalPath,
+        })),
+      });
+      if (request.owner !== workspaceActionContext.current.session) return;
+      if (result.ok)
+        setTrashNotice((current) => (current === request ? null : current));
+      else
+        notify(
+          result.diagnostics.map(({ message }) => message).join('; '),
+          'error',
+        );
+    } finally {
+      if (request.owner === workspaceActionContext.current.session)
+        setRestoringTrash(false);
+    }
+  };
   const [gitDialog, setGitDialog] = useState<{
     scope: VersionScope;
   } | null>(null);
@@ -700,9 +799,15 @@ function WorkspaceAppShell({
   const documentReadyCallbacks = useRef(
     new Map<string, (controller: DocumentEditorController | null) => void>(),
   );
-  workspaceEditing.current = () => {
+  const titleControllers = useRef(new Map<string, InlineFileTitleController>());
+  workspaceEditing.current = (options) => {
     const capturedSession = workspaceActionContext.current.session;
-    const sourceId = capturedSession?.getState().session.activeTabId;
+    const sourceId =
+      options?.fileId ?? capturedSession?.getState().session.activeTabId;
+    const title =
+      sourceId && options?.includeTitle !== false
+        ? titleControllers.current.get(sourceId)
+        : undefined;
     const frame = sourceId
       ? frameControllers.current.get(sourceId)?.getActiveController()
       : undefined;
@@ -726,6 +831,17 @@ function WorkspaceAppShell({
         textResult.status !== 'noop'
       )
         return textResult;
+      if (workspaceActionContext.current.session !== capturedSession)
+        return { status: 'cancelled', code: 'stale-context' };
+      try {
+        await title?.flush();
+      } catch (cause) {
+        return {
+          status: 'rejected',
+          code: 'rename-save-failed',
+          message: cause instanceof Error ? cause.message : String(cause),
+        };
+      }
       if (workspaceActionContext.current.session !== capturedSession)
         return { status: 'cancelled', code: 'stale-context' };
       return { status: 'completed' };
@@ -836,7 +952,6 @@ function WorkspaceAppShell({
       });
     };
   }, [presenting]);
-  const listOrigins = useRef(new Map<string, 'all' | 'library'>());
   const [builtinInfo, setBuiltinInfo] = useState<
     import('@sue/verd-board-workspace').BuiltinWorkspaceUpdateInfo | null
   >(null);
@@ -962,6 +1077,10 @@ function WorkspaceAppShell({
     | 'uml-sequence'
   >('all');
   const [libraryScroll, setLibraryScroll] = useState(0);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [pickerDiagram, setPickerDiagram] =
+    useState<typeof libraryDiagram>('all');
+  const [pickerScroll, setPickerScroll] = useState(0);
   const [pickerMode, setPickerMode] = useState<'chart' | 'preview'>('chart');
   const [pickerFileId, setPickerFileId] = useState<string | null>(null);
   const [documentPickerFileId, setDocumentPickerFileId] = useState<
@@ -1137,6 +1256,7 @@ function WorkspaceAppShell({
     switchingRef.current = true;
     setSwitchingWorkspace(true);
     try {
+      if (!initial) await flushQuickEditing();
       if (previous) {
         const focused = document.activeElement;
         if (focused instanceof HTMLElement) focused.blur();
@@ -1315,7 +1435,6 @@ function WorkspaceAppShell({
               : 'all',
         });
       changePresentation(false);
-      listOrigins.current.clear();
       previous?.unsubscribe();
       previous?.session.dispose();
       canvasRef.current?.dispose();
@@ -1479,21 +1598,29 @@ function WorkspaceAppShell({
   }, [host]);
 
   useEffect(() => {
+    const browserTitle = () => {
+      if (host.onShutdown && host.storageKind !== 'browser') return undefined;
+      const fileId = session?.getState().session.activeTabId;
+      return fileId ? titleControllers.current.get(fileId) : undefined;
+    };
     const flush = () =>
       void (async () => {
         if (settingsFlush.current && !(await settingsFlush.current())) return;
+        const title = browserTitle();
+        if (title?.hasPendingChanges()) await title.flush();
         await session?.flush();
       })().catch(() => {});
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const state = session?.getState();
       if (
-        !host.onShutdown &&
-        state &&
-        (state.saveStatus === 'saving' ||
-          state.saveStatus === 'error' ||
-          [...state.filePersistence.values()].some(
-            (file) => file.status === 'saving' || file.status === 'error',
-          ))
+        browserTitle()?.hasPendingChanges() ||
+        (!host.onShutdown &&
+          state &&
+          (state.saveStatus === 'saving' ||
+            state.saveStatus === 'error' ||
+            [...state.filePersistence.values()].some(
+              (file) => file.status === 'saving' || file.status === 'error',
+            )))
       ) {
         event.preventDefault();
         event.returnValue = '';
@@ -1790,6 +1917,7 @@ function WorkspaceAppShell({
     (target: WorkspaceFileOpenTarget) => Promise<void>
   >(async () => {});
   receiveWorkspaceFile.current = async ({ path, workspace }) => {
+    await flushQuickEditing();
     if (workspace) {
       const result = await openWorkspaceRequest(workspace);
       if (result.status !== 'completed' && result.status !== 'noop')
@@ -2559,6 +2687,7 @@ function WorkspaceAppShell({
     if (page === productPage) return true;
     if (switchingRef.current) return false;
     try {
+      await flushQuickEditing();
       if (productPage === 'workspace' && session) {
         if (settingsFlush.current && !(await settingsFlush.current()))
           return false;
@@ -2576,12 +2705,17 @@ function WorkspaceAppShell({
       return false;
     }
   };
+  enterQuickFiles.current = () => changeProductPage('quick-create');
   const productNav = productNavigation && productPage !== 'loading' && (
     <ProductNav
       locale={locale}
       page={productPage}
       hasQuickFiles={!!productNavigation.quickFiles}
-      onPage={(page) => void changeProductPage(page)}
+      onPage={(page) =>
+        void changeProductPage(page).then(async (changed) => {
+          if (changed && page === 'quick-create') await quickTabs.showList();
+        })
+      }
     />
   );
   const productOpenWorkspace = async (request: OpenWorkspaceRequest) => {
@@ -2592,6 +2726,15 @@ function WorkspaceAppShell({
     return result;
   };
   const showWorkspaceFile = async (fileId: CellId) => {
+    try {
+      await flushQuickEditing();
+    } catch (cause) {
+      return {
+        status: 'failed' as const,
+        code: 'save-failed',
+        message: String(cause),
+      };
+    }
     const result = await openFile(fileId);
     if (
       (result.status === 'completed' || result.status === 'noop') &&
@@ -2600,14 +2743,27 @@ function WorkspaceAppShell({
       revealProductPage('workspace');
     return result;
   };
-  const requestWorkspaceFile = (fileId: CellId, origin?: 'all' | 'library') => {
+  const requestWorkspaceFile = (fileId: CellId) => {
     void workspaceActions
-      .executeAction('workspace.file.open', { fileId, origin })
+      .executeAction('workspace.file.open', { fileId })
       .then((result) => {
         if (result.status === 'failed' || result.status === 'rejected')
           notify(result.message ?? result.code, 'error');
       });
   };
+  const quickList = productNavigation?.quickFiles && (
+    <ProductQuickFiles
+      locale={locale}
+      actions={productNavigation.quickFiles}
+      visible={!productNavigation.quickFileTabs || quickTabs.listVisible}
+    />
+  );
+  const renderProduct = (layout: ReactNode) => (
+    <>
+      {layout}
+      {quickTabs.render(quickList)}
+    </>
+  );
   const productView =
     productNavigation && productPage === 'home' ? (
       <ProductHome
@@ -2642,10 +2798,11 @@ function WorkspaceAppShell({
         }
       />
     ) : productNavigation?.quickFiles && productPage === 'quick-create' ? (
-      <ProductQuickFiles
-        locale={locale}
-        actions={productNavigation.quickFiles}
-      />
+      productNavigation.quickFileTabs ? (
+        <div className="quick-file-tabs-slot" ref={quickTabs.slot} />
+      ) : (
+        quickList
+      )
     ) : null;
   const productDialog = createProductWorkspace &&
     host.createWorkspace &&
@@ -2680,10 +2837,14 @@ function WorkspaceAppShell({
       <span>{locale === 'zh' ? '正在打开工作区…' : 'Opening workspace…'}</span>
     </div>
   );
-  if (productPage === 'loading') return workspaceLoading;
+  if (productPage === 'loading') return renderProduct(workspaceLoading);
   if (productNavigation && (!session || !snapshot))
-    return (
-      <div className="product-shell" style={workspaceDesign}>
+    return renderProduct(
+      <div
+        className="product-shell"
+        data-product-page={productPage}
+        style={workspaceDesign}
+      >
         <aside className="workspace-sidebar">{productNav}</aside>
         <main>
           {messageHolder}
@@ -2701,10 +2862,10 @@ function WorkspaceAppShell({
           {productView}
           {productDialog}
         </main>
-      </div>
+      </div>,
     );
   if (error)
-    return (
+    return renderProduct(
       <div className="workspace-error" role="alert">
         <div className="workspace-error-card">
           <TriangleAlert strokeWidth={1.75} size={32} aria-hidden />
@@ -2712,15 +2873,15 @@ function WorkspaceAppShell({
             {locale === 'zh' ? '无法打开工作区' : 'Unable to open workspace'}
           </h1>
           <p>{error}</p>
-          <button
-            className="workspace-button-primary"
+          <WorkspaceButton
+            intent="primary"
             type="button"
             onClick={() =>
               void workspaceActions.executeAction('workspace.reload')
             }
           >
             {workspaceActionName('workspace.reload')}
-          </button>
+          </WorkspaceButton>
           {allowWorkspaceSwitching &&
             !presentationReadonly &&
             history.length > 0 && (
@@ -2729,7 +2890,7 @@ function WorkspaceAppShell({
                   {locale === 'zh' ? '已打开的工作区' : 'Opened workspaces'}
                 </h2>
                 {history.map((entry) => (
-                  <button
+                  <WorkspaceButton
                     key={entry.id}
                     type="button"
                     data-testid={`workspace-history-${entry.id}`}
@@ -2748,13 +2909,13 @@ function WorkspaceAppShell({
                   >
                     {entry.name}
                     {entry.description ? ` · ${entry.description}` : ''}
-                  </button>
+                  </WorkspaceButton>
                 ))}
               </div>
             )}
           {workspaceActionState('workspace.open-folder').visible && (
             <>
-              <button
+              <WorkspaceButton
                 type="button"
                 disabled={
                   !workspaceActionState('workspace.open-folder').enabled
@@ -2764,8 +2925,8 @@ function WorkspaceAppShell({
                 }
               >
                 {workspaceActionName('workspace.open-folder')}
-              </button>
-              <button
+              </WorkspaceButton>
+              <WorkspaceButton
                 type="button"
                 disabled={
                   !workspaceActionState('workspace.open-builtin').enabled
@@ -2775,13 +2936,13 @@ function WorkspaceAppShell({
                 }
               >
                 {workspaceActionName('workspace.open-builtin')}
-              </button>
+              </WorkspaceButton>
             </>
           )}
         </div>
-      </div>
+      </div>,
     );
-  if (!session || !snapshot) return workspaceLoading;
+  if (!session || !snapshot) return renderProduct(workspaceLoading);
 
   const files = snapshot.files;
   const documents = snapshot.documents;
@@ -2883,6 +3044,14 @@ function WorkspaceAppShell({
     fromWorkspaceSearch = false,
   ) => {
     if (!session) return;
+    if (fromWorkspaceSearch) {
+      try {
+        await flushQuickEditing();
+      } catch (cause) {
+        notify(String(cause), 'error');
+        return;
+      }
+    }
     if (target.kind === 'folder') {
       const state = session.getState();
       const matches = findFoldersById(state.entries, target.folderId);
@@ -2927,6 +3096,9 @@ function WorkspaceAppShell({
       : undefined;
     const sourceDocument = sourceId
       ? documentControllers.current.get(sourceId)
+      : undefined;
+    const sourceTitle = sourceId
+      ? titleControllers.current.get(sourceId)
       : undefined;
     const previousFeedback = navigationFeedback.current();
     const joinedFeedback =
@@ -2989,6 +3161,7 @@ function WorkspaceAppShell({
         );
         return;
       }
+      await sourceTitle?.flush();
       if (
         requestId !== navigationSequence.current ||
         abort.signal.aborted ||
@@ -3391,7 +3564,9 @@ function WorkspaceAppShell({
   const canvases = [...files.values()].map((entry) => ({
     frameId: entry.file.frame.id,
     path: entry.path,
-    name: entry.file.frame.name || canvasDisplayName(entry.path),
+    name: workspaceFileDisplayName(
+      entry.file.frame.name || entry.path.split('/').pop()!,
+    ),
     dirty: entry.dirty,
     conflicted: entry.conflicted,
     diagram: diagramKindOf(entry.file),
@@ -3399,7 +3574,9 @@ function WorkspaceAppShell({
   const docs = [...documents.values()].map((entry) => ({
     fileId: entry.file.id,
     path: entry.path,
-    name: entry.file.title || documentDisplayName(entry.path),
+    name: workspaceFileDisplayName(
+      entry.file.title || entry.path.split('/').pop()!,
+    ),
     dirty: entry.dirty,
     conflicted: entry.conflicted,
   }));
@@ -3408,6 +3585,12 @@ function WorkspaceAppShell({
   const activeTab = tabs.find((tab) => tab.fileId === activeTabId);
   const activeEntry = activeTab ? entryForTab(activeTab.fileId) : undefined;
   const openFailedFile = async (path: string) => {
+    try {
+      await flushQuickEditing();
+    } catch (cause) {
+      notify(String(cause), 'error');
+      return;
+    }
     const active = activeWorkspace.current;
     if (!active || switchingRef.current) return;
     const editing = await workspaceEditing.current()();
@@ -3578,44 +3761,7 @@ function WorkspaceAppShell({
         focusPath: entry.path,
       };
     }
-    const entry =
-      state.documents.get(target.fileId) ?? state.files.get(target.fileId);
-    if (!entry || !isWorkspaceContentPath(entry.path, state.entries))
-      throw new Error('TARGET_UNAVAILABLE');
-    if (target.documentContent) {
-      if (entry.file.format !== 'verd-document')
-        throw new Error('TARGET_CHANGED');
-      const schema = createDocumentSchema();
-      let matches = false;
-      try {
-        const selected = schema.nodeFromJSON(target.documentContent);
-        const saved = schema.nodeFromJSON(entry.file.text.content);
-        matches = selected.eq(saved);
-      } catch {
-        // An invalid saved document also invalidates the selection.
-      }
-      if (!matches) throw new Error('TARGET_CHANGED');
-    }
-    if (
-      target.cellIds?.some(
-        (id) =>
-          entry.file.format !== 'verd-frame' ||
-          (entry.file.frame.id !== id && !Object.hasOwn(entry.file.cells, id)),
-      )
-    )
-      throw new Error('TARGET_CHANGED');
-    return {
-      request: {
-        task,
-        target: {
-          fileId: target.fileId,
-          text: target.text,
-          cellIds: target.cellIds,
-          version: entry.version,
-        },
-      },
-      focusPath: entry.path,
-    };
+    return prepareFileAgentTask(state, task, target);
   };
   const handoffAgent = async (target?: AgentTarget) => {
     const active = activeWorkspace.current;
@@ -3688,94 +3834,42 @@ function WorkspaceAppShell({
     const state = session.getState();
     const entry = state.documents.get(fileId) ?? state.files.get(fileId);
     if (!entry || state.readonly || state.mutationsPaused) return;
-    const client = localAgent;
-    const id = crypto.randomUUID();
     const selectedDocument =
-      scope.kind === 'document' && scope.range
+      scope.kind === 'document'
         ? documentControllers.current.get(fileId)?.getDocument().content
         : undefined;
-    const started = (async () => {
-      const { request } = await prepareAgentTask(aiOptimizeLabel(locale), {
-        kind: 'file',
-        fileId,
-        cellIds: scope.kind === 'nodes' ? scope.ids : undefined,
-        documentContent: selectedDocument,
-      });
-      const target = request.target;
-      if (!target || !('fileId' in target) || !target.version)
-        throw new Error('TARGET_CHANGED');
-      const input: LocalOptimizationTarget = {
-        ...scope,
-        fileId,
-        version: target.version,
-      };
-      try {
-        const result = await client.request(active.handle, {
-          type: 'optimize',
-          requestId: id,
-          target: input,
-          locale,
-        });
-        return {
-          target: input,
-          state: 'state' in result ? result : { state: 'missing' as const },
-        };
-      } catch (cause) {
-        if (!(cause instanceof TypeError)) throw cause;
-        return { target: input, state: { state: 'running' as const } };
-      }
-    })();
-    void started.catch(() => {});
-    setOptimization({
-      id,
-      fileId,
-      label: entry.path,
-      session,
-      handle: active.handle,
-      client,
-      started,
-    });
+    if (scope.kind === 'document' && !selectedDocument) return;
+    setOptimization(
+      startFileOptimization(
+        {
+          fileId,
+          label: entry.path,
+          session,
+          handle: active.handle,
+          client: localAgent,
+        },
+        scope,
+        locale,
+        prepareAgentTask,
+        selectedDocument,
+      ),
+    );
   };
   const applyOptimization = async (
     target: LocalOptimizationTarget,
     file: WorkspaceFile,
     retry: boolean,
   ) => {
-    if (retry) {
-      if (activeWorkspace.current?.session !== session || switchingRef.current)
-        throw new Error('WORKSPACE_CHANGED');
-      if (await session.flush()) return;
-      if (session.getState().mutationsPaused)
-        throw new Error('SAVE_UNCONFIRMED');
-      await session.syncFromHost();
-      const state = session.getState();
-      const entry =
-        state.documents.get(target.fileId) ?? state.files.get(target.fileId);
-      if (JSON.stringify(entry?.file) === JSON.stringify(file)) return;
-      throw new Error(
-        entry?.version === target.version ? 'SAVE_FAILED' : 'TARGET_CHANGED',
-      );
-    }
-    const { request } = await prepareAgentTask(aiOptimizeLabel(locale), {
-      kind: 'file',
-      fileId: target.fileId,
-    });
-    if (
-      !request.target ||
-      !('fileId' in request.target) ||
-      request.target.version !== target.version
-    )
-      throw new Error('TARGET_CHANGED');
-    const result = await session.apply({
-      type: 'file',
+    if (activeWorkspace.current?.session !== session || switchingRef.current)
+      throw new Error('WORKSPACE_CHANGED');
+    await applyFileOptimization(
+      session,
+      target,
       file,
-      expectedVersion: target.version,
-      label: aiOptimizeLabel(locale),
-    });
-    if (!result.ok)
-      throw new Error(
-        result.diagnostics.map((item) => item.message).join(', '),
-      );
+      retry,
+      locale,
+      prepareAgentTask,
+    );
   };
   const requestWorkspaceSearch = (detail: WorkspaceSearchRequest) => {
     workspaceContent.current
@@ -3829,15 +3923,8 @@ function WorkspaceAppShell({
       openWorkspaceRequest({ default: true }).finally(() =>
         setMenuFocusRequest((current) => current + 1),
       ),
-    'file.open': (args) => {
-      const fileId = String(workspaceActionArgument(args, 'fileId'));
-      const view =
-        workspaceActionArgument(args, 'origin') ??
-        session.getState().session.activeView;
-      if ((view === 'all' || view === 'library') && !pickerFileId)
-        listOrigins.current.set(fileId, view);
-      return showWorkspaceFile(fileId);
-    },
+    'file.open': (args) =>
+      showWorkspaceFile(String(workspaceActionArgument(args, 'fileId'))),
     'file.return': (args) =>
       returnToFileOrigin(String(workspaceActionArgument(args, 'fileId'))),
     'reference.locate': (args) =>
@@ -4047,8 +4134,12 @@ function WorkspaceAppShell({
     const label = (id: string) => {
       const item = entryForTab(id);
       return item?.file.format === 'verd-document'
-        ? item.file.title || documentDisplayName(item.path)
-        : item?.file.frame.name || canvasDisplayName(item?.path ?? id);
+        ? workspaceFileDisplayName(
+            item.file.title || item.path.split('/').pop()!,
+          )
+        : workspaceFileDisplayName(
+            item?.file.frame.name || item?.path.split('/').pop() || id,
+          );
     };
     const action = (id: string, args: unknown) =>
       bindWorkspaceAction(workspaceActions, `workspace.${id}`, args)!;
@@ -4092,25 +4183,6 @@ function WorkspaceAppShell({
       <div
         className={`workspace-knowledge-navigation${entry.file.format === 'verd-document' ? ' is-document' : ''}`}
       >
-        {!presenting && listOrigins.current.has(fileId) && (
-          <button
-            type="button"
-            className="workspace-button-ghost"
-            data-testid="content-list-return"
-            onClick={() => {
-              persistNav({ activeView: listOrigins.current.get(fileId)! });
-            }}
-          >
-            <ArrowLeft strokeWidth={1.75} size={14} />
-            {listOrigins.current.get(fileId) === 'library'
-              ? locale === 'zh'
-                ? '返回图表'
-                : 'Back to charts'
-              : locale === 'zh'
-                ? '返回全部内容'
-                : 'Back to all content'}
-          </button>
-        )}
         <WorkspaceFileNavigation
           status={
             entry.file.format === 'verd-document' ? (
@@ -4206,6 +4278,87 @@ function WorkspaceAppShell({
             </>
           }
           title={label(fileId)}
+          titleEditor={
+            <InlineFileTitle
+              ref={(controller) => {
+                if (controller)
+                  titleControllers.current.set(fileId, controller);
+                else titleControllers.current.delete(fileId);
+              }}
+              title={label(fileId)}
+              extension={
+                splitWorkspaceFileName(entry.path.split('/').pop()!).extension
+              }
+              locale={locale}
+              disabled={switchingWorkspace || snapshot.mutationsPaused}
+              onRename={
+                readonly || presenting
+                  ? undefined
+                  : async (title) => {
+                      const editing = await workspaceEditing.current({
+                        fileId,
+                        includeTitle: false,
+                      })();
+                      if (
+                        editing.status !== 'completed' &&
+                        editing.status !== 'noop'
+                      )
+                        throw new Error(
+                          'message' in editing && editing.message
+                            ? editing.message
+                            : locale === 'zh'
+                              ? '当前编辑未能保存'
+                              : 'Unable to save the current edit',
+                        );
+                      const saveError =
+                        locale === 'zh'
+                          ? '文件未能保存'
+                          : 'Unable to save the file';
+                      if (
+                        workspaceActionContext.current.session !== session ||
+                        !(await session.flush())
+                      )
+                        throw new Error(saveError);
+                      const current = session.getState();
+                      const live =
+                        current.files.get(fileId) ??
+                        current.documents.get(fileId);
+                      const changed =
+                        locale === 'zh'
+                          ? '文件已变化，请重新重命名'
+                          : 'The file changed. Rename it again.';
+                      if (
+                        !live?.version ||
+                        live.path !== entry.path ||
+                        workspaceActionContext.current.session !== session
+                      )
+                        throw new Error(changed);
+                      const result = await session.apply({
+                        type:
+                          live.file.format === 'verd-document'
+                            ? 'rename-document'
+                            : 'rename-canvas',
+                        fileId,
+                        title,
+                        preserveSuffix: true,
+                        expectedVersion: live.version,
+                      });
+                      if (!result.ok) {
+                        const detail = result.diagnostics
+                          .map(({ message }) => message)
+                          .join(', ');
+                        if (detail.includes('TARGET_CHANGED'))
+                          throw new Error(changed);
+                        if (detail.includes('SAVE_UNCONFIRMED'))
+                          throw new Error(knownAgentError(locale, detail));
+                        if (detail.includes('SAVE_FAILED'))
+                          throw new Error(saveError);
+                        throw new Error(detail);
+                      }
+                    }
+              }
+            />
+          }
           path={entry.path}
           active={fileId === activeTabId && !libraryOpen && !settingsView}
           locale={locale}
@@ -4235,6 +4388,48 @@ function WorkspaceAppShell({
       return { path: matches[0].path, nonce: folderReveal.nonce };
     return undefined;
   })();
+  const allContentVisible =
+    snapshot.session.activeView === 'all' ||
+    (!snapshot.session.activeView && !snapshot.session.tabs.length);
+  const activeResourcePath =
+    !productView && ordinaryResource && ordinaryResource.session === session
+      ? ordinaryResource.path
+      : undefined;
+  const workspaceFileVisible =
+    !productView && !libraryOpen && !allContentVisible && !activeResourcePath;
+  const activeFailedPath =
+    !productView && !libraryOpen && !activeResourcePath
+      ? (failedPath ??
+        (workspaceFileVisible && !activeEntry?.dirty
+          ? [...snapshot.failedFiles.values()].find(
+              (failure) => failure.fileId === activeTabId,
+            )?.path
+          : undefined))
+      : undefined;
+  const browsableWorkspace =
+    !productView &&
+    !activeFailedPath &&
+    !activeResourcePath &&
+    !pickerFileId &&
+    (allContentVisible || libraryOpen);
+  const openWorkspaceOverview = async () => {
+    if (!(await changeProductPage('workspace'))) return false;
+    const editing = await workspaceEditing.current()();
+    if (editing.status !== 'completed' && editing.status !== 'noop') {
+      notify(
+        'message' in editing && editing.message
+          ? editing.message
+          : '当前编辑未能保存',
+        'error',
+      );
+      return false;
+    }
+    setFailedPath(null);
+    setOrdinaryResource(null);
+    setPickerFileId(null);
+    await persistNav({ activeView: 'all' });
+    return true;
+  };
   const content = (
     <WorkspaceAssetScope
       session={session}
@@ -4254,12 +4449,11 @@ function WorkspaceAppShell({
           }}
         >
           <WorkspaceManagement
-            onEnterWorkspace={
-              productNavigation
-                ? () => changeProductPage('workspace')
-                : undefined
+            onEnterWorkspace={openWorkspaceOverview}
+            overviewActive={browsableWorkspace}
+            compactSidebar={
+              (!!productView && productPage === 'home') || browsableWorkspace
             }
-            workspaceVisible={!productNavigation || productPage === 'workspace'}
             revealFolder={folderTreeReveal}
             key={activeWorkspace.current?.handle.key}
             session={session}
@@ -4368,19 +4562,13 @@ function WorkspaceAppShell({
                 canvases={canvases}
                 documents={docs}
                 failedFiles={[...snapshot.failedFiles.values()]}
-                activeFailedPath={
-                  productPage === 'workspace'
-                    ? (failedPath ??
-                      [...snapshot.failedFiles.values()].find(
-                        (failure) => failure.fileId === activeTabId,
-                      )?.path)
-                    : undefined
-                }
+                activeFailedPath={activeFailedPath}
+                activeResourcePath={activeResourcePath}
                 onOpenFailedFile={openFailedFile}
                 activeFileId={
-                  libraryOpen || productPage !== 'workspace'
-                    ? null
-                    : (activeTab?.fileId ?? null)
+                  workspaceFileVisible && !activeFailedPath
+                    ? activeTab?.fileId
+                    : undefined
                 }
                 libraryActive={libraryOpen}
                 expandedDirs={snapshot.session.expandedDirs}
@@ -4623,117 +4811,161 @@ function WorkspaceAppShell({
                   <WorkspaceManagementToggle />
                 </div>
               </aside>
-              <main
+              <WorkspaceManagementViewport
                 className="workspace-main"
                 data-product-page={productView ? productPage : undefined}
               >
                 {productDialog}
                 {productError && <p role="alert">{productError}</p>}
                 {productView}
-                <WorkspaceTabs
-                  actionSource={workspaceActions}
-                  tabs={tabs.map((tab) => {
-                    const entry = entryForTab(tab.fileId);
-                    if (!entry)
+                {trashNotice && trashNotice.owner === session && (
+                  <div
+                    className="workspace-notice-banner workspace-trash-receipt"
+                    data-testid="workspace-trash-receipt"
+                  >
+                    <span role="status">
+                      {locale === 'zh'
+                        ? `已将 ${trashNotice.entries.length} 项移入回收站。`
+                        : `${trashNotice.entries.length} item(s) moved to trash.`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        restoringTrash || readonly || snapshot.mutationsPaused
+                      }
+                      onClick={() => void undoTrashMove()}
+                    >
+                      {locale === 'zh' ? '撤回' : 'Undo'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={restoringTrash}
+                      onClick={() => setTrashNotice(null)}
+                    >
+                      {locale === 'zh' ? '关闭' : 'Dismiss'}
+                    </button>
+                  </div>
+                )}
+                <WorkspaceTabBar
+                  overview="workspace"
+                  locale={locale}
+                  active={browsableWorkspace}
+                  hidden={!!productView}
+                  onOverview={() => void openWorkspaceOverview()}
+                >
+                  <WorkspaceTabs
+                    hidden={!!productView}
+                    actionSource={workspaceActions}
+                    tabs={tabs.map((tab) => {
+                      const entry = entryForTab(tab.fileId);
+                      if (!entry)
+                        return {
+                          id: tab.fileId,
+                          title: workspaceFileDisplayName(
+                            [...snapshot.failedFiles.values()]
+                              .find((failure) => failure.fileId === tab.fileId)
+                              ?.path.split('/')
+                              .pop() ?? tab.fileId,
+                          ),
+                        };
+                      const file = entry.file;
                       return {
                         id: tab.fileId,
-                        title:
-                          [...snapshot.failedFiles.values()]
-                            .find((failure) => failure.fileId === tab.fileId)
-                            ?.path.split('/')
-                            .pop() ?? tab.fileId,
+                        title: workspaceFileDisplayName(
+                          (file.format === 'verd-document'
+                            ? file.title
+                            : file.frame.name) || entry.path.split('/').pop()!,
+                        ),
                       };
-                    const file = entry.file;
-                    return {
-                      id: tab.fileId,
-                      title:
-                        file.format === 'verd-document'
-                          ? file.title || documentDisplayName(entry.path)
-                          : file.frame.name || canvasDisplayName(entry.path),
-                    };
-                  })}
-                  activeTabId={
-                    (snapshot.session.activeView &&
-                      snapshot.session.activeView !== 'file') ||
-                    failedPath
-                      ? null
-                      : activeTabId
-                  }
-                  locale={locale}
-                  onActivate={(frameId) => {
-                    setFailedPath(null);
-                    setLibraryOpen(false);
-                    setPickerFileId(null);
-                    persistNav({ activeTabId: frameId });
-                  }}
-                  groups={groups.map((group) => ({
-                    id: group.id,
-                    name:
-                      group.name || (locale === 'zh' ? '默认分组' : 'Default'),
-                  }))}
-                  activeGroupId={
-                    snapshot.session.activeGroupId ?? groups[0]?.id
-                  }
-                  onSwitchGroup={(groupId) => {
-                    setFailedPath(null);
-                    setLibraryOpen(false);
-                    setPickerFileId(null);
-                    persistNav({ activeGroupId: groupId });
-                  }}
-                  onCreateGroup={(name) => {
-                    const group = {
-                      id: uuid(),
-                      name,
-                      tabs: [],
-                      activeTabId: null,
-                    };
-                    setFailedPath(null);
-                    setLibraryOpen(false);
-                    setPickerFileId(null);
-                    persistNav({
-                      groups: [
-                        ...workspaceTabGroups(session.getState().session),
-                        group,
-                      ],
-                      activeGroupId: group.id,
-                    });
-                  }}
-                  onRenameGroup={(groupId, name) =>
-                    persistNav({
-                      groups: workspaceTabGroups(
+                    })}
+                    activeTabId={
+                      (snapshot.session.activeView &&
+                        snapshot.session.activeView !== 'file') ||
+                      failedPath
+                        ? null
+                        : activeTabId
+                    }
+                    locale={locale}
+                    onActivate={(frameId) => {
+                      setFailedPath(null);
+                      setLibraryOpen(false);
+                      setPickerFileId(null);
+                      persistNav({ activeTabId: frameId });
+                    }}
+                    groups={groups.map((group) => ({
+                      id: group.id,
+                      name:
+                        group.name ||
+                        (locale === 'zh' ? '默认分组' : 'Default'),
+                    }))}
+                    nonemptyGroupIds={groups
+                      .filter((group) => group.tabs.length > 0)
+                      .map((group) => group.id)}
+                    activeGroupId={
+                      snapshot.session.activeGroupId ?? groups[0]?.id
+                    }
+                    onSwitchGroup={(groupId) => {
+                      setFailedPath(null);
+                      setLibraryOpen(false);
+                      setPickerFileId(null);
+                      persistNav({ activeGroupId: groupId });
+                    }}
+                    onCreateGroup={(name) => {
+                      const group = {
+                        id: uuid(),
+                        name,
+                        tabs: [],
+                        activeTabId: null,
+                      };
+                      setFailedPath(null);
+                      setLibraryOpen(false);
+                      setPickerFileId(null);
+                      persistNav({
+                        groups: [
+                          ...workspaceTabGroups(session.getState().session),
+                          group,
+                        ],
+                        activeGroupId: group.id,
+                      });
+                    }}
+                    onRenameGroup={(groupId, name) =>
+                      persistNav({
+                        groups: workspaceTabGroups(
+                          session.getState().session,
+                        ).map((group) =>
+                          group.id === groupId ? { ...group, name } : group,
+                        ),
+                      })
+                    }
+                    onDeleteGroup={(groupId) => {
+                      const next = deleteWorkspaceTabGroup(
                         session.getState().session,
-                      ).map((group) =>
-                        group.id === groupId ? { ...group, name } : group,
-                      ),
-                    })
-                  }
-                  onDeleteGroup={(groupId) => {
-                    const next = deleteWorkspaceTabGroup(
-                      session.getState().session,
-                      groupId,
-                    );
-                    setFailedPath(null);
-                    setLibraryOpen(false);
-                    setPickerFileId(null);
-                    persistNav({
-                      groups: next.groups,
-                      activeGroupId: next.activeGroupId,
-                    });
-                  }}
-                  onClose={closeTabs}
-                  onCloseMany={closeTabs}
-                  onAdd={() =>
-                    void workspaceActions.executeAction(
-                      'workspace.create-canvas',
-                      {
-                        dirPath: '',
-                      },
-                    )
-                  }
-                  onReorder={reorderTab}
-                />
+                        groupId,
+                      );
+                      setFailedPath(null);
+                      setLibraryOpen(false);
+                      setPickerFileId(null);
+                      persistNav({
+                        groups: next.groups,
+                        activeGroupId: next.activeGroupId,
+                      });
+                    }}
+                    onClose={closeTabs}
+                    onCloseMany={closeTabs}
+                    onAdd={() =>
+                      void workspaceActions.executeAction(
+                        'workspace.create-canvas',
+                        {
+                          dirPath: '',
+                        },
+                      )
+                    }
+                    onReorder={reorderTab}
+                  />
+                </WorkspaceTabBar>
                 <div
                   className="workspace-content"
+                  tabIndex={-1}
                   hidden={!!productView}
                   inert={!!productView}
                   data-management-view={
@@ -4796,9 +5028,10 @@ function WorkspaceAppShell({
                         );
                         return {
                           frameId: entry.file.frame.id,
-                          name:
+                          name: workspaceFileDisplayName(
                             entry.file.frame.name ||
-                            canvasDisplayName(entry.path),
+                              entry.path.split('/').pop()!,
+                          ),
                           path: entry.path,
                           diagram: diagramKindOf(entry.file),
                           referenceLabel:
@@ -4809,12 +5042,18 @@ function WorkspaceAppShell({
                           conflicted: entry.conflicted,
                         };
                       })}
-                      query={libraryQuery}
-                      diagram={libraryDiagram}
-                      scrollTop={libraryScroll}
-                      onQueryChange={setLibraryQuery}
-                      onDiagramChange={setLibraryDiagram}
-                      onScroll={setLibraryScroll}
+                      query={pickerFileId ? pickerQuery : libraryQuery}
+                      diagram={pickerFileId ? pickerDiagram : libraryDiagram}
+                      scrollTop={pickerFileId ? pickerScroll : libraryScroll}
+                      onQueryChange={
+                        pickerFileId ? setPickerQuery : setLibraryQuery
+                      }
+                      onDiagramChange={
+                        pickerFileId ? setPickerDiagram : setLibraryDiagram
+                      }
+                      onScroll={
+                        pickerFileId ? setPickerScroll : setLibraryScroll
+                      }
                       picker={pickerFileId ? pickerMode : null}
                       onPickerMode={setPickerMode}
                       onPick={(targetId) => {
@@ -4824,10 +5063,7 @@ function WorkspaceAppShell({
                         setFailedPath(null);
                         setLibraryOpen(false);
                       }}
-                      onOpen={(fileId) => {
-                        listOrigins.current.set(fileId, 'library');
-                        openFile(fileId);
-                      }}
+                      onOpen={openFile}
                       onBack={
                         pickerFileId
                           ? () => {
@@ -4995,22 +5231,11 @@ function WorkspaceAppShell({
                                     onOptimize:
                                       presenting || readonly || !localAgent
                                         ? undefined
-                                        : () =>
+                                        : (range) =>
                                             optimize(tab.fileId, {
                                               kind: 'document',
+                                              range,
                                             }),
-                                    selectionAction:
-                                      presenting || readonly || !localAgent
-                                        ? undefined
-                                        : {
-                                            label: aiOptimizeLabel(locale),
-                                            icon: 'sparkles',
-                                            select: (_text, range) =>
-                                              optimize(tab.fileId, {
-                                                kind: 'document',
-                                                range,
-                                              }),
-                                          },
                                     linkActivation: presenting
                                       ? 'click'
                                       : linkActivation,
@@ -5215,6 +5440,10 @@ function WorkspaceAppShell({
                                 }
                                 onCancelPlace={() => setPlaceTarget(null)}
                                 onReferenceExisting={() => {
+                                  setPickerQuery('');
+                                  setPickerDiagram('all');
+                                  setPickerScroll(0);
+                                  setPickerMode('chart');
                                   setPickerFileId(tab.fileId);
                                   persistNav({ activeView: 'library' });
                                   setLibraryOpen(true);
@@ -5415,7 +5644,7 @@ function WorkspaceAppShell({
                     ) : null}
                   </div>
                 </div>
-              </main>
+              </WorkspaceManagementViewport>
               {settingsView ? (
                 <SettingsCenter
                   onSetDefaultFileApplications={onSetDefaultFileApplications}
@@ -5466,20 +5695,6 @@ function WorkspaceAppShell({
                     storage:
                       host.storageKind ??
                       (host.readWorkspaceLocation ? 'filesystem' : 'browser'),
-                    persistence: {
-                      status: snapshot.saveStatus,
-                      error:
-                        snapshot.saveStatus === 'error'
-                          ? snapshot.diagnostics
-                              .map((d) => d.message)
-                              .join('; ')
-                          : undefined,
-                      onRetry: () => {
-                        void workspaceActions.executeAction(
-                          'workspace.save-retry',
-                        );
-                      },
-                    },
                     actionSource: workspaceActions,
                     fileChoices: [
                       ...snapshot.documents.values(),
@@ -5707,7 +5922,7 @@ function WorkspaceAppShell({
       </FrameAutoCalculationProvider>
     </WorkspaceAssetScope>
   );
-  return (
+  return renderProduct(
     <WorkspaceLinkEditor
       locale={locale}
       workspace={session}
@@ -5755,6 +5970,6 @@ function WorkspaceAppShell({
       }}
     >
       {content}
-    </WorkspaceLinkEditor>
+    </WorkspaceLinkEditor>,
   );
 }

@@ -21,6 +21,7 @@ import {
   type ReactElement,
   useEffect,
   useLayoutEffect,
+  useId,
   useCallback,
   useMemo,
   useRef,
@@ -55,7 +56,11 @@ import type {
   WorkspaceSessionSnapshot,
   WorkspaceCommand,
 } from '@sue/verd-board-workspace';
-import { workspaceFileId, workspaceFileTitle } from '@sue/verd-board-workspace';
+import {
+  workspaceFileDisplayName,
+  workspaceFileId,
+  workspaceFileTitle,
+} from '@sue/verd-board-workspace';
 import { readOrganization, topLevelPaths } from '@sue/verd-board-workspace';
 import {
   searchRecords,
@@ -73,6 +78,16 @@ export interface WorkspaceSearchRequest {
   activation: 'pointer' | 'keyboard';
 }
 
+type SidebarPreferences = { width?: number; collapsed?: boolean };
+
+function pendingSidebarPreferences(key: string): SidebarPreferences | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 type Props = {
   session: WorkspaceSession;
   snapshot: WorkspaceSessionSnapshot;
@@ -80,14 +95,15 @@ type Props = {
   content: RefObject<HTMLDivElement | null>;
   locale: 'zh' | 'en';
   readonly: boolean;
-  workspaceVisible?: boolean;
+  overviewActive: boolean;
+  compactSidebar?: boolean;
   onEnterWorkspace?(): Promise<boolean>;
   children: ReactNode;
   tree: ReactNode;
   revealFolder?: { path: string; nonce: number };
   onOpenResource?(path: string): void;
   onOpenFailedFile?(path: string): void;
-  onOpen(id: string, origin?: 'all' | 'library'): void;
+  onOpen(id: string): void;
   setFavorite(id: string, favorite: boolean): Promise<ActionResult>;
   onOpenSearch(activation: WorkspaceSearchRequest['activation']): void;
   onSearchFile(id: string): Promise<ActionResult>;
@@ -106,7 +122,9 @@ export function WorkspaceManagement(p: Props) {
       [...p.snapshot.files.values(), ...p.snapshot.documents.values()].map(
         (e) => ({
           id: workspaceFileId(e.file),
-          title: workspaceFileTitle(e.file),
+          title: workspaceFileDisplayName(
+            workspaceFileTitle(e.file) || e.path.split('/').pop()!,
+          ),
           path: e.path,
           file: e.file,
         }),
@@ -114,12 +132,19 @@ export function WorkspaceManagement(p: Props) {
     [p.snapshot.files, p.snapshot.documents],
   );
   const identity = String(p.snapshot.config.value['identity'] ?? 'default');
+  const deviceKey = `verdboard.workspace-sidebar.pending.${identity}`;
   const view =
     p.snapshot.session.activeView ??
     (p.snapshot.session.tabs.length ? 'file' : 'all');
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
   const [viewName, setViewName] = useState('');
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [savingView, setSavingView] = useState(false);
+  const filtersId = useId();
+  const filterInput = useRef<HTMLInputElement>(null);
+  const saveNameInput = useRef<HTMLInputElement>(null);
+  const saveViewButton = useRef<HTMLButtonElement>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [directoryFilter, setDirectoryFilter] = useState('');
   const [menu, setMenu] = useState<{
@@ -129,7 +154,6 @@ export function WorkspaceManagement(p: Props) {
   const [scope, setScope] = useState<WorkspaceSearchScope | null>(null);
   const searchActivation =
     useRef<WorkspaceSearchRequest['activation']>('keyboard');
-  const [searchPointerFocus, setSearchPointerFocus] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResult, setSearchResult] = useState<{
     key: string;
@@ -151,6 +175,14 @@ export function WorkspaceManagement(p: Props) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [width, setWidth] = useState(248);
   const [collapsed, setCollapsed] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const compact = narrow && !!p.compactSidebar;
+  const sidebarCollapsed = compact ? !drawerOpen : collapsed;
+  const panelId = useId();
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const deviceWrites = useRef<Promise<void>>(Promise.resolve());
+  const focusDrawer = useRef(false);
   const worker = useRef<Worker | null>(null);
   const revisions = useRef(new Map<string, (typeof files)[number]>());
   const queryId = useRef(0);
@@ -173,8 +205,8 @@ export function WorkspaceManagement(p: Props) {
       ...p.session.getState().config.value,
       navigation,
     });
-  const saveDevice = useCallback(
-    async (patch: Record<string, unknown>) => {
+  const writeDevice = useCallback(
+    async (patch: SidebarPreferences) => {
       for (let n = 0; n < 5; n++) {
         const config = await p.host.readGlobalConfig();
         const devices = (config.value['workspaceDevices'] ?? {}) as Record<
@@ -201,6 +233,70 @@ export function WorkspaceManagement(p: Props) {
     },
     [p.host, identity],
   );
+  const saveDevice = useCallback(
+    (patch: SidebarPreferences) => {
+      // A reload can interrupt the host write before queued preferences reach it.
+      const preferences = {
+        ...pendingSidebarPreferences(deviceKey),
+        ...patch,
+      };
+      const pending = JSON.stringify(preferences);
+      try {
+        localStorage.setItem(deviceKey, pending);
+      } catch {
+        // The host remains available in contexts where browser storage is blocked.
+      }
+      const next = deviceWrites.current
+        .catch(() => {})
+        .then(async () => {
+          await writeDevice(preferences);
+          try {
+            if (localStorage.getItem(deviceKey) === pending)
+              localStorage.removeItem(deviceKey);
+          } catch {
+            // Browser storage is optional once the host confirms the write.
+          }
+        });
+      deviceWrites.current = next;
+      return next;
+    },
+    [deviceKey, writeDevice],
+  );
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    sidebarToggle.current?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const viewport = window.matchMedia('(width < 760px)');
+    const update = () => setNarrow(viewport.matches);
+    update();
+    viewport.addEventListener('change', update);
+    return () => viewport.removeEventListener('change', update);
+  }, []);
+  useLayoutEffect(() => {
+    if (compact || !drawerOpen) return;
+    setDrawerOpen(false);
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active === document.body || root.current?.contains(active)) {
+        if (p.compactSidebar) {
+          sidebarToggle.current?.focus({ preventScroll: true });
+          return;
+        }
+        const pane = p.content.current?.querySelector(
+          '.workspace-pane.is-active',
+        );
+        const target =
+          pane?.querySelector<HTMLElement>('.tiptap') ??
+          pane?.querySelector<SVGSVGElement>('svg[data-surface="root"]') ??
+          pane?.querySelector<HTMLButtonElement>('button') ??
+          p.content.current;
+        target?.focus({ preventScroll: true });
+      }
+    });
+  }, [compact, drawerOpen, p.compactSidebar, p.content]);
   const perform = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
@@ -221,19 +317,27 @@ export function WorkspaceManagement(p: Props) {
   };
   useEffect(() => {
     let alive = true;
-    void p.host.readGlobalConfig().then((config) => {
-      if (!alive) return;
-      const d = (
-        config.value['workspaceDevices'] as
-          Record<string, { width?: number; collapsed?: boolean }> | undefined
-      )?.[identity];
-      setWidth(d?.width ?? 248);
-      setCollapsed(d?.collapsed ?? false);
-    });
+    const initialWrites = deviceWrites.current;
+    void p.host
+      .readGlobalConfig()
+      .then((config) => {
+        if (!alive || initialWrites !== deviceWrites.current) return;
+        const d = (
+          config.value['workspaceDevices'] as
+            Record<string, SidebarPreferences> | undefined
+        )?.[identity];
+        const pending = pendingSidebarPreferences(deviceKey);
+        setWidth(pending?.width ?? d?.width ?? 248);
+        setCollapsed(pending?.collapsed ?? d?.collapsed ?? false);
+        if (pending) void saveDevice(pending).catch((e) => setError(String(e)));
+      })
+      .catch((e) => {
+        if (alive) setError(String(e));
+      });
     return () => {
       alive = false;
     };
-  }, [p.host, identity]);
+  }, [p.host, identity, deviceKey, saveDevice]);
   useEffect(() => {
     if (typeof Worker === 'undefined') return;
     const w = new SearchWorker();
@@ -301,18 +405,67 @@ export function WorkspaceManagement(p: Props) {
     )
       return;
     revealedFolderNonce.current = revealFolderNonce;
-    setCollapsed(false);
+    if (compact) setDrawerOpen(true);
+    else setCollapsed(false);
     setSelected([revealFolderPath]);
     anchor.current = revealFolderPath;
-  }, [revealFolderPath, revealFolderNonce]);
-  // Directory reveal focuses on the next frame, after the sidebar is visible.
+  }, [compact, revealFolderPath, revealFolderNonce]);
   useLayoutEffect(() => {
     const element = root.current?.closest('aside');
-    if (element) {
-      element.style.width = collapsed ? '44px' : `${width}px`;
-      element.classList.toggle('management-collapsed', collapsed);
+    if (!element) return;
+    element.style.width = sidebarCollapsed ? '44px' : `${width}px`;
+    element.classList.toggle('management-collapsed', sidebarCollapsed);
+    const open = compact && drawerOpen;
+    element.classList.toggle('management-drawer-open', open);
+    if (!open) return;
+    element.setAttribute('role', 'dialog');
+    element.setAttribute('aria-modal', 'true');
+    element.setAttribute('aria-label', zh ? '工作区侧栏' : 'Workspace sidebar');
+    if (focusDrawer.current) {
+      focusDrawer.current = false;
+      root.current?.querySelector<HTMLButtonElement>('.file-tree-nav')?.focus();
     }
-  }, [width, collapsed]);
+    const keydown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.querySelector('dialog[open], [role="menu"]')
+      )
+        return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDrawer();
+      } else if (event.key === 'Tab') {
+        const controls = Array.from(
+          element.querySelectorAll<HTMLElement>(
+            'button, a[href], input, [tabindex]',
+          ),
+        ).filter(
+          (control) =>
+            control.tabIndex >= 0 &&
+            !control.matches(':disabled') &&
+            control.getClientRects().length > 0,
+        );
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    element.addEventListener('keydown', keydown);
+    return () => {
+      element.classList.remove('management-drawer-open');
+      element.removeAttribute('role');
+      element.removeAttribute('aria-modal');
+      element.removeAttribute('aria-label');
+      element.removeEventListener('keydown', keydown);
+    };
+  }, [sidebarCollapsed, width, compact, drawerOpen, closeDrawer, zh]);
   useEffect(() => {
     const organize = (e: Event) => {
       if (p.readonly) return;
@@ -366,7 +519,7 @@ export function WorkspaceManagement(p: Props) {
     const result = await p.setFavorite(id, !org.favorites.includes(id));
     if ('code' in result) setError(result.message ?? result.code);
   };
-  const open = (id: string) => p.onOpen(id, view === 'all' ? 'all' : undefined);
+  const open = (id: string) => p.onOpen(id);
   const targetForDrop = (target: HTMLElement, clientY: number) => {
     const row = target.closest<HTMLElement>('[data-entry-path]');
     if (!row) return null;
@@ -618,6 +771,7 @@ export function WorkspaceManagement(p: Props) {
       data-testid="file-tree-options"
       aria-label={t('文件选项', 'File options')}
       aria-haspopup="menu"
+      aria-expanded={!!menu}
       onClick={(e) =>
         setMenu({
           anchor: e.currentTarget,
@@ -650,14 +804,24 @@ export function WorkspaceManagement(p: Props) {
   const toggle = (
     <IconButton
       className="management-toggle"
-      aria-expanded={!collapsed}
-      icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+      ref={sidebarToggle}
+      aria-controls={panelId}
+      aria-expanded={!sidebarCollapsed}
+      icon={sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
       aria-label={
-        collapsed
+        sidebarCollapsed
           ? t('展开侧栏', 'Expand sidebar')
           : t('收起侧栏', 'Collapse sidebar')
       }
       onClick={() => {
+        if (compact) {
+          if (drawerOpen) closeDrawer();
+          else {
+            focusDrawer.current = true;
+            setDrawerOpen(true);
+          }
+          return;
+        }
         setCollapsed(!collapsed);
         void saveDevice({ collapsed: !collapsed }).catch((e) =>
           setError(String(e)),
@@ -666,7 +830,7 @@ export function WorkspaceManagement(p: Props) {
     />
   );
   const sidebar = (
-    <div className="management-navigation" ref={root}>
+    <div className="management-navigation" ref={root} id={panelId}>
       <nav
         className="workspace-sidebar-nav"
         aria-label={
@@ -676,15 +840,19 @@ export function WorkspaceManagement(p: Props) {
         <button
           type="button"
           className="file-tree-nav vm-nav-row"
-          aria-current={
-            p.workspaceVisible !== false &&
-            (view === 'all' || view === 'library')
-              ? 'page'
-              : undefined
-          }
+          aria-current={p.overviewActive ? 'page' : undefined}
           onClick={async () => {
-            if (p.onEnterWorkspace && !(await p.onEnterWorkspace())) return;
-            changeView('all');
+            if (p.onEnterWorkspace) {
+              if (!(await p.onEnterWorkspace())) return;
+            } else changeView('all');
+            if (drawerOpen) {
+              setDrawerOpen(false);
+              requestAnimationFrame(() =>
+                p.content.current
+                  ?.querySelector<HTMLElement>('.management-page h1')
+                  ?.focus(),
+              );
+            }
           }}
         >
           <LayoutDashboard strokeWidth={1.75} size={16} aria-hidden />
@@ -695,9 +863,6 @@ export function WorkspaceManagement(p: Props) {
           className="file-tree-nav vm-nav-row workspace-search-trigger"
           aria-haspopup="dialog"
           aria-expanded={scope !== null}
-          data-pointer-focus={searchPointerFocus || undefined}
-          onKeyDownCapture={() => setSearchPointerFocus(false)}
-          onBlur={() => setSearchPointerFocus(false)}
           onClick={(event) =>
             p.onOpenSearch(event.detail > 0 ? 'pointer' : 'keyboard')
           }
@@ -736,57 +901,6 @@ export function WorkspaceManagement(p: Props) {
             } else if ((e.target as HTMLElement).closest('.file-tree-main')) {
               setSelected([]);
               anchor.current = path;
-            }
-          }}
-          onKeyDown={(e) => {
-            const buttons = [
-              ...e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                '.file-tree-main',
-              ),
-            ].filter((b) => b.offsetParent !== null);
-            const at = buttons.indexOf(
-              document.activeElement as HTMLButtonElement,
-            );
-            const row = (
-              document.activeElement as HTMLElement
-            )?.closest<HTMLElement>('[data-entry-path]');
-            if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && row) {
-              const toggle = row.querySelector<HTMLButtonElement>(
-                '.file-tree-dir-toggle',
-              );
-              if (
-                toggle &&
-                toggle.getAttribute('aria-expanded') ===
-                  (e.key === 'ArrowRight' ? 'false' : 'true')
-              ) {
-                e.preventDefault();
-                toggle.click();
-              } else if (e.key === 'ArrowLeft') {
-                const path = row.dataset['entryPath']!;
-                const parent = path.includes('/')
-                  ? path.slice(0, path.lastIndexOf('/'))
-                  : '';
-                const target = [
-                  ...root.current!.querySelectorAll<HTMLElement>(
-                    '[data-entry-path]',
-                  ),
-                ].find((el) => el.dataset['entryPath'] === parent);
-                target
-                  ?.querySelector<HTMLButtonElement>('.file-tree-main')
-                  ?.focus();
-              }
-            }
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              buttons[
-                Math.max(
-                  0,
-                  Math.min(
-                    buttons.length - 1,
-                    at + (e.key === 'ArrowDown' ? 1 : -1),
-                  ),
-                )
-              ]?.focus();
             }
           }}
           onDragStart={(e) => {
@@ -889,48 +1003,130 @@ export function WorkspaceManagement(p: Props) {
         className="workspace-resize-handle"
         role="separator"
         aria-label={t('侧栏宽度', 'Sidebar width')}
+        aria-controls={panelId}
+        aria-valuemin={220}
+        aria-valuemax={360}
+        aria-valuenow={width}
+        aria-valuetext={t(`${width} 像素`, `${width} pixels`)}
         aria-orientation="vertical"
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-            const next = Math.min(
-              360,
-              Math.max(220, width + (e.key === 'ArrowRight' ? 8 : -8)),
-            );
-            setWidth(next);
-            void saveDevice({ width: next });
-          }
+        onKeyDown={(event) => {
+          const clamp = (value: number) => Math.min(360, Math.max(220, value));
+          const direction =
+            getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+          const step = (event.shiftKey ? 32 : 8) * direction;
+          const widths: Record<string, number | undefined> = {
+            Home: 220,
+            End: 360,
+            ArrowRight: clamp(width + step),
+            ArrowLeft: clamp(width - step),
+          };
+          const next = widths[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          if (next === width) return;
+          setWidth(next);
+          void saveDevice({ width: next }).catch((error) =>
+            setError(String(error)),
+          );
         }}
-        onPointerDown={(e) => {
-          const start = e.clientX,
-            original = width;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const element = e.currentTarget;
-          const move = (event: PointerEvent) =>
-            setWidth(
-              Math.min(360, Math.max(220, original + event.clientX - start)),
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          const start = event.clientX;
+          const element = event.currentTarget;
+          const direction =
+            getComputedStyle(element).direction === 'rtl' ? -1 : 1;
+          const nextWidth = (pointer: PointerEvent) =>
+            Math.min(
+              360,
+              Math.max(220, width + (pointer.clientX - start) * direction),
             );
-          const up = (event: PointerEvent) => {
+          element.setPointerCapture(event.pointerId);
+          const move = (pointer: PointerEvent) => setWidth(nextWidth(pointer));
+          const finish = (pointer: PointerEvent) => {
             element.removeEventListener('pointermove', move);
-            element.removeEventListener('pointerup', up);
-            void saveDevice({
-              width: Math.min(
-                360,
-                Math.max(220, original + event.clientX - start),
-              ),
-            });
+            element.removeEventListener('pointerup', finish);
+            element.removeEventListener('pointercancel', finish);
+            const next =
+              pointer.type === 'pointercancel' ? width : nextWidth(pointer);
+            setWidth(next);
+            if (next !== width)
+              void saveDevice({ width: next }).catch((error) =>
+                setError(String(error)),
+              );
           };
           element.addEventListener('pointermove', move);
-          element.addEventListener('pointerup', up);
+          element.addEventListener('pointerup', finish);
+          element.addEventListener('pointercancel', finish);
         }}
       />
     </>
   );
+  const filterChips = [
+    {
+      id: 'query',
+      value: query.trim(),
+      name: t('名称或路径', 'Name or path'),
+      clear: () => setQuery(''),
+    },
+    {
+      id: 'type',
+      value:
+        type === 'all'
+          ? ''
+          : ((
+              {
+                document: t('文档', 'Documents'),
+                resource: t('资源', 'Resources'),
+                canvas: t('普通画布', 'Canvases'),
+                mind: t('思维导图', 'Mind maps'),
+                workflow: t('工作流', 'Workflows'),
+                architecture: t('架构图', 'Architecture'),
+                'uml-class': t('UML 类图', 'UML classes'),
+                'uml-sequence': t('UML 时序图', 'UML sequences'),
+              } as Record<string, string>
+            )[type] ?? type),
+      name: t('类型', 'Type'),
+      clear: () => setType('all'),
+    },
+    {
+      id: 'pinned',
+      value: favoriteOnly ? t('仅置顶', 'Pinned only') : '',
+      name: '',
+      clear: () => setFavoriteOnly(false),
+    },
+    {
+      id: 'tag',
+      value: tagFilter,
+      name: t('标签', 'Tag'),
+      clear: () => setTagFilter(''),
+    },
+    {
+      id: 'status',
+      value: statusFilter,
+      name: t('状态', 'Status'),
+      clear: () => setStatusFilter(''),
+    },
+    {
+      id: 'directory',
+      value: directoryFilter,
+      name: t('目录', 'Folder'),
+      clear: () => setDirectoryFilter(''),
+    },
+  ].filter(({ value }) => !!value);
+  const closeSaveView = () => {
+    setSavingView(false);
+    setViewName('');
+    requestAnimationFrame(() => saveViewButton.current?.focus());
+  };
   const main = (
     <>
       {(view === 'all' || view === 'library') && (
-        <div className="content-tabs">
+        <nav
+          className="content-tabs"
+          aria-label={t('工作区视图', 'Workspace views')}
+        >
           <button
             type="button"
             aria-current={view === 'all' ? 'page' : undefined}
@@ -945,17 +1141,19 @@ export function WorkspaceManagement(p: Props) {
           >
             {t('图表', 'Charts')}
           </button>
-        </div>
+        </nav>
       )}
       {view === 'all' && (
         <section
           className="management-page"
           data-testid="workspace-management-page"
         >
-          <h1>{t('工作区', 'Workspace')}</h1>
+          <h1 tabIndex={-1}>{t('工作区', 'Workspace')}</h1>
           {selectionToolbar}
           <WorkspaceInput
             type="search"
+            ref={filterInput}
+            className="management-query"
             placeholder={t('筛选名称或路径…', 'Filter names or paths…')}
             aria-label={t('筛选名称或路径', 'Filter names or paths')}
             value={query}
@@ -963,6 +1161,7 @@ export function WorkspaceManagement(p: Props) {
           />
           <div className="management-toolbar">
             <select
+              className="management-native-field"
               value={type}
               onChange={(e) => setType(e.target.value)}
               aria-label={t('类型', 'Type')}
@@ -991,6 +1190,19 @@ export function WorkspaceManagement(p: Props) {
               />
               {t('仅置顶', 'Pinned only')}
             </label>
+            <WorkspaceButton
+              aria-expanded={moreFilters}
+              aria-controls={filtersId}
+              onClick={() => setMoreFilters(!moreFilters)}
+            >
+              {t('更多筛选', 'More filters')}
+            </WorkspaceButton>
+          </div>
+          <div
+            id={filtersId}
+            hidden={!moreFilters}
+            className="management-extra-filters"
+          >
             <WorkspaceInput
               aria-label={t('标签筛选', 'Filter tags')}
               placeholder={t('标签', 'Tag')}
@@ -1009,28 +1221,63 @@ export function WorkspaceManagement(p: Props) {
               value={directoryFilter}
               onChange={(event) => setDirectoryFilter(event.target.value)}
             />
-            {!p.readonly && (
-              <WorkspaceInput
-                aria-label={t('视图名称', 'View name')}
-                placeholder={t('视图名称', 'View name')}
-                value={viewName}
-                onChange={(event) => setViewName(event.target.value)}
-              />
-            )}
-            {!p.readonly && (
+          </div>
+          {filterChips.length > 0 && (
+            <div
+              className="management-toolbar"
+              role="group"
+              aria-label={t('已应用筛选', 'Applied filters')}
+            >
+              {filterChips.map(({ id, value, name, clear }) => {
+                const label = name ? `${name} · ${value}` : value;
+                return (
+                  <WorkspaceButton
+                    key={id}
+                    aria-label={t('清除筛选 ', 'Remove filter ') + label}
+                    onClick={() => {
+                      clear();
+                      filterInput.current?.focus();
+                    }}
+                  >
+                    {label} <X size={14} aria-hidden />
+                  </WorkspaceButton>
+                );
+              })}
               <WorkspaceButton
-                disabled={!viewName.trim()}
+                intent="ghost"
                 onClick={() => {
-                  const label = viewName;
-                  if (label?.trim())
+                  filterChips.forEach(({ clear }) => clear());
+                  setSavingView(false);
+                  setViewName('');
+                  filterInput.current?.focus();
+                }}
+              >
+                {t('清空筛选', 'Clear filters')}
+              </WorkspaceButton>
+              {!p.readonly && !savingView && (
+                <WorkspaceButton
+                  ref={saveViewButton}
+                  onClick={() => {
+                    setSavingView(true);
+                    requestAnimationFrame(() => saveNameInput.current?.focus());
+                  }}
+                >
+                  {t('保存为视图', 'Save as view')}
+                </WorkspaceButton>
+              )}
+              {!p.readonly && savingView && (
+                <form
+                  className="management-save-view"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const label = viewName.trim();
+                    if (!label) return;
                     p.session.setWorkspaceConfig({
                       ...p.session.getState().config.value,
                       savedViews: [
-                        ...savedViews.filter(
-                          (view) => view.name !== label.trim(),
-                        ),
+                        ...savedViews.filter((view) => view.name !== label),
                         {
-                          name: label.trim(),
+                          name: label,
                           query,
                           tag: tagFilter,
                           status: statusFilter,
@@ -1040,44 +1287,75 @@ export function WorkspaceManagement(p: Props) {
                         },
                       ],
                     });
-                }}
-              >
-                {t('保存筛选视图', 'Save filtered view')}
-              </WorkspaceButton>
-            )}
-            {savedViews.map((saved) => (
-              <span key={saved.name}>
-                <WorkspaceButton
-                  onClick={() => {
-                    setQuery(saved.query);
-                    setTagFilter(saved.tag);
-                    setStatusFilter(saved.status);
-                    setDirectoryFilter(saved.directory);
-                    setType(saved.type);
-                    setFavoriteOnly(saved.favorites);
+                    closeSaveView();
                   }}
                 >
-                  {saved.name}
-                </WorkspaceButton>
-                {!p.readonly && (
-                  <WorkspaceButton
-                    aria-label={t('删除视图 ', 'Delete view ') + saved.name}
-                    onClick={() =>
-                      p.session.setWorkspaceConfig({
-                        ...p.session.getState().config.value,
-                        savedViews: savedViews.filter(
-                          (view) => view.name !== saved.name,
-                        ),
-                      })
-                    }
-                  >
-                    <X strokeWidth={1.75} size={16} aria-hidden />
+                  <WorkspaceInput
+                    ref={saveNameInput}
+                    aria-label={t('视图名称', 'View name')}
+                    placeholder={t('视图名称', 'View name')}
+                    value={viewName}
+                    onChange={(event) => setViewName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key !== 'Escape' ||
+                        event.nativeEvent.isComposing
+                      )
+                        return;
+                      event.preventDefault();
+                      closeSaveView();
+                    }}
+                  />
+                  <WorkspaceButton type="submit" disabled={!viewName.trim()}>
+                    {t('保存筛选视图', 'Save filtered view')}
                   </WorkspaceButton>
-                )}
-              </span>
-            ))}
-          </div>
-          <p className="content-result-count">
+                  <WorkspaceButton intent="ghost" onClick={closeSaveView}>
+                    {t('取消', 'Cancel')}
+                  </WorkspaceButton>
+                </form>
+              )}
+            </div>
+          )}
+          {savedViews.length > 0 && (
+            <div
+              className="management-toolbar"
+              role="group"
+              aria-label={t('已保存视图', 'Saved views')}
+            >
+              {savedViews.map((saved) => (
+                <span key={saved.name}>
+                  <WorkspaceButton
+                    onClick={() => {
+                      setQuery(saved.query);
+                      setTagFilter(saved.tag);
+                      setStatusFilter(saved.status);
+                      setDirectoryFilter(saved.directory);
+                      setType(saved.type);
+                      setFavoriteOnly(saved.favorites);
+                    }}
+                  >
+                    {saved.name}
+                  </WorkspaceButton>
+                  {!p.readonly && (
+                    <WorkspaceButton
+                      aria-label={t('删除视图 ', 'Delete view ') + saved.name}
+                      onClick={() =>
+                        p.session.setWorkspaceConfig({
+                          ...p.session.getState().config.value,
+                          savedViews: savedViews.filter(
+                            (view) => view.name !== saved.name,
+                          ),
+                        })
+                      }
+                    >
+                      <X strokeWidth={1.75} size={16} aria-hidden />
+                    </WorkspaceButton>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="content-result-count" role="status">
             {resultCount} {t('项结果', 'results')}
           </p>
           {!resultCount && (
@@ -1193,7 +1471,8 @@ export function WorkspaceManagement(p: Props) {
             .slice(0, Math.max(0, limit - rows.length))
             .map((resource) => {
               const path = resource.path,
-                title = path.split('/').pop()!;
+                name = path.split('/').pop()!,
+                title = workspaceFileDisplayName(name);
               return (
                 <div
                   className="management-result"
@@ -1249,7 +1528,7 @@ export function WorkspaceManagement(p: Props) {
                               icon: Pencil,
                               onSelect: () => {
                                 setSelected([path]);
-                                setName(title);
+                                setName(name);
                                 setDialog('rename');
                               },
                             },
@@ -1333,13 +1612,17 @@ export function WorkspaceManagement(p: Props) {
         sidebar,
         main,
         toggle,
-        resize,
+        resize: compact ? null : resize,
+        drawerOpen: compact && drawerOpen,
+        closeDrawer,
+        drawerLabel: t('关闭侧栏', 'Close sidebar'),
       }}
     >
       {p.children}
       {scope && (
         <WorkspaceSearchDialog
           zh={zh}
+          activation={searchActivation.current}
           scope={scope}
           query={searchQuery}
           loading={!!searchQuery.trim() && searchResult?.key !== searchKey}
@@ -1348,13 +1631,12 @@ export function WorkspaceManagement(p: Props) {
           onQuery={setSearchQuery}
           onScope={setScope}
           onClose={() => {
-            setSearchPointerFocus(searchActivation.current === 'pointer');
             setSearchResult(undefined);
             setScope(null);
           }}
-          onOpenHit={async (hit) => {
-            if (hit.source === 'content') return p.onSearchHit(hit);
-            const result = await p.onSearchFile(hit.id);
+          onOpenHit={p.onSearchHit}
+          onOpenFile={async (id) => {
+            const result = await p.onSearchFile(id);
             return result.status === 'completed' || result.status === 'noop';
           }}
           onOpenPath={({ path, kind }) => {
@@ -1434,6 +1716,7 @@ export function WorkspaceManagement(p: Props) {
             >
               {dialog === 'move' ? (
                 <select
+                  className="management-native-field"
                   aria-label={t('目标目录', 'Destination folder')}
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}

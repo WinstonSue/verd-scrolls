@@ -16,6 +16,7 @@ export interface QuickFileEntry {
   name: string;
   path: string;
   kind: 'directory' | 'document' | 'canvas' | 'other';
+  diagram?: DiagramKind;
   modifiedAt: number;
 }
 

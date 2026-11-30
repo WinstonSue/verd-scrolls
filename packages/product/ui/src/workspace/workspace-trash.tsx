@@ -21,6 +21,7 @@ export interface WorkspaceTrashEntry {
 }
 
 export interface WorkspaceTrashProps {
+  embedded?: boolean;
   actionSource?: ActionSource;
   entries: WorkspaceTrashEntry[];
   workspaceName: string;
@@ -34,6 +35,7 @@ export interface WorkspaceTrashProps {
 }
 
 export function WorkspaceTrash({
+  embedded = false,
   actionSource,
   entries,
   workspaceName,
@@ -156,16 +158,27 @@ export function WorkspaceTrash({
     <section
       className="workspace-trash"
       data-testid="workspace-trash"
-      aria-labelledby={titleId}
+      aria-labelledby={embedded ? undefined : titleId}
     >
       <div className="workspace-trash-heading">
         <div>
-          <h2 id={titleId}>
-            {t.title}{' '}
-            <WorkspaceTag data-testid="workspace-trash-count">
+          {embedded ? (
+            <WorkspaceTag
+              data-testid="workspace-trash-count"
+              aria-label={
+                zh ? `${entries.length} 项` : `${entries.length} items`
+              }
+            >
               {entries.length}
             </WorkspaceTag>
-          </h2>
+          ) : (
+            <h2 id={titleId}>
+              {t.title}{' '}
+              <WorkspaceTag data-testid="workspace-trash-count">
+                {entries.length}
+              </WorkspaceTag>
+            </h2>
+          )}
           <p className="workspace-trash-scope">
             {t.scope}
             {zh ? '：' : ': '}

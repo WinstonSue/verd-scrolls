@@ -20,6 +20,7 @@ export type {
   RecentIndependentFile,
   WorkspaceFileOpenTarget,
 } from './product-navigation';
+export type { QuickFileTabsHost } from './quick-file-tabs';
 export {
   ExternalFileApp,
   type ExternalFileBinding,

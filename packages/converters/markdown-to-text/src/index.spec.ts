@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseMarkdownClipboard,
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
 } from './index';
@@ -278,5 +279,22 @@ describe('serializeTextDocumentToMarkdown', () => {
     expect(warnings.some((w) => w.message.includes('header'))).toBe(true);
     // And the data row still round-trips.
     expect(markdown).toContain('a');
+  });
+});
+
+describe('parseMarkdownClipboard', () => {
+  it('recognizes Markdown structure but keeps prose and automatic links on the native paste path', () => {
+    expect(parseMarkdownClipboard('line one\nline two', false)).toBeUndefined();
+    expect(
+      parseMarkdownClipboard('Visit https://example.com', false),
+    ).toBeUndefined();
+    expect(parseMarkdownClipboard('    indentation', false)).toBeUndefined();
+    expect(
+      parseMarkdownClipboard('## Heading &copy;\n\n- **item**', false)?.document
+        .plainText,
+    ).toBe('Heading ©\nitem');
+    expect(
+      parseMarkdownClipboard('line one\nline two', true)?.document.plainText,
+    ).toBe('line one line two');
   });
 });

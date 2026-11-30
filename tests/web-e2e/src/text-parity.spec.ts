@@ -590,7 +590,7 @@ test('Mind defaults align left and notes align at the top, preserving explicit b
       sameMetrics(before, await metrics(editor));
       await editor.press('Escape');
       await expectPropertyValue(
-        inspector.getByLabel('Selection text alignment'),
+        inspector.getByLabel('选区文字对齐'),
         item.expected,
       );
       await parity(page, note, () => note.dblclick());
@@ -605,7 +605,7 @@ test('Mind defaults align left and notes align at the top, preserving explicit b
     page
       .getByRole('toolbar', { name: 'Text formatting', exact: true })
       .locator('visible=true')
-      .getByLabel('Text alignment', { exact: true });
+      .getByRole('button', { name: /^(对齐|Text alignment)$/ });
   await target
     .locator('foreignObject')
     .filter({ has: page.locator('[data-frame-rich-text]') })
@@ -615,8 +615,14 @@ test('Mind defaults align left and notes align at the top, preserving explicit b
   await page
     .getByRole('button', { name: /^(更多文字格式|More text formatting)$/ })
     .click();
-  await alignment().selectOption('center');
-  await expect(alignment()).toHaveValue('center');
+  await alignment().click();
+  const centerAlignment = page
+    .getByRole('menu', { name: /^(对齐|Text alignment)$/ })
+    .getByRole('menuitemradio', { name: /^(中|Center)$/ });
+  await centerAlignment.click();
+  await alignment().click();
+  await expect(centerAlignment).toHaveAttribute('aria-checked', 'true');
+  await centerAlignment.press('Escape');
   await target.locator('[data-frame-text-editor] .ProseMirror').press('Escape');
   if (await target.locator('[data-frame-text-editor] .ProseMirror').isVisible())
     await target
@@ -631,7 +637,9 @@ test('Mind defaults align left and notes align at the top, preserving explicit b
   await page
     .getByRole('button', { name: /^(更多文字格式|More text formatting)$/ })
     .click();
-  await expect(alignment()).toHaveValue('center');
+  await alignment().click();
+  await expect(centerAlignment).toHaveAttribute('aria-checked', 'true');
+  await centerAlignment.press('Escape');
   await target.locator('[data-frame-text-editor] .ProseMirror').press('Escape');
   if (await target.locator('[data-frame-text-editor] .ProseMirror').isVisible())
     await target
@@ -639,7 +647,7 @@ test('Mind defaults align left and notes align at the top, preserving explicit b
       .press('Escape');
   await selectHistoryAction(page, '撤销');
   await expectPropertyValue(
-    page.getByLabel('Selection text alignment').locator('visible=true'),
+    page.getByLabel('选区文字对齐').locator('visible=true'),
     'left',
   );
   await selectHistoryAction(page, '重做');

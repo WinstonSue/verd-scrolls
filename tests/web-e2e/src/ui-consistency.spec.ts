@@ -21,6 +21,22 @@ for (const mode of ['light', 'dark'] as const) {
         );
         await page.goto('/');
         const zh = locale === 'zh';
+        const overview = page.getByTestId('fixed-workspace-tab');
+        await overview.click();
+        const sidebarOverview = page.locator(
+          '.workspace-sidebar-nav [aria-current="page"]',
+        );
+        await expect(sidebarOverview).toBeVisible();
+        const accent = await sidebarOverview.evaluate(
+          (element) => getComputedStyle(element).color,
+        );
+        await sidebarOverview.hover();
+        await expect(overview.locator('svg')).toHaveCSS('stroke', accent);
+        await expect(overview).toHaveCSS(
+          'background-color',
+          'rgba(0, 0, 0, 0)',
+        );
+        await expect(overview).toHaveCSS('box-shadow', 'none');
         const trigger = page.getByTestId('workspace-menu-trigger');
         await expect(trigger).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute(
@@ -150,7 +166,14 @@ for (const mode of ['light', 'dark'] as const) {
         await page.keyboard.press('ControlOrMeta+p');
         const quick = page.getByTestId('workspace-search-dialog');
         await expect(quick).toBeVisible();
-        await expect(quick.getByRole('combobox')).toBeFocused();
+        const quickInput = quick.getByRole('combobox');
+        const quickIcon = quick.locator('.sue-input-prefix svg');
+        await expect(quickInput).toBeFocused();
+        await expect(quickIcon).toBeVisible();
+        await expect(quickInput).toHaveCSS('outline-style', 'none');
+        expect((await quickIcon.boundingBox())!.x).toBeLessThan(
+          (await quickInput.boundingBox())!.x,
+        );
         expect(
           await quick.evaluate((el) => getComputedStyle(el).fontFamily),
         ).toBe(baseline.family);
@@ -219,6 +242,17 @@ for (const mode of ['light', 'dark'] as const) {
         const iconBox = (await searchIcon.boundingBox())!;
         const listBox = (await list.boundingBox())!;
         const rowBox = (await row.boundingBox())!;
+        const folderBox = (await row.locator('svg').boundingBox())!;
+        const nameBox = (await row
+          .locator('.product-workspace-name')
+          .boundingBox())!;
+        const badgeBox = (await row.locator('.vm-badge').boundingBox())!;
+        expect(folderBox.x + folderBox.width).toBeLessThan(nameBox.x);
+        expect(nameBox.x + nameBox.width).toBeLessThan(badgeBox.x);
+        expect(folderBox.y + folderBox.height / 2).toBeCloseTo(
+          nameBox.y + nameBox.height / 2,
+          0,
+        );
         expect(searchBox.x).toBeCloseTo(listBox.x, 0);
         expect(iconBox.x - searchBox.x).toBeLessThanOrEqual(12);
         expect(inputBox.x - iconBox.x - iconBox.width).toBeLessThanOrEqual(8);

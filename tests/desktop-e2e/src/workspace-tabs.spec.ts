@@ -97,11 +97,34 @@ test('Desktop restores tab groups, renamed files and shared document edits', asy
       desktop = undefined;
     };
     let page = await launch();
+    await setAppLanguage(page, 'zh');
+    const overview = page.getByTestId('fixed-workspace-tab');
+    const current = page.locator(
+      '.management-navigation [aria-current="page"]',
+    );
+    await overview.click();
+    await expect(overview).toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveText('工作区');
+    await page.getByRole('button', { name: '图表', exact: true }).click();
+    await expect(overview).toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveText('工作区');
+    await overview.click();
+    await expect(
+      page.getByRole('heading', { name: '工作区', exact: true }),
+    ).toBeVisible();
     await page
       .locator('.file-tree-name')
       .getByText('Desktop tabs', { exact: true })
       .click();
-    await setAppLanguage(page, 'zh');
+    await expect(overview).not.toHaveAttribute('aria-current', 'page');
+    await expect(current).toHaveText('Desktop tabs');
+    await overview.click();
+    await expect(current).toHaveText('工作区');
+    await page
+      .locator('ylib-tabs')
+      .getByRole('tab', { name: 'Desktop tabs' })
+      .click();
+    await expect(current).toHaveText('Desktop tabs');
     await active(page)
       .getByRole('button', { name: '打开详情', exact: true })
       .click();

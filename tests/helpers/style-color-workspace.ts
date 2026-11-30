@@ -81,7 +81,7 @@ export async function exerciseStyleColorWorkspace(
     for (const appearance of ['light', 'dark'] as const) {
       await canvas.press('Escape');
       await selectPropertyValue(
-        pane.getByLabel('Theme', { exact: true }),
+        pane.getByLabel('主题', { exact: true }),
         theme,
       );
       const settings = await openSettings(page);
@@ -131,7 +131,7 @@ export async function exerciseStyleColorWorkspace(
   await family().click();
   await saved('series-5');
   await canvas.press('Escape');
-  await selectPropertyValue(pane.getByLabel('Theme', { exact: true }), 'retro');
+  await selectPropertyValue(pane.getByLabel('主题', { exact: true }), 'retro');
   await expect(source).toHaveAttribute('fill', '#ffffff');
   await saved('series-5', 'retro');
   await selectNode(source);

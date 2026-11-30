@@ -25,6 +25,7 @@ function searchExcerpt(hit: SearchHit) {
 
 export function WorkspaceSearchDialog({
   zh,
+  activation,
   scope,
   query,
   hits,
@@ -34,9 +35,11 @@ export function WorkspaceSearchDialog({
   onScope,
   onClose,
   onOpenHit,
+  onOpenFile,
   onOpenPath,
 }: {
   zh: boolean;
+  activation: 'pointer' | 'keyboard';
   scope: WorkspaceSearchScope;
   query: string;
   hits: SearchHit[];
@@ -46,44 +49,89 @@ export function WorkspaceSearchDialog({
   onScope(scope: WorkspaceSearchScope): void;
   onClose(): void;
   onOpenHit(hit: SearchHit): Promise<boolean>;
+  onOpenFile(id: string): Promise<boolean>;
   onOpenPath(result: PathResult): void;
 }) {
   const t = (a: string, b: string) => (zh ? a : b);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
   const [limit, setLimit] = useState(maxResults);
   const [opening, setOpening] = useState(false);
   const selecting = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const rows = [
-    ...hits.map((hit) => ({
-      title: hit.title || hit.path.split('/').pop()!,
-      path: hit.path,
-      hit,
-      open: () => onOpenHit(hit),
-    })),
-    ...paths.map((item) => ({
-      title: item.path.split('/').pop()!,
-      path: item.path,
-      hit: undefined,
-      open: async () => {
-        onOpenPath(item);
-        return true;
-      },
-    })),
+  const matches = new Map<string, SearchHit[]>();
+  for (const hit of hits) {
+    const fileHits = matches.get(hit.id);
+    if (fileHits) fileHits.push(hit);
+    else matches.set(hit.id, [hit]);
+  }
+  type Result = {
+    key: string;
+    hit?: SearchHit;
+    title?: string;
+    path?: string;
+    metadata?: boolean;
+    open(): Promise<boolean>;
+  };
+  const groups: { key: string; title: string; rows: Result[] }[] = [
+    ...Array.from(matches, ([id, fileHits]) => {
+      const first = fileHits[0];
+      const title = first.title || first.path.split('/').pop()!;
+      const group: Result[] = [
+        {
+          key: `file:${id}`,
+          title,
+          path: first.path,
+          metadata: fileHits.some((hit) => hit.source !== 'content'),
+          open: () => onOpenFile(id),
+        },
+        ...fileHits
+          .filter((hit) => hit.source === 'content')
+          .map((hit, position) => ({
+            key: `file:${id}:content:${position}`,
+            hit,
+            open: () => onOpenHit(hit),
+          })),
+      ];
+      return { key: `file:${id}`, title, rows: group };
+    }),
+    ...paths.map((item) => {
+      const title = item.path.split('/').pop()!;
+      const key = `${item.kind}:${item.path}`;
+      return {
+        key,
+        title,
+        rows: [
+          {
+            key,
+            title,
+            path: item.path,
+            metadata: true,
+            open: async () => {
+              onOpenPath(item);
+              return true;
+            },
+          },
+        ] satisfies Result[],
+      };
+    }),
   ];
+  const rows = groups.flatMap((group) => group.rows);
   const visibleRows = rows.slice(0, limit);
-  const index = Math.min(active, visibleRows.length - 1);
+  const preferred = visibleRows[0]?.metadata
+    ? 0
+    : Math.min(1, visibleRows.length - 1);
+  const index = Math.min(active ?? preferred, visibleRows.length - 1);
+  const optionId = (key: string) => `${listId}-${encodeURIComponent(key)}`;
   useLayoutEffect(() => {
     results.current
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView?.({ block: 'nearest' });
-  }, [index]);
+  }, [index, scope, query]);
   useLayoutEffect(() => {
-    setActive(0);
+    setActive(null);
     setLimit(maxResults);
-    input.current?.focus();
   }, [scope]);
   const select = async (position: number) => {
     const row = visibleRows[position];
@@ -101,60 +149,60 @@ export function WorkspaceSearchDialog({
   return (
     <VmDialog
       title={t('搜索当前工作区', 'Search current workspace')}
+      activation={activation}
       className="workspace-search-dialog"
       data-testid="workspace-search-dialog"
       closeLabel={t('关闭', 'Close')}
       busy={opening}
       onClose={onClose}
     >
-      <div className="vm-search">
-        <Search className="vm-search__icon" size={16} aria-hidden />
-        <WorkspaceInput
-          ref={input}
-          type="search"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-expanded={visibleRows.length > 0}
-          aria-activedescendant={index >= 0 ? `${listId}-${index}` : undefined}
-          aria-label={t('搜索当前工作区', 'Search current workspace')}
-          className="vm-input--search"
-          value={query}
-          placeholder={t(
-            '输入标题、路径或正文关键词…',
-            'Enter a title, path or text…',
-          )}
-          onChange={(event) => {
-            onQuery(event.target.value);
-            setActive(0);
-            setLimit(maxResults);
-          }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-            if (event.key === 'Escape' && !selecting.current) {
-              event.preventDefault();
-              event.stopPropagation();
-              onClose();
-            }
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault();
-              setActive(
-                Math.max(
-                  0,
-                  Math.min(
-                    visibleRows.length - 1,
-                    index + (event.key === 'ArrowDown' ? 1 : -1),
-                  ),
+      <WorkspaceInput
+        ref={input}
+        type="search"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={listId}
+        aria-expanded={visibleRows.length > 0}
+        aria-activedescendant={
+          visibleRows[index] ? optionId(visibleRows[index].key) : undefined
+        }
+        aria-label={t('搜索当前工作区', 'Search current workspace')}
+        prefix={<Search strokeWidth={1.75} size={16} aria-hidden />}
+        value={query}
+        placeholder={t(
+          '输入标题、路径或正文关键词…',
+          'Enter a title, path or text…',
+        )}
+        onChange={(event) => {
+          onQuery(event.target.value);
+          setActive(null);
+          setLimit(maxResults);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (event.key === 'Escape' && !selecting.current) {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActive(
+              Math.max(
+                0,
+                Math.min(
+                  visibleRows.length - 1,
+                  index + (event.key === 'ArrowDown' ? 1 : -1),
                 ),
-              );
-            }
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void select(index);
-            }
-          }}
-        />
-      </div>
+              ),
+            );
+          }
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            void select(index);
+          }
+        }}
+      />
       <div
         className="workspace-search-scopes"
         role="group"
@@ -184,47 +232,65 @@ export function WorkspaceSearchDialog({
         aria-label={t('搜索结果', 'Search results')}
         aria-busy={loading}
       >
-        {visibleRows.map((row, position) => (
-          <button
-            type="button"
-            role="option"
-            tabIndex={-1}
-            id={`${listId}-${position}`}
-            key={`${row.path}-${position}`}
-            aria-selected={position === index}
-            aria-disabled={opening || undefined}
-            onClick={() => void select(position)}
-          >
-            <FileText strokeWidth={1.75} size={16} aria-hidden />
-            <span className="workspace-search-result">
-              <span>{row.title}</span>
-              <small>{row.path}</small>
-              {row.hit?.source === 'content' && (
-                <span className="workspace-search-excerpt">
-                  {searchExcerpt(row.hit)}
-                </span>
-              )}
-            </span>
-            <span className="vm-badge">
-              {row.hit?.source === 'content'
-                ? t('正文', 'Content')
-                : t('标题与路径', 'Title and path')}
-            </span>
-          </button>
-        ))}
+        {groups.map((group) => {
+          const shown = group.rows.filter((row) => visibleRows.includes(row));
+          if (!shown.length) return null;
+          return (
+            <div key={group.key} role="group" aria-label={group.title}>
+              {shown.map((row) => {
+                const position = visibleRows.indexOf(row);
+                return (
+                  <button
+                    type="button"
+                    role="option"
+                    className={
+                      row.hit ? 'workspace-search-fragment' : undefined
+                    }
+                    tabIndex={-1}
+                    id={optionId(row.key)}
+                    key={row.key}
+                    aria-selected={position === index}
+                    aria-disabled={opening || undefined}
+                    onClick={() => void select(position)}
+                  >
+                    {row.title && (
+                      <FileText strokeWidth={1.75} size={16} aria-hidden />
+                    )}
+                    <span className="workspace-search-result">
+                      {row.title && <span>{row.title}</span>}
+                      {row.path && <small>{row.path}</small>}
+                      {row.hit && (
+                        <span className="workspace-search-excerpt">
+                          {searchExcerpt(row.hit)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="vm-badge">
+                      {row.hit
+                        ? t('正文', 'Content')
+                        : row.metadata
+                          ? t('标题与路径', 'Title and path')
+                          : t('打开文件', 'Open file')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
-      {!visibleRows.length && (
-        <p className="vm-empty" role="status">
-          {loading
-            ? t('正在搜索…', 'Searching…')
+      <p className="vm-empty" role="status">
+        {loading
+          ? t('正在搜索…', 'Searching…')
+          : groups.length
+            ? t(`${groups.length} 个文件`, `${groups.length} matching files`)
             : query.trim()
               ? t('没有匹配的内容', 'No matching content')
               : t(
                   '输入关键词搜索当前工作区',
                   'Enter a query to search this workspace',
                 )}
-        </p>
-      )}
+      </p>
       {rows.length > limit && (
         <WorkspaceButton
           type="button"

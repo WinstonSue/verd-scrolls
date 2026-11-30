@@ -16,6 +16,7 @@ import {
   type ActionResult,
   type ActionShortcut,
   type BoardTextMarks,
+  type BoundAction,
   BoardTextDocument,
   deriveBoardTextPlainText,
 } from '@sue/board-common';
@@ -46,6 +47,7 @@ function containsFormula(editor: Editor, from: number, to: number) {
 }
 
 interface ControllerOptions {
+  captureMarkdownPaste?: DocumentEditorController['captureMarkdownPaste'];
   onMathInsert?(block: boolean): void;
   canOpenInsert?(kind: 'image' | 'attachment' | 'web' | 'frame'): boolean;
   openInsert?(kind: 'image' | 'attachment' | 'web' | 'frame'): void;
@@ -69,6 +71,7 @@ type SlashRange = {
 };
 
 type DocumentController = DocumentEditorController & {
+  captureFrameInsertion(isCurrent?: () => boolean): BoundAction;
   executeSlashAction(
     id: string,
     args: unknown,
@@ -159,7 +162,7 @@ interface DocumentCommands {
   subscribe(listener: () => void): () => void;
 
   getHeadings(): DocumentHeading[];
-  /** Scrolls a heading into view and places the caret inside it. */
+  /** Scrolls a heading into view and, in an editable editor, focuses its caret. */
   locateHeading(pos: number): void;
   locateFrameReference(targetFrameId: string, occurrence: number): boolean;
 
@@ -507,14 +510,12 @@ export function createDocumentController(
     locateHeading(pos) {
       if (editor.isDestroyed) return;
       revealAt(pos);
-      editor
-        .chain()
-        .focus()
-        .setTextSelection(Math.min(pos + 1, editor.state.doc.content.size))
-        .scrollIntoView()
-        .run();
-      // Readonly views may have no DOM caret, so ProseMirror skips its own
-      // selection scrolling. The heading remains a usable navigation target.
+      if (editor.isEditable) {
+        editor.commands.setTextSelection(
+          Math.min(pos + 1, editor.state.doc.content.size),
+        );
+        editor.view.focus();
+      }
       scrollTo(editor.view.nodeDOM(pos));
     },
 
@@ -634,12 +635,14 @@ export function createDocumentController(
     options.flushEditing?.() ??
     Promise.resolve<ActionResult>({ status: 'completed' });
   let slashToCapture: SlashRange | undefined;
+  let frameScopeToCapture: (() => boolean) | undefined;
   const getContext = () => ({
     id: options.getBaseDocument().id,
     document: editor.state.doc,
     selection: editor.state.selection,
     state: editor.state,
     slash: slashToCapture,
+    isFrameScopeCurrent: frameScopeToCapture,
   });
   const registry = createActionRegistry({
     getContext,
@@ -647,6 +650,7 @@ export function createDocumentController(
       !editor.isDestroyed &&
       captured.id === options.getBaseDocument().id &&
       captured.document === editor.state.doc &&
+      captured.isFrameScopeCurrent?.() !== false &&
       (!captured.slash ||
         (editor.view.hasFocus() &&
           captured.slash.isCurrent() &&
@@ -1245,7 +1249,7 @@ export function createDocumentController(
       palette: false,
     },
   );
-  register(
+  const insertFrame = register(
     'insert-frame-reference',
     '插入图表',
     undefined,
@@ -1457,10 +1461,19 @@ export function createDocumentController(
     getDocument: commands.getDocument,
     getSelection: commands.getSelection,
     getSelectedText: commands.getSelectedText,
+    captureMarkdownPaste: options.captureMarkdownPaste,
     restoreSelection,
     flushEditing,
     getToolbarState: commands.getToolbarState,
     getHeadings: commands.getHeadings,
+    getHeadingElement(pos) {
+      if (editor.isDestroyed || !Number.isInteger(pos)) return null;
+      const { doc } = editor.state;
+      if (pos < 0 || pos >= doc.content.size) return null;
+      if (doc.nodeAt(pos)?.type.name !== 'heading') return null;
+      const element = editor.view.nodeDOM(pos);
+      return element instanceof HTMLElement ? element : null;
+    },
     clearReveal: () => {
       editor.view.dispatch(
         editor.state.tr
@@ -1479,6 +1492,14 @@ export function createDocumentController(
     subscribe: registry.subscribe,
     get revision() {
       return registry.revision;
+    },
+    captureFrameInsertion(isCurrent) {
+      frameScopeToCapture = isCurrent;
+      try {
+        return insertFrame.capture();
+      } finally {
+        frameScopeToCapture = undefined;
+      }
     },
     async executeSlashAction(id, args, range) {
       const action = registry

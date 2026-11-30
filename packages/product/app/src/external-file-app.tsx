@@ -1,7 +1,10 @@
+import { DocumentMarkdownHost } from './documents/document-markdown';
+import { Copy, Save } from 'lucide-react';
 import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,10 +21,16 @@ import {
 } from '@sue/board-common';
 import {
   DocumentPage,
+  FrameAppMenu,
+  InlineFileTitle,
+  type InlineFileTitleController,
+  readDefaultAgent,
   VerdFrame,
+  WorkspaceButton,
   WorkspaceDesignProvider,
   I18nProvider,
   useI18n,
+  useWorkspaceMessage,
   PreviewMountProvider,
   VmDialog,
   type DocumentEditorController,
@@ -29,12 +38,17 @@ import {
 import {
   openWorkspaceSession,
   workspaceFileId,
+  workspaceFileDisplayName,
+  splitWorkspaceFileName,
   updateWorkspaceNavigation,
   type WorkspaceFile,
   type WorkspaceHost,
   type WorkspaceSession,
   type WorkspaceSessionSnapshot,
   type ExternalFileBinding,
+  type LocalAgentClient,
+  type LocalAgentHandoff,
+  type LocalOptimizationScope,
 } from '@sue/verd-board-workspace';
 import {
   createCanvasSession,
@@ -43,7 +57,18 @@ import {
 import { createCanvasInstanceHost } from './canvas/canvas-instance-host';
 import { WorkspaceAssetScope } from './documents/workspace-asset-scope';
 import { createWorkspaceDocumentPreviewCache } from './documents/workspace-previews';
-import { IndependentFileRenameDialog } from './independent-file-rename-dialog';
+import {
+  applyFileOptimization,
+  prepareFileAgentTask,
+  startFileOptimization,
+  type FileAgentTarget,
+} from './documents/file-agent';
+import {
+  AgentHandoffDialog,
+  WorkspaceOptimizationDialog,
+  knownAgentError,
+  type OptimizationRun,
+} from './documents/workspace-agent-dialog';
 
 export type { ExternalFileBinding } from '@sue/verd-board-workspace';
 export interface ExternalFileActions {
@@ -59,12 +84,14 @@ export interface ExternalFileActions {
   setDefaults?(): Promise<void>;
 }
 
-/** A file editor without directory, Agent or Git workspace affordances. */
+/** Edits a physical Markdown document or VerdBoard canvas container. */
 export function ExternalFileApp(props: ExternalFileAppProps) {
   return (
     <I18nProvider>
       <PreviewMountProvider>
-        <ExternalFileEditor {...props} />
+        <DocumentMarkdownHost>
+          <ExternalFileEditor {...props} />
+        </DocumentMarkdownHost>
       </PreviewMountProvider>
     </I18nProvider>
   );
@@ -77,6 +104,17 @@ interface ExternalFileAppProps {
   openLink?(href: string): Promise<void>;
   registerFlush?(flush: () => Promise<void>): () => void;
   closeDialog?(): Promise<void>;
+  embedded?: boolean;
+  visible?: boolean;
+  agent?: LocalAgentClient;
+  registerEditor?(controls: ExternalFileEditorControls): () => void;
+  onRename?(name: string): void;
+}
+
+export interface ExternalFileEditorControls {
+  flushEditing(): Promise<void>;
+  flushForClose(): Promise<void>;
+  resume(): void;
 }
 
 function ExternalFileSurface({
@@ -135,13 +173,20 @@ function ExternalFileEditor({
   openLink: openExternalLink,
   registerFlush,
   closeDialog,
+  embedded = false,
+  visible = true,
+  agent,
+  registerEditor,
+  onRename,
 }: ExternalFileAppProps) {
   const { language } = useI18n();
   const locale = language === 'en' ? 'en' : 'zh';
   const [displayName, setDisplayName] = useState(binding.displayName);
-  const [renaming, setRenaming] = useState(false);
+  const [message, messageHolder] = useWorkspaceMessage();
   useEffect(() => actions.onRenamed?.(setDisplayName), [actions]);
   const [session, setSession] = useState<WorkspaceSession | null>(null);
+  const liveEditor = useRef({ visible, session });
+  liveEditor.current = { visible, session };
   const [state, setState] = useState<WorkspaceSessionSnapshot | null>(null);
   const [error, setError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -152,12 +197,17 @@ function ExternalFileEditor({
     target: WorkspaceFileTarget;
   }>();
   const [busy, setBusy] = useState(false);
+  const [handoff, setHandoff] = useState<LocalAgentHandoff>();
+  const handoffPending = useRef(false);
+  const [optimization, setOptimization] = useState<OptimizationRun>();
   const busyOperation = useRef(false);
   const [restore, setRestore] = useState<{
     revision: number;
     selection?: import('@sue/verd-board-ui').DocumentSelection;
   }>();
   const canvasSession = useRef<CanvasSession | null>(null);
+  const fileTitle = useRef<InlineFileTitleController>(null);
+  const fileMenu = useRef<HTMLButtonElement>(null);
   const documentController = useRef<DocumentEditorController | null>(null);
   const canvasController = useRef<
     import('@sue/verd-board-ui').FrameCanvasController | null
@@ -167,16 +217,29 @@ function ExternalFileEditor({
   const onDocumentReady = useCallback(
     (controller: DocumentEditorController | null) => {
       documentController.current = controller;
-      if (!inDialog || !controller || dialogFocused.current) return;
+      if (
+        !(inDialog || embedded) ||
+        !controller ||
+        dialogFocused.current ||
+        !liveEditor.current.visible
+      )
+        return;
       requestAnimationFrame(() => {
-        if (documentController.current !== controller || dialogFocused.current)
+        if (
+          documentController.current !== controller ||
+          dialogFocused.current ||
+          !liveEditor.current.visible
+        )
           return;
         dialogFocused.current = true;
         controller.focus('start');
       });
     },
-    [inDialog],
+    [inDialog, embedded],
   );
+  useEffect(() => {
+    if (visible) onDocumentReady(documentController.current);
+  }, [onDocumentReady, visible]);
   const flushEditors = useCallback(async () => {
     const text = await documentController.current?.flushEditing();
     if (text && text.status !== 'completed' && text.status !== 'noop')
@@ -185,6 +248,10 @@ function ExternalFileEditor({
     if (canvas?.status === 'rejected')
       throw new Error(canvas.message || '画布编辑尚未提交，请重试');
   }, []);
+  const flushEditing = useCallback(async () => {
+    await fileTitle.current?.flush();
+    await flushEditors();
+  }, [flushEditors]);
   const pendingCloseFlush = useRef<
     | {
         session: WorkspaceSession;
@@ -198,7 +265,7 @@ function ExternalFileEditor({
         return pendingCloseFlush.current.promise;
       const promise = (async () => {
         try {
-          await flushEditors();
+          await flushEditing();
           value.freeze();
           if (!(await value.flush()))
             throw new Error('文件仍有未保存的修改或冲突');
@@ -213,7 +280,20 @@ function ExternalFileEditor({
       pendingCloseFlush.current = { session: value, promise };
       return promise;
     },
-    [flushEditors],
+    [flushEditing],
+  );
+  useLayoutEffect(
+    () =>
+      registerEditor?.({
+        flushEditing,
+        async flushForClose() {
+          if (busyOperation.current)
+            throw new Error('编辑器正在处理另一项操作，请稍后重试');
+          if (session) await flushForClose(session);
+        },
+        resume: () => session?.unfreeze(),
+      }),
+    [flushEditing, flushForClose, registerEditor, session],
   );
   useEffect(() => {
     let cancelled = false;
@@ -276,7 +356,7 @@ function ExternalFileEditor({
   useEffect(() => {
     if (!session || host.onShutdown) return;
     const flush = async () => {
-      await flushEditors();
+      await flushEditing();
       if (!(await session.flush()))
         throw new Error('文件仍有未保存的修改或冲突');
     };
@@ -300,7 +380,7 @@ function ExternalFileEditor({
       window.removeEventListener('beforeunload', beforeUnload);
       window.removeEventListener('pagehide', pageHide);
     };
-  }, [session, host, registerFlush, flushEditors]);
+  }, [session, host, registerFlush, flushEditing]);
   useEffect(() => {
     if (
       !session ||
@@ -430,7 +510,7 @@ function ExternalFileEditor({
           !state?.documents.has(target.fileId)
         )
           throw new Error('目标不在当前文件内');
-        await flushEditors();
+        await flushEditing();
         chooseFile(target.fileId);
         setNavigation({ requestId: Date.now(), target });
       } else await (openExternalLink ?? actions.openLink)?.(href);
@@ -438,7 +518,7 @@ function ExternalFileEditor({
   const resolve = (action: 'load-disk' | 'keep-local' | 'save-copy') =>
     run(async () => {
       if (!session) return;
-      await flushEditors();
+      await flushEditing();
       session.freeze();
       const current = session.getState();
       const local = [
@@ -456,7 +536,7 @@ function ExternalFileEditor({
   const save = () =>
     run(async () => {
       if (!session) return;
-      await flushEditors();
+      await flushEditing();
       if (!(await session.flush()))
         throw new Error('保存失败，请处理文件冲突后重试');
     });
@@ -479,6 +559,7 @@ function ExternalFileEditor({
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (
+        !liveEditor.current.visible ||
         !(event.metaKey || event.ctrlKey) ||
         event.altKey ||
         event.key.toLowerCase() !== 's'
@@ -491,132 +572,350 @@ function ExternalFileEditor({
     window.addEventListener('keydown', keydown, true);
     return () => window.removeEventListener('keydown', keydown, true);
   }, []);
+  const assertAgentEditor = () => {
+    if (
+      !session ||
+      liveEditor.current.session !== session ||
+      !liveEditor.current.visible
+    )
+      throw new Error('WORKSPACE_CHANGED');
+    const current = session.getState();
+    if (current.readonly || current.mutationsPaused || busyOperation.current)
+      throw new Error('SAVE_FAILED');
+    return session;
+  };
+  const prepareAgent = async (task: string, target: FileAgentTarget) => {
+    const owner = assertAgentEditor();
+    await flushEditing();
+    if (!(await owner.flush())) throw new Error('SAVE_FAILED');
+    await owner.syncFromHost();
+    assertAgentEditor();
+    return prepareFileAgentTask(owner.getState(), task, target);
+  };
+  const startAgent = async (fileId?: string, selection?: string[]) => {
+    if (!agent || handoffPending.current) return;
+    handoffPending.current = true;
+    setHandoff(undefined);
+    try {
+      const frame = canvasController.current?.getActiveController();
+      const document = documentController.current;
+      const text = !fileId ? document?.getSelectedText?.() : undefined;
+      const cellIds =
+        selection ?? (!fileId ? frame?.runtime.selection.ids : undefined);
+      const { request } = await prepareAgent(
+        locale === 'zh'
+          ? '基于以下 VerdBoard 上下文处理我接下来描述的任务。'
+          : 'Use the following VerdBoard context for the task I describe next.',
+        {
+          kind: 'file',
+          fileId: fileId ?? frame?.getActionContext().fileId ?? activeId,
+          text: text || undefined,
+          cellIds: cellIds?.length ? [...cellIds] : undefined,
+          documentContent: text ? document?.getDocument().content : undefined,
+        },
+      );
+      const result = await agent.request(binding.handle, {
+        type: 'handoff',
+        task: request,
+      });
+      assertAgentEditor();
+      if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
+      if (readDefaultAgent() !== 'codex') {
+        try {
+          if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+          await navigator.clipboard.writeText(result.prompt);
+          void message.success(
+            locale === 'zh' ? '已复制 Agent 上下文' : 'Agent context copied',
+          );
+        } catch {
+          setHandoff({ prompt: result.prompt });
+        }
+      } else {
+        if (result.url && agent.openHandoff) {
+          try {
+            await agent.openHandoff(result.url);
+            return;
+          } catch {
+            // Preserve the generated context when the protocol handler fails.
+          }
+        }
+        setHandoff(result);
+      }
+    } catch (cause) {
+      if (liveEditor.current.visible)
+        setError(knownAgentError(locale, String(cause)));
+    } finally {
+      handoffPending.current = false;
+    }
+  };
+  const optimize = (fileId: string, scope: LocalOptimizationScope) => {
+    if (
+      !agent ||
+      !session ||
+      optimization?.session === session ||
+      !visible ||
+      busy ||
+      state?.mutationsPaused
+    )
+      return;
+    const document =
+      scope.kind === 'document'
+        ? documentController.current?.getDocument().content
+        : undefined;
+    if (scope.kind === 'document' && !document) return;
+    setOptimization(
+      startFileOptimization(
+        {
+          session,
+          handle: binding.handle,
+          client: agent,
+          fileId,
+          label: displayName,
+        },
+        scope,
+        locale,
+        prepareAgent,
+        document,
+      ),
+    );
+  };
+  const canUseAgent =
+    !!agent && visible && !busy && !state?.readonly && !state?.mutationsPaused;
+  const saveState =
+    state?.saveStatus === 'error'
+      ? 'error'
+      : state?.saveStatus === 'saving'
+        ? 'saving'
+        : state?.dirty
+          ? 'dirty'
+          : 'saved';
   const entry = state?.documents.get(activeId) ?? state?.files.get(activeId);
   const conflicted =
     state &&
     [...state.files.values(), ...state.documents.values()].some(
       (entry) => entry.conflicted,
     );
+  const Container = embedded ? 'section' : 'main';
   return (
     <ExternalFileSurface dialog={inDialog} busy={busy} onClose={dismissDialog}>
-      <main className="external-file-app" data-testid="external-file-editor">
-        {renaming && session && actions.rename && (
-          <IndependentFileRenameDialog
-            name={displayName}
+      <Container
+        className="external-file-app"
+        data-testid="external-file-editor"
+      >
+        {messageHolder}
+        {visible && handoff && (
+          <AgentHandoffDialog
             locale={locale}
-            onClose={() => setRenaming(false)}
-            onRename={async (stem) => {
-              await flushEditors();
-              session.freeze();
-              try {
-                if (!(await session.flush()))
-                  throw new Error('文件仍有未保存的修改或冲突');
-                setDisplayName(await actions.rename!(stem));
-              } finally {
-                session.unfreeze();
-              }
+            handoff={handoff}
+            onClose={() => setHandoff(undefined)}
+          />
+        )}
+        {visible && optimization && optimization.session === session && (
+          <WorkspaceOptimizationDialog
+            run={optimization}
+            locale={locale}
+            onClose={() => setOptimization(undefined)}
+            apply={async (target, file, retry) => {
+              if (
+                !session ||
+                liveEditor.current.session !== session ||
+                !liveEditor.current.visible
+              )
+                throw new Error('WORKSPACE_CHANGED');
+              await applyFileOptimization(
+                session,
+                target,
+                file,
+                retry,
+                locale,
+                prepareAgent,
+              );
             }}
           />
         )}
         <header className="external-file-app__header">
-          <strong>{displayName}</strong>
-          {actions.rename && (
-            <button
-              type="button"
-              disabled={!session || busy}
-              onClick={() => setRenaming(true)}
+          <div className="external-file-app__identity">
+            <InlineFileTitle
+              ref={fileTitle}
+              title={workspaceFileDisplayName(displayName)}
+              extension={splitWorkspaceFileName(displayName).extension}
+              locale={locale}
+              disabled={busy || state?.mutationsPaused}
+              onRename={
+                session && actions.rename && !state?.readonly
+                  ? async (stem) => {
+                      await flushEditors();
+                      session.freeze();
+                      try {
+                        if (!(await session.flush()))
+                          throw new Error('文件仍有未保存的修改或冲突');
+                        const name = await actions.rename!(stem);
+                        setDisplayName(name);
+                        onRename?.(name);
+                      } finally {
+                        session.unfreeze();
+                      }
+                    }
+                  : undefined
+              }
+            />
+            <span
+              className="external-file-app__status"
+              role="status"
+              data-save-state={saveState}
             >
-              {locale === 'zh' ? '重命名' : 'Rename'}
-            </button>
-          )}
-          <span role="status">
-            {state?.saveStatus === 'error'
-              ? '保存失败'
-              : state?.saveStatus === 'saving'
-                ? '正在保存…'
-                : state?.dirty
-                  ? '尚未保存'
-                  : '已保存'}
-          </span>
-          <button
-            type="button"
-            disabled={!session || busy}
-            onClick={() => {
-              void save();
-            }}
-          >
-            保存
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void resolve('save-copy')}
-          >
-            另存副本
-          </button>
-          {actions.setDefaults && (
-            <button
-              type="button"
-              onClick={() => void run(() => actions.setDefaults!())}
-            >
-              设置默认打开方式
-            </button>
-          )}
+              {
+                {
+                  error: locale === 'zh' ? '保存失败' : 'Save failed',
+                  saving: locale === 'zh' ? '正在保存…' : 'Saving…',
+                  dirty: locale === 'zh' ? '尚未保存' : 'Unsaved',
+                  saved: locale === 'zh' ? '已保存' : 'Saved',
+                }[saveState]
+              }
+            </span>
+          </div>
+          <div className="external-file-app__actions">
+            {embedded ? (
+              visible && (
+                <FrameAppMenu
+                  testId="quick-file-more"
+                  buttonRef={fileMenu}
+                  items={[
+                    {
+                      id: 'save',
+                      label: locale === 'zh' ? '保存' : 'Save',
+                      icon: Save,
+                      group: 'file',
+                      disabled: !session || busy,
+                      onSelect: save,
+                    },
+                    {
+                      id: 'save-copy',
+                      label: locale === 'zh' ? '另存副本' : 'Save a copy',
+                      icon: Copy,
+                      group: 'file',
+                      disabled: !session || busy,
+                      onSelect: () => resolve('save-copy'),
+                    },
+                  ]}
+                />
+              )
+            ) : (
+              <>
+                <WorkspaceButton
+                  type="button"
+                  intent="primary"
+                  disabled={!session || busy}
+                  onClick={() => {
+                    void save();
+                  }}
+                >
+                  {locale === 'zh' ? '保存' : 'Save'}
+                </WorkspaceButton>
+                <WorkspaceButton
+                  type="button"
+                  intent="secondary"
+                  disabled={busy}
+                  onClick={() => void resolve('save-copy')}
+                >
+                  {locale === 'zh' ? '另存副本' : 'Save a copy'}
+                </WorkspaceButton>
+              </>
+            )}
+            {actions.setDefaults && (
+              <WorkspaceButton
+                type="button"
+                intent="ghost"
+                onClick={() => void run(() => actions.setDefaults!())}
+              >
+                {locale === 'zh' ? '设置默认打开方式' : 'Set default app'}
+              </WorkspaceButton>
+            )}
+          </div>
         </header>
         {warnings.length > 0 && (
-          <div className="external-file-app__notice" role="status">
+          <div
+            className="external-file-app__notice external-file-app__notice--warning"
+            role="status"
+          >
             部分格式在保存为 Markdown 时会转换：{warnings.join('；')}
           </div>
         )}
         {error && (
-          <div className="external-file-app__notice" role="alert">
+          <div
+            className="external-file-app__notice external-file-app__notice--error"
+            role="alert"
+          >
             {error}
           </div>
         )}
         {conflicted && (
-          <div className="external-file-app__notice" role="alert">
-            原文件已在其他程序中修改。
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void resolve('load-disk')}
-            >
-              重新载入整个文件
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void resolve('keep-local')}
-            >
-              保留当前内容
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void resolve('save-copy')}
-            >
-              另存副本
-            </button>
+          <div
+            className="external-file-app__notice external-file-app__notice--conflict"
+            role="alert"
+          >
+            <span className="external-file-app__notice-text">
+              {locale === 'zh'
+                ? '原文件已在其他程序中修改。'
+                : 'The original file changed in another app.'}
+            </span>
+            <div className="external-file-app__notice-actions">
+              <WorkspaceButton
+                type="button"
+                intent="secondary"
+                disabled={busy}
+                onClick={() => void resolve('load-disk')}
+              >
+                {locale === 'zh' ? '重新载入整个文件' : 'Reload entire file'}
+              </WorkspaceButton>
+              <WorkspaceButton
+                type="button"
+                intent="secondary"
+                disabled={busy}
+                onClick={() => void resolve('keep-local')}
+              >
+                {locale === 'zh' ? '保留当前内容' : 'Keep current content'}
+              </WorkspaceButton>
+              <WorkspaceButton
+                type="button"
+                intent="ghost"
+                disabled={busy}
+                onClick={() => void resolve('save-copy')}
+              >
+                {locale === 'zh' ? '另存副本' : 'Save a copy'}
+              </WorkspaceButton>
+            </div>
           </div>
         )}
         {state && state.files.size + state.documents.size > 1 && (
-          <nav aria-label="文件内页面">
+          <nav
+            className="external-file-app__pages"
+            aria-label={locale === 'zh' ? '文件内页面' : 'Pages in file'}
+          >
             {[...state.files.values(), ...state.documents.values()].map(
-              ({ file }) => (
-                <button
-                  type="button"
-                  key={workspaceFileId(file)}
-                  disabled={busy || state.mutationsPaused}
-                  aria-current={
-                    workspaceFileId(file) === activeId ? 'page' : undefined
-                  }
-                  onClick={() => chooseFile(workspaceFileId(file))}
-                >
-                  {file.format === 'verd-document'
+              ({ file }) => {
+                const pageId = workspaceFileId(file);
+                const active = pageId === activeId;
+                const label = workspaceFileDisplayName(
+                  (file.format === 'verd-document'
                     ? file.title
-                    : file.frame.name}
-                </button>
-              ),
+                    : file.frame.name) || pageId,
+                );
+                return (
+                  <WorkspaceButton
+                    type="button"
+                    key={pageId}
+                    intent={active ? 'secondary' : 'ghost'}
+                    className="external-file-app__page"
+                    title={label}
+                    disabled={busy || state.mutationsPaused}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => chooseFile(pageId)}
+                  >
+                    <span>{label}</span>
+                  </WorkspaceButton>
+                );
+              },
             )}
           </nav>
         )}
@@ -632,11 +931,20 @@ function ExternalFileEditor({
                     showSaveStatus={false}
                     value={entry.file.text}
                     title={entry.file.title}
-                    locale={inDialog ? locale : 'zh'}
+                    locale={embedded || inDialog ? locale : 'zh'}
                     readonly={busy || state.mutationsPaused}
                     history={history}
                     restore={restore}
                     onReady={onDocumentReady}
+                    onStartAgent={
+                      canUseAgent ? () => void startAgent() : undefined
+                    }
+                    onOptimize={
+                      canUseAgent
+                        ? (range) =>
+                            optimize(activeId, { kind: 'document', range })
+                        : undefined
+                    }
                     navigation={
                       navigation?.target.fileId === activeId
                         ? navigation
@@ -667,6 +975,27 @@ function ExternalFileEditor({
                 <VerdFrame
                   showSaveStatus={false}
                   instanceHost={instanceHost}
+                  suspended={!visible}
+                  onStartAgent={
+                    canUseAgent ? () => void startAgent() : undefined
+                  }
+                  onAgentSelection={
+                    canUseAgent
+                      ? (fileId, ids) => void startAgent(fileId, ids)
+                      : undefined
+                  }
+                  onOptimizeNodes={
+                    canUseAgent
+                      ? (fileId, ids) =>
+                          optimize(fileId, { kind: 'nodes', ids })
+                      : undefined
+                  }
+                  onOptimizeLayout={
+                    canUseAgent
+                      ? (fileId, selection) =>
+                          optimize(fileId, { kind: 'layout', selection })
+                      : undefined
+                  }
                   onExportNative={() => {
                     void resolve('save-copy');
                   }}
@@ -726,7 +1055,7 @@ function ExternalFileEditor({
                     scroll: previewScroll,
                     path: [activeId],
                     instance: 'external',
-                    active: true,
+                    active: visible,
                     history,
                     edit: (id, change) => {
                       const live = session.getState().documents.get(id)?.file;
@@ -748,7 +1077,7 @@ function ExternalFileEditor({
               '文件内容无法编辑'}
           </div>
         )}
-      </main>
+      </Container>
     </ExternalFileSurface>
   );
 }

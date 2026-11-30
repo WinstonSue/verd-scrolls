@@ -65,6 +65,69 @@ it('marks the active picker mode and keeps the list in its scroll container', as
   container.remove();
 });
 
+it('keeps the search when switching to canvas previews and applies only the relevant type filter', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const rows = [
+    {
+      frameId: 'chart',
+      name: 'Release flow',
+      path: 'flow.verd',
+      diagram: 'workflow',
+      referenceLabel: '',
+    },
+    {
+      frameId: 'matching-canvas',
+      name: 'Release dashboard',
+      path: 'dashboard.verd',
+      diagram: 'canvas',
+      referenceLabel: '',
+    },
+    {
+      frameId: 'unmatched-canvas',
+      name: 'Notes',
+      path: 'notes.verd',
+      diagram: 'canvas',
+      referenceLabel: '',
+    },
+  ] as const;
+  const render = (picker: 'chart' | 'preview') =>
+    act(async () =>
+      root.render(
+        <ChartLibrary
+          locale="en"
+          picker={picker}
+          query="Release"
+          diagram="workflow"
+          onOpen={vi.fn()}
+          rows={[...rows]}
+        />,
+      ),
+    );
+  try {
+    await render('chart');
+    const select = container.querySelector<HTMLSelectElement>('select')!;
+    expect([...select.options].map((option) => option.value)).not.toContain(
+      'canvas',
+    );
+    expect(container.textContent).toContain('Release flow');
+    expect(container.textContent).not.toContain('Release dashboard');
+
+    await render('preview');
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector<HTMLInputElement>('input')?.value).toBe(
+      'Release',
+    );
+    expect(container.textContent).toContain('Release dashboard');
+    expect(container.textContent).not.toContain('Release flow');
+    expect(container.textContent).not.toContain('Notes');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
 it('uses captured workspace actions for names, availability and execution instead of legacy callbacks', async () => {
   let paused = false,
     exists = true;
@@ -118,7 +181,7 @@ it('uses captured workspace actions for names, availability and execution instea
       ),
     );
     const button = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Action open',
+      (button) => button.textContent === 'Plan',
     )!;
     expect(button.disabled).toBe(false);
     await act(async () => button.click());

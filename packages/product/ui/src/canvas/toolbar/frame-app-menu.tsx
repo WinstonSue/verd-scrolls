@@ -22,6 +22,7 @@ import {
   useActionSource,
   type ActionSource,
 } from '@sue/board-react-actions';
+import { usePortalRoot } from '../../shared/components/portal-root';
 import { useI18n } from '../../i18n';
 
 export interface FrameAppMenuItem {
@@ -40,14 +41,17 @@ export function FrameAppMenu({
   buttonRef,
   onOpen,
   source,
+  testId = 'app-menu-trigger',
 }: {
   items: readonly FrameAppMenuItem[];
   source?: ActionSource;
   buttonRef: RefObject<HTMLButtonElement | null>;
-  onOpen(): void;
+  onOpen?(): void;
+  testId?: string;
 }) {
   const { t } = useI18n();
   useActionSource(source);
+  const portalRoot = usePortalRoot();
   items = items.map((item) => {
     const action = item.actionId
       ? source?.actions().find((action) => action.id === item.actionId)
@@ -72,7 +76,7 @@ export function FrameAppMenu({
     onOpenChange(next) {
       if (next) {
         setReturnFocus(true);
-        onOpen();
+        onOpen?.();
       }
       setOpen(next);
     },
@@ -112,7 +116,7 @@ export function FrameAppMenu({
       <FrameIconButton
         label={t('general.more')}
         icon={MoreHorizontal}
-        testId="app-menu-trigger"
+        testId={testId}
         hasPopup
         tooltipDisabled={open}
         onClick={() => {}}
@@ -125,7 +129,7 @@ export function FrameAppMenu({
         })}
       />
       {open && (
-        <FloatingPortal>
+        <FloatingPortal root={portalRoot}>
           <FloatingFocusManager
             context={context}
             modal={false}

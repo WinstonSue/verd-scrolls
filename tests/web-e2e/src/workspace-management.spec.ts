@@ -17,6 +17,13 @@ for (const appearance of ['light', 'dark'] as const) {
     await Promise.all([
       writeFile(path.join(localService.workspace, 'notes.txt'), 'notes'),
       writeFile(path.join(localService.workspace, 'Broken.verd'), '{'),
+      writeFile(
+        path.join(localService.workspace, 'Preview.png'),
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      ),
     ]);
     await page.addInitScript((mode) => {
       localStorage.setItem('verdboard.appearance', mode);
@@ -95,6 +102,17 @@ for (const appearance of ['light', 'dark'] as const) {
     await expect(hit).toHaveCSS('border-top-width', '0px');
     await page.keyboard.press('Escape');
     await expect(charts).toHaveAttribute('aria-current', 'page');
+
+    await search.click();
+    await dialog.getByRole('combobox').fill('Preview.png');
+    await dialog.getByRole('option', { name: /Preview\.png/ }).click();
+    const preview = page.getByRole('dialog', { name: 'Preview.png' });
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      preview.getByRole('button', { name: '关闭', exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
 
     await page.emulateMedia({ forcedColors: 'active' });
     await workspace.focus();
@@ -262,10 +280,14 @@ test('searches unsaved document text and selects the matching characters', async
   await expect(
     search.getByRole('button', { name: '全部', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await search.getByRole('button', { name: '正文', exact: true }).click();
+  const bodyScope = search.getByRole('button', { name: '正文', exact: true });
+  await bodyScope.click();
+  await expect(bodyScope).toBeFocused();
   const input = search.getByRole('combobox');
   await input.fill('知识管理');
   const hit = search.getByRole('option', { name: /知识管理/ });
+  await expect(search.getByRole('listbox').getByRole('group')).toHaveCount(1);
+  await expect(search.getByRole('status')).toHaveText('1 个文件');
   await expect(hit.locator('mark')).toHaveText('知识管理');
   await expect(hit.locator('mark')).not.toHaveCSS(
     'background-color',
@@ -278,6 +300,67 @@ test('searches unsaved document text and selects the matching characters', async
   await expect
     .poll(() => page.evaluate(() => window.getSelection()?.toString()))
     .toBe('知识管理');
+});
+
+test('groups hits in a closed document and opens the exact repeated fragment', async ({
+  page,
+  localService,
+}) => {
+  const heading = (text: string) => ({
+    type: 'heading',
+    attrs: { level: 2 },
+    content: [{ type: 'text', text }],
+  });
+  await writeFile(
+    path.join(localService.workspace, 'Search samples.verd-doc.json'),
+    JSON.stringify({
+      format: 'verd-document',
+      version: 1,
+      id: 'search-samples',
+      title: 'Search samples',
+      text: {
+        schemaVersion: 1,
+        id: 'search-samples',
+        kind: 'block',
+        align: 'left',
+        plainText: 'Marker first\nMarker second',
+        content: {
+          type: 'doc',
+          content: [
+            heading('Marker first'),
+            { type: 'blockMath', attrs: { latex: 'a+b' } },
+            heading('Marker second'),
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: '搜索', exact: true }).click();
+  const search = page.getByTestId('workspace-search-dialog');
+  const input = search.getByRole('combobox');
+  await input.fill('Marker');
+  const list = search.getByRole('listbox');
+  const group = list.getByRole('group', { name: 'Search samples' });
+  await expect(group).toHaveCount(1);
+  await expect(group.getByRole('option')).toHaveCount(3);
+  await expect(group.getByText('Search samples.verd-doc.json')).toHaveCount(1);
+  await expect(search.getByRole('status')).toHaveText('1 个文件');
+  await input.press('ArrowDown');
+  await expect(
+    group.getByRole('option', { name: /Marker second/ }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await input.press('Enter');
+  await expect(search).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const selection = window.getSelection();
+        if (selection?.toString() === 'Marker')
+          return selection.anchorNode?.parentElement?.textContent;
+      }),
+    )
+    .toBe('Marker second');
 });
 
 test('drags native files into folders and renames folders through the organizer', async ({
@@ -362,14 +445,12 @@ test('chart tabs remain siblings and title results show the path once', async ({
   await chart.hover();
   await expect(chart).not.toHaveCSS('background-color', idleFill);
   await chart.getByRole('button').first().click();
-  await expect(page.getByTestId('content-list-return')).toBeVisible({
-    timeout: 10000,
-  });
-  await page.getByTestId('content-list-return').click();
+  await expect(page.locator('.workspace-pane.is-active')).toBeVisible();
+  await expect(page.getByTestId('content-list-return')).toHaveCount(0);
+  await page.getByTestId('fixed-workspace-tab').click();
   await expect(
-    tabs.getByRole('button', { name: '图表', exact: true }),
+    tabs.getByRole('button', { name: '全部内容', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
-  await tabs.getByRole('button', { name: '全部内容', exact: true }).click();
   await expect(page.getByTestId('workspace-management-page')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+Shift+f');
   const search = page.getByTestId('workspace-search-dialog');
@@ -378,4 +459,65 @@ test('chart tabs remain siblings and title results show the path once', async ({
   await expect(result).toBeVisible();
   const filePath = await result.locator('small').textContent();
   expect((await result.textContent())?.split(filePath!).length).toBe(2);
+});
+
+test('management pages preserve a full-width main region and restore sidebar focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('file-tree-new').click();
+  await page.getByRole('menuitem', { name: '新建画布', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: '当前工作区' })
+    .getByRole('button', { name: '工作区', exact: true })
+    .click();
+  const views = page.getByRole('navigation', { name: '工作区视图' });
+  await views.getByRole('button', { name: '图表', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const open = page.getByRole('button', { name: '展开侧栏', exact: true });
+  const library = page.locator('.chart-library');
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  await expect(library.getByRole('combobox', { name: '类型' })).toBeInViewport({
+    ratio: 1,
+  });
+  const table = library.getByRole('region', { name: '图表列表' });
+  await expect
+    .poll(() => table.evaluate((node) => node.scrollWidth > node.clientWidth))
+    .toBe(true);
+  const before = (await library.boundingBox())!.width;
+  await open.press('Enter');
+  const drawer = page.getByRole('dialog', { name: '工作区侧栏' });
+  await expect(
+    drawer.getByRole('button', { name: '工作区', exact: true }),
+  ).toBeFocused();
+  expect((await library.boundingBox())!.width).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  await open.click();
+  await page
+    .locator('.management-drawer-backdrop')
+    .click({ position: { x: 375, y: 300 } });
+  await expect(open).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await page.setViewportSize({ width: 760, height: 844 });
+  const splitter = page.getByRole('separator', { name: '侧栏宽度' });
+  await expect(splitter).toHaveAttribute('aria-valuenow', '248');
+  await splitter.press('Shift+ArrowRight');
+  await expect(splitter).toHaveAttribute('aria-valuenow', '280');
+  await splitter.press('End');
+  await expect(splitter).toHaveAttribute('aria-valuenow', '360');
+  await splitter.press('Home');
+  await expect(splitter).toHaveAttribute('aria-valuenow', '220');
+  await page.reload();
+  await expect(splitter).toHaveAttribute('aria-valuenow', '220');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open.press('Enter');
+  await drawer.getByTitle('未命名画布.verd', { exact: true }).press('Enter');
+  await expect(drawer).toHaveCount(0);
+  await expect(
+    page.locator('.workspace-pane.is-active svg[data-surface="root"]'),
+  ).toBeFocused();
 });

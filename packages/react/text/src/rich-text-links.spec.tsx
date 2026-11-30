@@ -104,6 +104,62 @@ describe('rich text link activation', () => {
       host.remove();
     }
   });
+  it('shows the existing modifier instruction for an ordinary editing click', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const open = vi.fn();
+    const modifierRequired = vi.fn();
+    function Links({ readonly = false }: { readonly?: boolean }) {
+      return (
+        <div
+          {...useRichTextLinks({
+            locale: 'zh',
+            readonly,
+            onOpenLink: open,
+            onModifierRequired: modifierRequired,
+          })}
+        >
+          <a href="verd://file/target">Target</a>
+        </div>
+      );
+    }
+    try {
+      await act(async () => root.render(<Links />));
+      const anchor = host.querySelector('a')!;
+      const dispatch = (type: string, init: MouseEventInit = {}) =>
+        anchor.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, cancelable: true, ...init }),
+        );
+      dispatch('pointerover');
+      expect(anchor.title).toMatch(/^(⌘|Ctrl) \+ 单击打开链接$/);
+      dispatch('pointerdown');
+      dispatch('click', { detail: 1 });
+      expect(modifierRequired).toHaveBeenCalledExactlyOnceWith(anchor.title);
+      expect(open).not.toHaveBeenCalled();
+
+      dispatch('click', { detail: 0 });
+      dispatch('click', { detail: 1, altKey: true });
+      dispatch('click', { detail: 1, shiftKey: true });
+      dispatch('pointerdown', { clientX: 10 });
+      dispatch('pointermove', { clientX: 30 });
+      dispatch('click', { detail: 1, clientX: 30 });
+      expect(modifierRequired).toHaveBeenCalledTimes(1);
+      expect(open).not.toHaveBeenCalled();
+
+      dispatch('click', { detail: 1, ctrlKey: true });
+      expect(modifierRequired).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledExactlyOnceWith('verd://file/target');
+
+      await act(async () => root.render(<Links readonly />));
+      dispatch('click', { detail: 1 });
+      expect(modifierRequired).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
   it('opens a static canvas link on pointer release once and ignores drags', async () => {
     const host = document.createElement('div');
     document.body.append(host);

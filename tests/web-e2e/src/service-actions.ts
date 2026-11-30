@@ -17,10 +17,8 @@ export async function createLocalWorkspace(
   await dialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(page.getByTestId('workspace-menu-trigger')).toContainText(name);
   // Newly created filesystem workspaces begin empty.
-  await page
-    .locator('ylib-tabs')
-    .getByRole('button', { name: '新建画布', exact: true })
-    .click();
+  await page.getByTestId('file-tree-new').click();
+  await page.getByRole('menuitem', { name: '新建画布', exact: true }).click();
   await expect(
     page.locator('.workspace-pane.is-active [data-testid="verd-board"]'),
   ).toBeVisible();

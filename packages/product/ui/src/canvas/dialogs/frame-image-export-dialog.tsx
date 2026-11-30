@@ -1,7 +1,8 @@
 import type { BoardAppearance } from '@sue/board-core';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FrameImageOptions } from '@sue/board-react';
 import { useI18n } from '../../i18n';
+import { useWorkspaceNativeDialog } from '../../shared/components/workspace-dialog-focus';
 export function FrameImageExportDialog({
   hasSelection,
   themeBackground,
@@ -29,9 +30,7 @@ export function FrameImageExportDialog({
   );
   const [pending, setPending] = useState(false),
     [error, setError] = useState<string>();
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  useWorkspaceNativeDialog(dialog);
   const submit = async () => {
     const exportAppearance = colorMode === 'current' ? appearance : colorMode;
     const exportBackground =

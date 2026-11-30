@@ -11,7 +11,11 @@ import { useFrameTheme, frameThemeStyle } from './frame-theme';
 import { useFrameI18n } from './frame-i18n';
 import './frame-text-editor.scss';
 import { useContext } from 'react';
-import { LinkEditorHost, useRichTextLinks } from '@sue/board-react-text';
+import {
+  CascadingMenuItem,
+  LinkEditorHost,
+  useRichTextLinks,
+} from '@sue/board-react-text';
 import {
   FrameRichTextLinkContext,
   FrameRichTextLinkPolicyContext,
@@ -88,6 +92,9 @@ export function FrameTextEditor({
   const zh = language === 'zh';
   const [selectionVisible, setSelectionVisible] = useState(false);
   const [panel, setPanel] = useState<'link' | 'more' | null>(null);
+  const [formatMenu, setFormatMenu] = useState<'size' | 'alignment' | null>(
+    null,
+  );
   const composing = useRef(false);
   const selectedRange = useRef<Range | null>(null);
   const effectiveText = useMemo(
@@ -364,6 +371,15 @@ export function FrameTextEditor({
         if (event.key === 'Escape' && panel) {
           event.preventDefault();
           event.stopPropagation();
+          if (panel === 'more' && formatMenu) {
+            toolbarRef.current
+              ?.querySelector<HTMLElement>(
+                '.cascading-menu-trigger[aria-expanded=true]',
+              )
+              ?.focus({ preventScroll: true });
+            setFormatMenu(null);
+            return;
+          }
           setPanel(null);
           restoreSelection();
           controller?.focus('preserve');
@@ -444,6 +460,7 @@ export function FrameTextEditor({
             onKeyDown={(event) => {
               if (
                 !(event.target instanceof HTMLButtonElement) ||
+                !!event.target.closest('.frame-text-toolbar__panel') ||
                 !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
               )
                 return;
@@ -538,7 +555,10 @@ export function FrameTextEditor({
                 type="button"
                 aria-label={zh ? '更多文字格式' : 'More text formatting'}
                 aria-expanded={panel === 'more'}
-                onClick={() => setPanel(panel === 'more' ? null : 'more')}
+                onClick={() => {
+                  setFormatMenu(null);
+                  setPanel(panel === 'more' ? null : 'more');
+                }}
               >
                 <MoreHorizontal strokeWidth={1.75} size={16} />
               </button>
@@ -569,31 +589,36 @@ export function FrameTextEditor({
                     <Code strokeWidth={1.75} size={16} />
                   </button>
                 </div>
-                <label>
-                  {zh ? '字号' : 'Font size'}
-                  <select
-                    aria-label="Font size"
-                    disabled={!controller}
-                    value={String(
-                      controller?.getActiveMarks().fontSize ??
-                        style?.fontSize ??
-                        16,
-                    ).replace('px', '')}
-                    onChange={(event) => {
-                      restoreSelection();
-                      controller?.applyMark(
-                        'fontSize',
-                        Number(event.target.value),
-                      );
-                    }}
-                  >
-                    {[12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48].map(
-                      (size) => (
-                        <option key={size}>{size}</option>
-                      ),
-                    )}
-                  </select>
-                </label>
+                <CascadingMenuItem
+                  label={zh ? '字号' : 'Font size'}
+                  open={formatMenu === 'size'}
+                  disabled={!controller}
+                  onOpenChange={(open) => setFormatMenu(open ? 'size' : null)}
+                >
+                  {[12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={
+                        Number(
+                          String(
+                            controller?.getActiveMarks().fontSize ??
+                              style?.fontSize ??
+                              16,
+                          ).replace('px', ''),
+                        ) === size
+                      }
+                      onClick={() => {
+                        restoreSelection();
+                        controller?.applyMark('fontSize', size);
+                        setFormatMenu(null);
+                      }}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </CascadingMenuItem>
                 <label>
                   {zh ? '文字颜色' : 'Text color'}
                   <FrameColorInput
@@ -624,27 +649,39 @@ export function FrameTextEditor({
                     {zh ? '跟随主题' : 'Theme color'}
                   </button>
                 </label>
-                <label>
-                  {zh ? '对齐' : 'Align'}
-                  <select
-                    aria-label="Text alignment"
-                    disabled={!controller}
-                    value={
-                      controller?.getActiveAlign?.() ??
-                      effectiveText.align ??
-                      'center'
-                    }
-                    onChange={(event) => {
-                      restoreSelection();
-                      controller?.setAlign(event.target.value as Alignment);
-                      refresh((value) => value + 1);
-                    }}
-                  >
-                    <option value="left">{zh ? '左' : 'Left'}</option>
-                    <option value="center">{zh ? '中' : 'Center'}</option>
-                    <option value="right">{zh ? '右' : 'Right'}</option>
-                  </select>
-                </label>
+                <CascadingMenuItem
+                  label={zh ? '对齐' : 'Text alignment'}
+                  open={formatMenu === 'alignment'}
+                  disabled={!controller}
+                  onOpenChange={(open) =>
+                    setFormatMenu(open ? 'alignment' : null)
+                  }
+                >
+                  {[
+                    [Alignment.left, zh ? '左' : 'Left'],
+                    [Alignment.center, zh ? '中' : 'Center'],
+                    [Alignment.right, zh ? '右' : 'Right'],
+                  ].map(([alignment, label]) => (
+                    <button
+                      key={alignment}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={
+                        (controller?.getActiveAlign?.() ??
+                          effectiveText.align ??
+                          'center') === alignment
+                      }
+                      onClick={() => {
+                        restoreSelection();
+                        controller?.setAlign(alignment as Alignment);
+                        setFormatMenu(null);
+                        refresh((value) => value + 1);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </CascadingMenuItem>
               </div>
             )}
             {panel === 'link' && (

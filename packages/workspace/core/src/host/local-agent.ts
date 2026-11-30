@@ -20,7 +20,7 @@ export interface LocalAgentTask {
 }
 
 export type LocalOptimizationScope =
-  | { kind: 'document'; range?: { from: number; to: number } }
+  | { kind: 'document'; range: { from: number; to: number } }
   | { kind: 'nodes'; ids: string[] }
   | { kind: 'layout'; selection: { focus: string[]; ids: string[] } };
 

@@ -83,8 +83,20 @@ const quickCreate = (page: Page) =>
   page.getByRole('button', { name: /^(快速创建|Quick Create)$/ });
 const newQuickDocument = (page: Page) =>
   page.getByRole('button', { name: /^(新建文档|New document)$/ });
-const quickDocumentDialog = (page: Page) =>
-  page.getByRole('dialog', { name: /^(新建文档|New document)$/ });
+const quickTabs = (page: Page) => page.getByTestId('quick-file-tabs');
+const quickEditor = (page: Page) =>
+  quickTabs(page).locator('[data-testid="external-file-editor"]:visible');
+const quickTab = (page: Page, title: string) =>
+  quickTabs(page)
+    .getByRole('tab')
+    .filter({
+      has: page.getByText(title, { exact: true }),
+    });
+async function closeQuickTab(page: Page, title: string) {
+  const tab = quickTab(page, title);
+  await tab.hover();
+  await tab.locator('[part="close-button"]').click();
+}
 
 const nativeCanvas = (id: string) =>
   JSON.stringify({
@@ -161,13 +173,20 @@ test('keeps the tray after closing all windows and restores the product page', a
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(/^(父目录|Parent folder)$/)).toBeVisible();
     await dialog.getByRole('button', { name: /^(取消|Cancel)$/ }).click();
-    await expect(restored.getByTestId('quick-create-page')).toBeVisible();
+    await expect(quickTab(restored, '未命名思维导图')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(
-      restored.getByRole('button', {
-        name: '未命名思维导图.verd',
-        exact: true,
-      }),
+      quickEditor(restored).locator('[data-cell-kind="mind-root"]').first(),
     ).toBeVisible();
+    await quickCreate(restored).click();
+    await expect(restored.getByTestId('quick-create-page')).toBeVisible();
+    const mind = restored.getByRole('button', {
+      name: '未命名思维导图',
+      exact: true,
+    });
+    await expect(mind.locator('svg')).toHaveClass(/lucide-network/);
     await closeNativeWindow(application, restored);
     const closed = application.waitForEvent('close');
     await clickTrayMenu(application, 'tray-quit');
@@ -210,15 +229,13 @@ test('opens a lightweight file from workspace startup recovery', async () => {
       await readFile(source),
     );
     await quickCreate(page).click();
-    const [editor] = await Promise.all([
-      desktop.waitForEvent('window'),
-      page
-        .getByRole('button', { name: path.basename(source), exact: true })
-        .click(),
-    ]);
+    await page
+      .getByRole('button', { name: path.parse(source).name, exact: true })
+      .click();
     await expect(
-      editor.locator('[contenteditable="true"]').first(),
+      quickEditor(page).locator('[contenteditable="true"]').first(),
     ).toContainText('Opened during recovery');
+    expect(desktop.windows()).toEqual([page]);
   } finally {
     await desktop?.close();
     await rm(directory, { recursive: true, force: true });
@@ -413,6 +430,28 @@ test('creates and reopens editable files in the app-level quick edit directory',
       /management-collapsed/,
     );
     await quickCreate(workspacePage).click();
+    const pinnedQuick = workspacePage.getByTestId('fixed-quick-create-tab');
+    await expect(pinnedQuick).toBeVisible();
+    await expect(pinnedQuick).toHaveAttribute('aria-current', 'page');
+    const quickHeading = workspacePage
+      .getByTestId('quick-create-page')
+      .getByRole('heading', { level: 1 });
+    await quickHeading.hover();
+    const accent = await pinnedQuick.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--vm-primary)';
+      element.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(pinnedQuick.locator('svg')).toHaveCSS('stroke', accent);
+    await expect(pinnedQuick).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(pinnedQuick).toHaveCSS('box-shadow', 'none');
+    await pinnedQuick.hover();
+    await expect(
+      workspacePage.getByRole('tooltip', { name: '返回快速创建列表' }),
+    ).toBeVisible();
     await workspacePage
       .getByRole('button', {
         name: /^(在文件管理器中显示|Show in file manager)$/,
@@ -430,15 +469,13 @@ test('creates and reopens editable files in the app-level quick edit directory',
 
     const newDocument = newQuickDocument(workspacePage);
     await newDocument.click();
-    const document = quickDocumentDialog(workspacePage);
-    const closeDocument = document.getByRole('button', {
-      name: /^(关闭|Close)$/,
-    });
+    const document = quickEditor(workspacePage);
+    const closeDocument = () => closeQuickTab(workspacePage, '未命名文档 2');
     await expect(document).toBeInViewport({ ratio: 1 });
     expect(desktop.windows()).toEqual([workspacePage]);
-    await expect(
-      document.locator('.external-file-app__header strong'),
-    ).toHaveText('未命名文档 2.md');
+    await expect(document.getByTestId('inline-file-title')).toHaveText(
+      '未命名文档 2',
+    );
     const editor = document.locator('.tiptap');
     await expect(editor).toBeFocused();
     await workspacePage.evaluate(async () => {
@@ -453,13 +490,63 @@ test('creates and reopens editable files in the app-level quick edit directory',
       });
     });
     expect(desktop.windows()).toEqual([workspacePage]);
+    await expect(quickTabs(workspacePage).getByRole('tab')).toHaveCount(1);
     await expect(editor).toBeFocused();
     await workspacePage.keyboard.insertText('轻量编辑正文');
-    await workspacePage.keyboard.press('ControlOrMeta+s');
     await expect
       .poll(() => readFile(documentFile, 'utf8'))
       .toContain('轻量编辑正文');
     expect(await readFile(existing, 'utf8')).toBe('# Existing draft\n');
+    const quickMenu = document.getByTestId('quick-file-more');
+    await expect(
+      document.getByRole('button', { name: '保存', exact: true }),
+    ).toHaveCount(0);
+    await quickMenu.click();
+    const actions = workspacePage.getByRole('menu', {
+      name: '更多',
+      exact: true,
+    });
+    await expect(
+      actions.getByRole('menuitem', { name: '另存副本' }),
+    ).toBeEnabled();
+    await actions.getByRole('menuitem', { name: '保存', exact: true }).click();
+    await expect(actions).toHaveCount(0);
+    const copy = path.join(directory, 'Quick copy.md');
+    await desktop.evaluate(({ dialog }, destination) => {
+      dialog.showSaveDialog = async () => ({
+        canceled: false,
+        filePath: destination,
+      });
+    }, copy);
+    await quickMenu.click();
+    await actions
+      .getByRole('menuitem', { name: '另存副本', exact: true })
+      .click();
+    await expect
+      .poll(() => readFile(copy, 'utf8').catch(() => ''))
+      .toContain('轻量编辑正文');
+    await expect(editor).toContainText('轻量编辑正文');
+
+    await editor.press('End');
+    await editor.press('Enter');
+    await editor.evaluate((element) => {
+      const transfer = new DataTransfer();
+      transfer.setData('text/plain', '## Quick pasted heading');
+      element.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData: transfer,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await expect(
+      editor.getByRole('heading', { name: 'Quick pasted heading' }),
+    ).toBeVisible();
+    await expect
+      .poll(() => readFile(documentFile, 'utf8'))
+      .toContain('## Quick pasted heading');
+    await workspacePage.keyboard.press('ControlOrMeta+s');
 
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await editor.press('End');
@@ -478,7 +565,7 @@ test('creates and reopens editable files in the app-level quick edit directory',
     await insertion
       .getByRole('button', { name: '行内公式', exact: true })
       .click();
-    const formula = document.getByRole('dialog', { name: '编辑公式' });
+    const formula = workspacePage.getByRole('dialog', { name: '编辑公式' });
     await formula.getByLabel('LaTeX').fill('x^2');
     await formula.getByRole('button', { name: '确认' }).click();
     await expect(formula).toBeHidden();
@@ -494,7 +581,7 @@ test('creates and reopens editable files in the app-level quick edit directory',
         }),
       );
     });
-    const web = document.getByRole('dialog', { name: '插入网页' });
+    const web = workspacePage.getByRole('dialog', { name: '插入网页' });
     await web.getByLabel('标题', { exact: true }).fill('Saved reference');
     await web.getByRole('button', { name: '普通链接', exact: true }).click();
     await expect(
@@ -506,42 +593,45 @@ test('creates and reopens editable files in the app-level quick edit directory',
     await editor.press('Enter');
     await workspacePage.keyboard.insertText('关闭时保存');
     await expect(editor).toContainText('关闭时保存');
-    await closeDocument.click();
-    await expect(document.getByRole('alert')).toContainText(
-      '文件仍有未保存的修改或冲突',
-    );
+    await closeDocument();
+    await expect(
+      quickTabs(workspacePage)
+        .getByRole('alert')
+        .filter({ hasText: '文件仍有未保存的修改或冲突' }),
+    ).toBeVisible();
     await expect(editor).toContainText('关闭时保存');
     await chmod(documentFile, 0o600);
-    await closeDocument.click();
-    await expect(document).toBeHidden();
+    await closeDocument();
+    await expect(document).toHaveCount(0);
     await expect(newDocument).toBeFocused();
     expect(await readFile(documentFile, 'utf8')).toContain('关闭时保存');
     await expect(
       workspacePage.getByRole('button', {
-        name: '未命名文档 2.md',
+        name: '未命名文档 2',
         exact: true,
       }),
     ).toBeVisible();
 
-    const canvasWindow = desktop.waitForEvent('window');
     await workspacePage
       .getByRole('button', { name: /^(新建图|New diagram)$/ })
       .click();
     await workspacePage
       .getByRole('menuitem', { name: /^(白板|Whiteboard)$/ })
       .click();
-    const board = await canvasWindow;
-    const canvas = board.locator(
+    const board = workspacePage;
+    const canvas = quickEditor(board).locator(
       'svg[aria-label="Frame canvas"][data-surface="root"]',
     );
     const cells = (page: Page) =>
-      page.locator('svg[data-surface="root"] [data-cell-kind="geometry"]');
+      quickEditor(page).locator(
+        'svg[data-surface="root"] [data-cell-kind="geometry"]',
+      );
     await expect(canvas).toBeVisible();
+    expect(desktop.windows()).toEqual([workspacePage]);
     await board.getByRole('button', { name: /^(形状|Shape)$/ }).click();
     await board.getByTestId('shape-rectangle').click();
     await canvas.click({ position: { x: 180, y: 150 } });
     await expect(cells(board)).toHaveCount(1);
-    await board.keyboard.press('ControlOrMeta+s');
     await expect
       .poll(
         async () =>
@@ -550,6 +640,66 @@ test('creates and reopens editable files in the app-level quick edit directory',
       )
       .toBe(1);
 
+    await expect(pinnedQuick).not.toHaveAttribute('aria-current', 'page');
+    await pinnedQuick.click();
+    await expect(pinnedQuick).toHaveAttribute('aria-current', 'page');
+    await expect(quickTab(workspacePage, '未命名画布')).toBeVisible();
+    const openDocument = workspacePage.getByRole('button', {
+      name: '未命名文档 2',
+      exact: true,
+    });
+    await expect(openDocument.locator('svg')).toHaveClass(/lucide-file-text/);
+    const fileRow = workspacePage
+      .getByTestId('quick-create-page')
+      .getByRole('listitem')
+      .filter({ has: openDocument });
+    await expect(fileRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await openDocument.hover();
+    await expect(openDocument).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await expect(fileRow).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const rowFill = await fileRow.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    await fileRow.hover();
+    await expect(fileRow).toHaveCSS('background-color', rowFill);
+    await openDocument.click();
+    await expect(editor).toContainText('轻量编辑正文');
+    await expect(quickTabs(workspacePage).getByRole('tab')).toHaveCount(2);
+    await workspacePage
+      .locator('.file-tree-name[title="工作区画布.verd"]')
+      .click();
+    await expect(quickTabs(workspacePage)).toBeHidden();
+    await expect(
+      workspacePage.getByTestId('fixed-workspace-tab'),
+    ).toBeVisible();
+    await expect(
+      workspacePage.getByTestId('fixed-workspace-tab'),
+    ).not.toHaveAttribute('aria-current', 'page');
+    await workspacePage.getByTestId('fixed-workspace-tab').click();
+    await expect(
+      workspacePage.getByTestId('fixed-workspace-tab'),
+    ).toHaveAttribute('aria-current', 'page');
+    await quickCreate(workspacePage).click();
+    await quickTab(workspacePage, '未命名画布').click();
+    await expect(cells(board)).toHaveCount(1);
+    await closeQuickTab(workspacePage, '未命名画布');
+    await expect(quickTab(workspacePage, '未命名文档 2')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await quickCreate(workspacePage).click();
+    const whiteboard = workspacePage.getByRole('button', {
+      name: '未命名画布',
+      exact: true,
+    });
+    await expect(whiteboard.locator('svg')).toHaveClass(
+      /lucide-layout-template/,
+    );
+    await whiteboard.click();
+    await expect(cells(board)).toHaveCount(1);
     await expect(
       workspacePage.locator('.file-tree-name[title^="未命名"]'),
     ).toHaveCount(0);
@@ -565,12 +715,14 @@ test('creates and reopens editable files in the app-level quick edit directory',
     desktop = await electron.launch({
       args: [launcher, documentFile, canvasFile],
     });
-    await expect.poll(() => desktop!.windows().length).toBe(2);
-    const [reopenedDocument, reopenedCanvas] = desktop.windows();
-    await expect(
-      reopenedDocument.locator('[contenteditable="true"]').first(),
-    ).toContainText('轻量编辑正文');
-    await expect(cells(reopenedCanvas)).toHaveCount(1);
+    const reopened = await desktop.firstWindow();
+    await expect(quickTabs(reopened).getByRole('tab')).toHaveCount(2);
+    expect(desktop.windows()).toEqual([reopened]);
+    await expect(cells(reopened)).toHaveCount(1);
+    await quickTab(reopened, '未命名文档 2').click();
+    await expect(quickEditor(reopened).locator('.tiptap')).toContainText(
+      '轻量编辑正文',
+    );
   } finally {
     await chmod(documentFile, 0o600).catch(() => {});
     await desktop?.close();
@@ -578,7 +730,7 @@ test('creates and reopens editable files in the app-level quick edit directory',
   }
 });
 
-test('saves quick documents on Escape and when the main window closes', async () => {
+test('saves quick tabs, restores them after a window closes and clears them on quit', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-quick-close-'));
   let desktop: ElectronApplication | undefined;
   try {
@@ -597,27 +749,79 @@ test('saves quick documents on Escape and when the main window closes', async ()
     await quickCreate(page).click();
     const newDocument = newQuickDocument(page);
     await newDocument.click();
-    const document = quickDocumentDialog(page);
+    const document = quickEditor(page);
     const editor = document.locator('.tiptap');
     const quickEdit = path.join(userData, 'quick-edit');
     await expect(editor).toBeFocused();
-    await page.keyboard.insertText('按 Esc 时保存');
-    await expect(editor).toContainText('按 Esc 时保存');
-    await page.keyboard.press('Escape');
+    await page.keyboard.insertText('关闭标签时保存');
+    await expect(editor).toContainText('关闭标签时保存');
+    await closeQuickTab(page, '未命名文档');
     await expect(document).toBeHidden();
     await expect(newDocument).toBeFocused();
     expect(
       await readFile(path.join(quickEdit, '未命名文档.md'), 'utf8'),
-    ).toContain('按 Esc 时保存');
+    ).toContain('关闭标签时保存');
 
     await newDocument.click();
     await expect(editor).toBeFocused();
     await page.keyboard.insertText('主窗口关闭时保存');
     await expect(editor).toContainText('主窗口关闭时保存');
+    await quickCreate(page).click();
+    await page.getByRole('button', { name: '未命名文档', exact: true }).click();
+    await expect(quickTab(page, '未命名文档')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await quickTab(page, '未命名文档 2').click();
+    await expect(quickTab(page, '未命名文档 2')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await closeNativeWindow(desktop, page);
+    await rm(path.join(quickEdit, '未命名文档.md'));
     expect(
       await readFile(path.join(quickEdit, '未命名文档 2.md'), 'utf8'),
     ).toContain('主窗口关闭时保存');
+    const reopening = desktop.waitForEvent('window');
+    await clickFileMenu(desktop, 'show-primary-window');
+    const reopened = await reopening;
+    const restored = quickTab(reopened, '未命名文档 2');
+    await expect(restored).toHaveAttribute('aria-selected', 'true');
+    await expect(quickTabs(reopened).getByRole('tab')).toHaveCount(1);
+    await expect(quickEditor(reopened).locator('.tiptap')).toContainText(
+      '主窗口关闭时保存',
+    );
+    const otherCanvas = path.join(quickEdit, '另一张画布.verd.json');
+    await writeFile(otherCanvas, nativeCanvas('Quick canvas'));
+    await stubFilePicker(desktop, [otherCanvas]);
+    await quickEditor(reopened).getByTestId('inline-file-title').click();
+    await quickEditor(reopened)
+      .getByRole('textbox', { name: '文件名', exact: true })
+      .fill('改名草稿');
+    await clickFileMenu(desktop, 'open-file');
+    await expect(quickTab(reopened, '另一张画布')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(quickTab(reopened, '改名草稿')).toBeVisible();
+    await expect(
+      readFile(path.join(quickEdit, '改名草稿.md'), 'utf8'),
+    ).resolves.toContain('主窗口关闭时保存');
+    await quickEditor(reopened).getByTestId('inline-file-title').click();
+    await quickEditor(reopened)
+      .getByRole('textbox', { name: '文件名', exact: true })
+      .fill('退出前画布');
+    await desktop.close();
+    await expect(
+      readFile(path.join(quickEdit, '退出前画布.verd.json'), 'utf8'),
+    ).resolves.toContain('Quick canvas');
+    desktop = await electron.launch({ args: [launcher] });
+    const restarted = await desktop.firstWindow();
+    await expect(restarted.getByTestId('quick-create-page')).toBeVisible();
+    await expect(quickTabs(restarted).getByRole('tab')).toHaveCount(0);
+    await expect(
+      restarted.getByRole('button', { name: '改名草稿', exact: true }),
+    ).toBeVisible();
   } finally {
     await desktop?.close();
     await rm(directory, { recursive: true, force: true });
@@ -625,6 +829,7 @@ test('saves quick documents on Escape and when the main window closes', async ()
 });
 
 test('opens Markdown in its own editor, preserves untouched bytes and saves back across restart', async () => {
+  const info = test.info();
   const directory = await mkdtemp(
     path.join(tmpdir(), 'verd-external-markdown-'),
   );
@@ -650,13 +855,13 @@ test('opens Markdown in its own editor, preserves untouched bytes and saves back
     let page = await launch();
     const app = page.getByTestId('external-file-editor');
     const header = app.locator('.external-file-app__header');
-    const filename = header.locator('strong');
+    const filename = header.getByTestId('inline-file-title');
     const save = header.getByRole('button', { name: '保存', exact: true });
     const notice = app.locator('.external-file-app__notice');
     const content = app.locator('.document-page__content');
     const topHeading = content.getByRole('heading', { name: '原标题' });
     const endHeading = content.getByRole('heading', { name: '文档末尾' });
-    await expect(filename).toHaveText(path.basename(source));
+    await expect(filename).toHaveText(path.parse(source).name);
     await expect(header).toHaveCSS('display', 'flex');
     await expect(header).toHaveCSS('padding-inline-start', '16px');
     await expect(notice).toContainText('部分格式在保存为 Markdown 时会转换');
@@ -685,6 +890,24 @@ test('opens Markdown in its own editor, preserves untouched bytes and saves back
     expect(await readFile(source, 'utf8')).toBe(original);
     expect(await readdir(directory)).not.toContain('.verdscrolls');
     expect(await page.locator('.workspace-sidebar').count()).toBe(0);
+
+    await desktop!.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(800, 680),
+    );
+    await expect
+      .poll(() => page.evaluate(() => window.innerWidth))
+      .toBeLessThanOrEqual(800);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      const actions = header.getByRole('button');
+      for (const action of await actions.all())
+        await expect(action).toBeInViewport({ ratio: 1 });
+      await expect(header.getByRole('status')).toBeInViewport({ ratio: 1 });
+      await header.screenshot({
+        path: info.outputPath(`external-file-toolbar-${colorScheme}.png`),
+      });
+    }
+
     await desktop!.close();
     desktop = undefined;
     expect(await readFile(source, 'utf8')).toBe(original);
@@ -830,9 +1053,8 @@ test('keeps all windows and pending edits when one file fails to save during qui
     const original = (
       await Promise.all(
         pages.map(async (candidate) =>
-          (await candidate
-            .locator('.external-file-app__header strong')
-            .textContent()) === '只读.md'
+          (await candidate.getByTestId('inline-file-title').textContent()) ===
+          '只读'
             ? candidate
             : undefined,
         ),
@@ -929,8 +1151,10 @@ test('restores a single main window and manages recently opened independent file
     const source = path.join(directory, 'Draft.md');
     const renamed = path.join(directory, 'Renamed.md');
     const final = path.join(directory, 'Final.md');
+    const occupied = path.join(directory, 'Occupied.md');
     await writeDesktopLauncher(launcher, profile);
     await writeFile(source, '# Draft text\n');
+    await writeFile(occupied, '# Existing file\n');
     desktop = await electron.launch({ args: [launcher, source] });
     const editor = await desktop.firstWindow();
     const editorRoot = editor.getByTestId('external-file-editor');
@@ -942,39 +1166,87 @@ test('restores a single main window and manages recently opened independent file
     const main = await restored;
     await quickCreate(main).click();
     await expect(
-      main.getByRole('button', { name: 'Draft.md', exact: true }),
+      main.getByRole('button', { name: 'Draft', exact: true }),
     ).toBeVisible();
     await clickFileMenu(desktop, 'show-primary-window');
     expect(desktop.windows()).toHaveLength(2);
 
-    await editorRoot
-      .getByRole('button', { name: '重命名', exact: true })
-      .click();
-    const editorRename = editor.getByRole('dialog', { name: '重命名文件' });
-    await editorRename.getByRole('textbox').fill('Renamed');
-    await editorRename.getByRole('button', { name: '重命名' }).click();
+    const title = editorRoot.getByTestId('inline-file-title');
+    const editorRename = editorRoot.getByRole('textbox', {
+      name: '文件名',
+      exact: true,
+    });
+    await title.click();
+    await editorRename.fill('Discarded');
+    await editorRename.press('Escape');
+    await expect(title).toHaveText('Draft');
+    await title.click();
+    await editorRename.fill('Renamed');
+    await editorRename.press('Tab');
+    await expect(editorRoot.getByTestId('inline-file-title')).toHaveText(
+      'Renamed',
+    );
     await expect(
-      editorRoot.locator('.external-file-app__header strong'),
-    ).toHaveText('Renamed.md');
-    await expect(
-      main.getByRole('button', { name: 'Renamed.md', exact: true }),
+      main.getByRole('button', { name: 'Renamed', exact: true }),
     ).toBeVisible();
     await expect(readFile(renamed, 'utf8')).resolves.toBe('# Draft text\n');
 
-    await main
-      .getByRole('button', { name: '重命名 Renamed.md', exact: true })
-      .click();
+    const rename = main.getByRole('button', {
+      name: '重命名 Renamed',
+      exact: true,
+    });
+    const recentDocument = main.getByRole('button', {
+      name: 'Renamed',
+      exact: true,
+    });
+    await expect(recentDocument.locator('svg')).toHaveClass(/lucide-file-text/);
     const listRename = main.getByRole('dialog', { name: '重命名文件' });
-    await listRename.getByRole('textbox').fill('Final');
-    await listRename.getByRole('button', { name: '重命名' }).click();
-    await expect(
-      editorRoot.locator('.external-file-app__header strong'),
-    ).toHaveText('Final.md');
+    await rename.click();
+    await expect(listRename).toBeVisible();
+    await main.keyboard.press('Escape');
+    await expect(listRename).toBeHidden();
+    await expect(rename).toBeFocused();
+    await expect(rename).toHaveCSS('outline-style', 'none');
+    await expect(rename).toHaveCSS('box-shadow', 'none');
+    await rename.click();
+    await listRename.getByRole('button', { name: '关闭', exact: true }).click();
+    await expect(rename).toBeFocused();
+    await expect(rename).toHaveCSS('outline-style', 'none');
+    await recentDocument.focus();
+    await main.keyboard.press('Tab');
+    await expect(rename).toBeFocused();
+    await main.keyboard.press('Enter');
+    await expect(listRename).toBeVisible();
+    await main.keyboard.press('Escape');
+    await expect(listRename).toBeHidden();
+    await expect(rename).toBeFocused();
+    await expect(rename).toHaveCSS('outline-style', 'solid');
+    await rename.press('Enter');
+    const listName = listRename.getByRole('textbox', { name: '文件名' });
+    const confirmRename = listRename.getByRole('button', { name: '重命名' });
+    await expect(listName).toBeFocused();
+    await expect(listName).toHaveValue('Renamed');
+    await expect(listRename.getByText('文件名', { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(listRename.getByText('.md', { exact: true })).toHaveCount(0);
+    await listName.fill('Occupied');
+    await confirmRename.click();
+    await expect(listRename.getByRole('alert')).toContainText('同名文件已存在');
+    await expect(listName).toHaveValue('Occupied');
+    await expect(readFile(occupied, 'utf8')).resolves.toBe('# Existing file\n');
+    await expect(readFile(renamed, 'utf8')).resolves.toBe('# Draft text\n');
+    await listName.fill('Final');
+    await listName.press('Enter');
+    await expect(listRename).toBeHidden();
+    await expect(editorRoot.getByTestId('inline-file-title')).toHaveText(
+      'Final',
+    );
     await expect(readFile(final, 'utf8')).resolves.toBe('# Draft text\n');
-    await main.getByRole('button', { name: 'Final.md', exact: true }).click();
+    await main.getByRole('button', { name: 'Final', exact: true }).click();
     expect(desktop.windows()).toHaveLength(2);
     await main
-      .getByRole('button', { name: '移到废纸篓 Final.md', exact: true })
+      .getByRole('button', { name: '移到废纸篓 Final', exact: true })
       .click();
     await expect(main.getByRole('alert')).toContainText('文件正在编辑');
 
@@ -982,12 +1254,12 @@ test('restores a single main window and manages recently opened independent file
     desktop = await electron.launch({ args: [launcher] });
     const reopened = await desktop.firstWindow();
     const recent = reopened.getByRole('button', {
-      name: 'Final.md',
+      name: 'Final',
       exact: true,
     });
     await expect(recent).toBeVisible();
     await reopened
-      .getByRole('button', { name: '从最近记录移除 Final.md', exact: true })
+      .getByRole('button', { name: '从最近记录移除 Final', exact: true })
       .click();
     await expect(recent).toHaveCount(0);
     await expect(readFile(final, 'utf8')).resolves.toBe('# Draft text\n');
@@ -1155,7 +1427,7 @@ test('confirms managed and recent-file trash and keeps both listings on failure'
     await clickFileMenu(desktop, 'open-file');
     await closeNativeWindow(desktop, await opening);
     for (const filename of [managed, outside]) {
-      const name = path.basename(filename);
+      const name = path.parse(filename).name;
       const row = main.getByRole('button', { name, exact: true });
       const trash = main.getByRole('button', {
         name: `移到废纸篓 ${name}`,

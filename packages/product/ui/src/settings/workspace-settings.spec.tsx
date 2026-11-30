@@ -348,7 +348,24 @@ it('edits project description and reading entries while exposing AI readiness', 
   expect(props.onConfig).toHaveBeenCalledWith({
     project: { description: 'Project context' },
   });
-  await click(button('添加入口…'));
+  const addEntry = button('添加入口…');
+  await click(addEntry);
+  const entrySearch = container.querySelector<HTMLInputElement>(
+    '.settings-entry-picker input[type="search"]',
+  )!;
+  expect(document.activeElement).toBe(entrySearch);
+  await act(async () =>
+    entrySearch.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  expect(container.querySelector('.settings-entry-picker')).toBeNull();
+  expect(document.activeElement).toBe(addEntry);
+  await click(addEntry);
   await click(
     container.querySelector<HTMLButtonElement>(
       '.settings-entry-choices button',
@@ -380,11 +397,10 @@ it('searches shared metadata and focuses the selected field in the same dialog',
   expect(container.querySelectorAll('dialog')).toHaveLength(1);
 });
 
-it('keeps personal preferences editable in readonly workspaces and exposes save retry', async () => {
-  const retry = vi.fn();
+it('keeps personal preferences editable in readonly workspaces without showing a background save error', async () => {
   await setup({
     readonly: true,
-    persistence: { status: 'error', error: 'Disk unavailable', onRetry: retry },
+    persistence: { status: 'error', error: 'Disk unavailable' },
   });
   expect(
     testId<HTMLInputElement>('workspace-settings-name').matches(':disabled'),
@@ -395,11 +411,7 @@ it('keeps personal preferences editable in readonly workspaces and exposes save 
     )!.disabled,
   ).toBe(true);
   expect(button('添加入口…').disabled).toBe(true);
-  expect(testId('settings-workspace-save').textContent).toContain(
-    'Disk unavailable',
-  );
-  await click(button('重试保存'));
-  expect(retry).toHaveBeenCalledOnce();
+  expect(container.textContent).not.toContain('Disk unavailable');
   await click(testId('settings-nav-personal.general'));
   expect(
     testId<HTMLInputElement>('settings-language').matches(':disabled'),
@@ -448,10 +460,12 @@ it('shows inherited workspace defaults and supports reset without changing perso
   expect(props.onConfig).toHaveBeenCalledWith({ mindDefaultWidth: undefined });
 });
 
-it('surfaces asynchronous configuration rejection inside the settings dialog', async () => {
-  await setup({
-    onConfig: async () => ({ status: 'rejected', message: 'Write failed' }),
-  });
+it('surfaces a rejected configuration write and retries the same settings patch', async () => {
+  const onConfig = vi
+    .fn<WorkspaceSettingsProps['onConfig']>()
+    .mockResolvedValueOnce({ status: 'rejected', message: 'Write failed' })
+    .mockResolvedValueOnce({ status: 'accepted' });
+  await setup({ onConfig });
   await act(async () => {
     const input = testId<HTMLInputElement>('workspace-settings-name');
     Object.getOwnPropertyDescriptor(
@@ -465,9 +479,18 @@ it('surfaces asynchronous configuration rejection inside the settings dialog', a
       new FocusEvent('focusout', { bubbles: true }),
     ),
   );
-  expect(testId('workspace-settings-page').textContent).toContain(
-    'Write failed',
+  const feedback = testId('settings-workspace-save');
+  expect(feedback.textContent).toContain('Write failed');
+  await click(
+    [...feedback.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent === '重试保存',
+    )!,
   );
+  expect(onConfig.mock.calls).toEqual([
+    [{ name: 'Draft' }],
+    [{ name: 'Draft' }],
+  ]);
+  expect(feedback.textContent).toContain('已保存');
 });
 
 it('uses a page heading, flat sections and localized built-in version metadata', async () => {

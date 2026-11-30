@@ -154,6 +154,7 @@ export function FrameSelectionText({
   controller?: FrameCanvasController | null;
 }) {
   const { language } = useI18n();
+  const zh = language === 'zh';
   const theme = useFrameTheme();
   const linkEditor = useContext(LinkEditorHost);
   const [link, setLink] = useState('');
@@ -277,12 +278,16 @@ export function FrameSelectionText({
       <div
         className="frame-property-icons"
         role="toolbar"
-        aria-label="Selection text formatting"
+        aria-label={zh ? '选区文字格式' : 'Selection text formatting'}
       >
         {marks.map((mark, at) => (
           <button
             key={mark}
-            aria-label={`Selection ${mark}`}
+            aria-label={
+              zh
+                ? ['选区粗体', '选区斜体', '选区下划线', '选区删除线'][at]
+                : `Selection ${mark}`
+            }
             title={
               language === 'zh'
                 ? ['粗体', '斜体', '下划线', '删除线'][at]
@@ -305,7 +310,7 @@ export function FrameSelectionText({
             key: 'Selection font size',
             editor: 'select',
             props: {
-              'aria-label': 'Selection font size',
+              'aria-label': zh ? '选区字号' : 'Selection font size',
               children: (
                 <>
                   <option value="" disabled>
@@ -327,7 +332,7 @@ export function FrameSelectionText({
       <label>
         {language === 'zh' ? '文字颜色' : 'Text color'}
         <FrameColorInput
-          aria-label="Selection text color"
+          aria-label={zh ? '选区文字颜色' : 'Selection text color'}
           disabled={disabled}
           data-mixed={common('color') === '' || undefined}
           title={
@@ -346,7 +351,9 @@ export function FrameSelectionText({
         />
         <button
           type="button"
-          aria-label="Reset selection text color to theme"
+          aria-label={
+            zh ? '恢复选区主题文字颜色' : 'Reset selection text color to theme'
+          }
           disabled={disabled}
           onClick={() => change({ color: null })}
         >
@@ -360,7 +367,7 @@ export function FrameSelectionText({
             key: 'Selection text alignment',
             editor: 'select',
             props: {
-              'aria-label': 'Selection text alignment',
+              'aria-label': zh ? '选区文字对齐' : 'Selection text alignment',
               children: (
                 <>
                   <option value="" disabled>
@@ -404,7 +411,10 @@ export function FrameSelectionText({
               field={{
                 key: 'Selection link URL',
                 editor: 'input',
-                props: { 'aria-label': 'Selection link URL', type: 'url' },
+                props: {
+                  'aria-label': zh ? '选区链接地址' : 'Selection link URL',
+                  type: 'url',
+                },
               }}
               value={link}
               onCommit={(value) => setLink(value)}
@@ -412,13 +422,13 @@ export function FrameSelectionText({
           </label>
           <div>
             <button
-              aria-label="Apply selection link"
+              aria-label={zh ? '设置选区链接' : 'Apply selection link'}
               onClick={() => change({ href: link || null })}
             >
               {language === 'zh' ? '设置链接' : 'Apply link'}
             </button>
             <button
-              aria-label="Remove selection link"
+              aria-label={zh ? '移除选区链接' : 'Remove selection link'}
               onClick={() => change({ href: null })}
             >
               {language === 'zh' ? '移除链接' : 'Remove link'}

@@ -2,8 +2,8 @@ import { useMemo, useEffect, useState } from 'react';
 import {
   WorkspaceApp,
   ExternalFileApp,
-  type ExternalFileActions,
   type ExternalFileBinding,
+  type QuickFileTabsHost,
   type ProductNavigationHost,
   type WorkspaceHost,
   createDesktopWorkspaceHost,
@@ -12,59 +12,63 @@ import {
 } from '@sue/verd-board-app';
 import { storage } from '../storage';
 
-function DesktopFileEditor({
-  binding,
-  onDialogClosed,
-}: {
-  binding: ExternalFileBinding;
-  onDialogClosed?(): void;
-}) {
+function fileHost(binding: ExternalFileBinding): WorkspaceHost {
   const files = window.electronAPI.files;
+  return {
+    ...files.host,
+    storageKind: 'filesystem',
+    capabilities: {
+      pickWorkspace: false,
+      openBuiltinWorkspace: false,
+      openPatternWorkspace: false,
+    },
+    readGlobalConfig: async () => ({ version: 0, value: {} }),
+    writeGlobalConfig: async () => {
+      throw new Error('独立文件不提供全局设置');
+    },
+    openWorkspace: async () => binding.handle,
+    onShutdown: window.electronAPI.onShutdown,
+  };
+}
+
+function fileAgent(
+  binding: ExternalFileBinding,
+): ReturnType<QuickFileTabsHost['editor']>['agent'] {
+  const { files, localAgent } = window.electronAPI;
+  return {
+    request: (handle, request) => files.agent.request(handle.key, request),
+    openHandoff: (url) => files.agent.openHandoff(binding.handle.key, url),
+    chooseExecutable: localAgent.chooseExecutable,
+  };
+}
+
+function quickFileEditor(
+  binding: ExternalFileBinding,
+): ReturnType<QuickFileTabsHost['editor']> {
+  const { files } = window.electronAPI;
   const key = binding.handle.key;
-  const host = useMemo<WorkspaceHost>(
-    () => ({
-      ...files.host,
-      storageKind: 'filesystem',
-      capabilities: {
-        pickWorkspace: false,
-        openBuiltinWorkspace: false,
-        openPatternWorkspace: false,
-      },
-      readGlobalConfig: async () => ({ version: 0, value: {} }),
-      writeGlobalConfig: async () => {
-        throw new Error('独立文件不提供全局设置');
-      },
-      openWorkspace: async () => binding.handle,
-      onShutdown: window.electronAPI.onShutdown,
-    }),
-    [binding, files],
-  );
-  const inDialog = !!onDialogClosed;
-  const actions = useMemo<ExternalFileActions>(
-    () =>
-      inDialog
-        ? {
-            rename: (stem) => files.rename(stem, key),
-            warnings: () => files.warnings(key),
-            readImage: (href) => files.readImage(href, key),
-            openLink: (href) => files.openLink(href, key),
-            resolve: (action, local) => files.resolve(action, local, key),
-          }
-        : files,
-    [files, inDialog, key],
-  );
+  return {
+    host: fileHost(binding),
+    actions: {
+      rename: (stem) => files.rename(stem, key),
+      warnings: () => files.warnings(key),
+      readImage: (href) => files.readImage(href, key),
+      openLink: (href) => files.openLink(href, key),
+      resolve: (action, local) => files.resolve(action, local, key),
+    },
+    agent: fileAgent(binding),
+  };
+}
+
+function DesktopFileEditor({ binding }: { binding: ExternalFileBinding }) {
+  const host = useMemo(() => fileHost(binding), [binding]);
+  const agent = useMemo(() => fileAgent(binding), [binding]);
   return (
     <ExternalFileApp
       host={host}
       binding={binding}
-      actions={actions}
-      closeDialog={
-        onDialogClosed &&
-        (async () => {
-          await files.releaseQuickDocument(key);
-          onDialogClosed();
-        })
-      }
+      actions={window.electronAPI.files}
+      agent={agent}
     />
   );
 }
@@ -73,7 +77,6 @@ export function App() {
   const [binding, setBinding] = useState<
     ExternalFileBinding | null | undefined
   >();
-  const [quickDocument, setQuickDocument] = useState<ExternalFileBinding>();
   const [error, setError] = useState('');
   useEffect(() => {
     void window.electronAPI.files
@@ -82,19 +85,9 @@ export function App() {
   }, []);
   const productNavigation = useMemo<ProductNavigationHost>(() => {
     const files = window.electronAPI.files;
-    const quickFiles = files.product.quickFiles;
-    if (!quickFiles) return files.product;
     return {
       ...files.product,
-      quickFiles: {
-        ...quickFiles,
-        async createQuickFile(kind) {
-          if (kind !== 'document') return quickFiles.createQuickFile(kind);
-          const document = await files.createQuickDocument();
-          setQuickDocument(document);
-          return document.displayName;
-        },
-      },
+      quickFileTabs: { ...files.quickTabs, editor: quickFileEditor },
     };
   }, []);
   const host = useMemo(() => createDesktopWorkspaceHost(), []);
@@ -114,27 +107,18 @@ export function App() {
   if (binding === undefined) return null;
   if (binding) return <DesktopFileEditor binding={binding} />;
   return (
-    <>
-      <WorkspaceApp
-        host={host}
-        localAgent={window.electronAPI.localAgent}
-        onSetDefaultFileApplications={window.electronAPI.files.setDefaults}
-        subscribeOpenFile={window.electronAPI.files.onOpenWorkspaceFile}
-        productNavigation={productNavigation}
-        allowWorkspaceSwitching
-        importLegacy={async () => {
-          if (!(await legacyAdapter.listKeys()).length) return null;
-          return migrateLegacyCellWorkspace(legacyAdapter);
-        }}
-      />
-      {quickDocument && (
-        <DesktopFileEditor
-          key={quickDocument.handle.key}
-          binding={quickDocument}
-          onDialogClosed={() => setQuickDocument(undefined)}
-        />
-      )}
-    </>
+    <WorkspaceApp
+      host={host}
+      localAgent={window.electronAPI.localAgent}
+      onSetDefaultFileApplications={window.electronAPI.files.setDefaults}
+      subscribeOpenFile={window.electronAPI.files.onOpenWorkspaceFile}
+      productNavigation={productNavigation}
+      allowWorkspaceSwitching
+      importLegacy={async () => {
+        if (!(await legacyAdapter.listKeys()).length) return null;
+        return migrateLegacyCellWorkspace(legacyAdapter);
+      }}
+    />
   );
 }
 

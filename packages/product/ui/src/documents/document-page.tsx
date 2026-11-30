@@ -1,5 +1,5 @@
-import { Bot, Sparkles } from 'lucide-react';
-import { WorkspaceButton } from '../shared/workspace-design';
+import { Bot, ClipboardPaste } from 'lucide-react';
+import { IconButton } from '../shared/components/icon-button';
 import {
   agentLaunchLabel,
   aiOptimizeLabel,
@@ -12,13 +12,25 @@ export {
   DocumentSaveStatus,
   type DocumentSaveState,
 } from '../shared/save-status';
+import { VmDialog } from '../shared/components/vm-dialog';
+import {
+  WorkspaceAlert,
+  WorkspaceButton,
+  WorkspaceTextArea,
+} from '../shared/workspace-design';
 import { DocumentFindBar } from './document-find-bar';
+import {
+  DocumentFramePicker,
+  type DocumentFrameChoice,
+} from './document-frame-picker';
 import { DocumentToolbarMenu } from './document-toolbar-menu';
+import { flushSync } from 'react-dom';
 import React, {
   useCallback,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -94,7 +106,7 @@ export interface DocumentPageProps {
   linkChoices?: readonly WorkspaceLinkChoice[];
   onCreateFolderLink?(path: string): Promise<string>;
   onPreviewLink?(href: string): void;
-  frameChoices?: readonly { frameId: string; title: string; path: string }[];
+  frameChoices?: readonly DocumentFrameChoice[];
   renderFrameReference?: import('@sue/board-react-text').DocumentFrameReferenceRenderer;
   value: BoardTextDocument;
   title: string;
@@ -104,7 +116,7 @@ export interface DocumentPageProps {
   showSaveStatus?: boolean;
   onPresent?(): void | Promise<ActionResult>;
   onStartAgent?(): void;
-  onOptimize?(): void;
+  onOptimize?(range: { from: number; to: number }): void;
   history?: DocumentHistoryAdapter;
   restore?: { revision: number; selection?: DocumentSelection };
   onChange: import('@sue/board-react-text').DocumentEditorProps['onChange'];
@@ -145,6 +157,7 @@ export interface DocumentPageProps {
 const managedEditorFocus = { autoFocus: false };
 
 const menuIcons: Record<string, LucideIcon> = {
+  'paste-markdown': ClipboardPaste,
   undo: Undo2,
   redo: Redo2,
   'command-palette': Keyboard,
@@ -219,6 +232,7 @@ const labels = {
     headerCol: '表头列',
     imageTooLarge: '图片超过 10 MiB 上限',
     imageReadFailed: '图片读取失败',
+    frameInsertionFailed: '编辑位置已变化，请重新插入图表',
   },
   en: {
     untitled: 'Untitled document',
@@ -277,6 +291,8 @@ const labels = {
     headerCol: 'Header column',
     imageTooLarge: 'Image exceeds the 10 MiB limit',
     imageReadFailed: 'Failed to read the image',
+    frameInsertionFailed:
+      'The insertion point changed. Insert the canvas again.',
   },
 };
 
@@ -287,6 +303,17 @@ const IMAGE_TYPES = new Set([
   'image/webp',
   'image/gif',
 ]);
+const OUTLINE_MIN_WIDTH = 720;
+
+interface FramePickerRequest {
+  action: BoundAction;
+  controller: DocumentEditorController;
+  documentId: string;
+  opener: HTMLElement | null;
+  isCurrent?: () => boolean;
+  abort: AbortController;
+  submitting: boolean;
+}
 
 function ToolbarButton({
   title,
@@ -351,7 +378,6 @@ export function DocumentPage(props: DocumentPageProps) {
 }
 
 function DocumentPageContent({
-  selectionAction,
   value,
   title,
   readonly = false,
@@ -361,6 +387,7 @@ function DocumentPageContent({
   onPresent,
   onStartAgent,
   onOptimize,
+  selectionAction,
   history,
   restore,
   compact = false,
@@ -405,13 +432,37 @@ function DocumentPageContent({
   const [controller, setController] = useState<DocumentEditorController | null>(
     null,
   );
-  const [tocOpen, setTocOpen] = useState(!compact);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const tocListRef = useRef<HTMLDivElement>(null);
+  const tocToggleRef = useRef<HTMLButtonElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const [tocPreference, setTocPreference] = useState<{
+    documentId: string;
+    open: boolean;
+  } | null>(null);
+  const [currentHeading, setCurrentHeading] = useState<number | undefined>();
+  const explicitHeading = useRef<number | undefined>(undefined);
+  const explicitTocOpen =
+    tocPreference?.documentId === value.id ? tocPreference.open : undefined;
+  const tocOpen = explicitTocOpen ?? (!compact && !narrow);
   const tocId = useId();
   const [findOpen, setFindOpen] = useState<false | 'find' | 'replace'>(false);
-  const [frameQuery, setFrameQuery] = useState('');
   const linkHost = useContext(LinkEditorHost);
   const [notice, setNotice] = useState<string | null>(null);
-  const [framePickerOpen, setFramePickerOpen] = useState(false);
+  const [linkHint, setLinkHint] = useState<string | null>(null);
+  const [framePickerState, setFramePickerState] = useState<
+    'closed' | 'open' | 'submitting'
+  >('closed');
+  const framePickerRequest = useRef<FramePickerRequest | null>(null);
+  const framePickerFromMenu = useRef(false);
+  const hasFrameChoices = !!frameChoices;
+  const framePickerOpen =
+    hasFrameChoices &&
+    !readonly &&
+    framePickerState !== 'closed' &&
+    framePickerRequest.current?.documentId === value.id &&
+    framePickerRequest.current.controller === controller;
   const findInputRef = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<DocumentEditorController | null>(null);
   const lastNavigationRef = useRef<number | null>(null);
@@ -433,6 +484,142 @@ function DocumentPageContent({
       charCount: controller?.getCharacterCount() ?? 0,
     };
   }, [controller, controllerRevision]);
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () => {
+      const width = body.getBoundingClientRect().width;
+      if (width <= 0) {
+        // The host can retain the editor while hiding its pane. Release the
+        // native modal so it cannot leave the newly active pane inert.
+        const request = framePickerRequest.current;
+        if (request) {
+          request.abort.abort();
+          framePickerRequest.current = null;
+          setFramePickerState('closed');
+        }
+        return;
+      }
+      const nextNarrow = width < OUTLINE_MIN_WIDTH;
+      if (
+        nextNarrow &&
+        explicitTocOpen === undefined &&
+        tocListRef.current?.contains(body.ownerDocument.activeElement)
+      )
+        tocToggleRef.current?.focus({ preventScroll: true });
+      setNarrow(nextNarrow);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [explicitTocOpen]);
+
+  useEffect(() => {
+    setTocPreference(null);
+    setCurrentHeading(undefined);
+    explicitHeading.current = undefined;
+    setNotice(null);
+    setLinkHint(null);
+  }, [value.id]);
+
+  useLayoutEffect(() => {
+    setFramePickerState('closed');
+    return () => {
+      framePickerRequest.current?.abort.abort();
+      framePickerRequest.current = null;
+    };
+  }, [value.id, readonly, controller, hasFrameChoices]);
+
+  useEffect(() => {
+    if (!linkHint) return;
+    const timeout = setTimeout(() => setLinkHint(null), 3000);
+    return () => clearTimeout(timeout);
+  }, [linkHint]);
+
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!tocOpen || !content || !controller?.getHeadingElement) return;
+    let pendingFrame: number | undefined;
+    const updateFromScroll = () => {
+      pendingFrame = undefined;
+      const bounds = content.getBoundingClientRect();
+      if (!bounds.height) return;
+      let preceding: number | undefined;
+      let visible: number | undefined;
+      let selectedVisible = false;
+      for (const heading of headings) {
+        const element = controller.getHeadingElement?.(heading.pos);
+        if (
+          !element ||
+          !content.contains(element) ||
+          !element.getClientRects().length
+        )
+          continue;
+        const { top, bottom } = element.getBoundingClientRect();
+        if (explicitHeading.current === heading.pos)
+          selectedVisible = top < bounds.bottom && bottom > bounds.top;
+        if (top <= bounds.top + 8) preceding = heading.pos;
+        else if (top < bounds.bottom) visible ??= heading.pos;
+      }
+      // The scrollbar cannot place a short final section at the top.
+      if (
+        selectedVisible &&
+        content.scrollHeight - content.clientHeight - content.scrollTop <= 2
+      ) {
+        setCurrentHeading(explicitHeading.current);
+      } else {
+        explicitHeading.current = undefined;
+        setCurrentHeading(preceding ?? visible);
+      }
+    };
+    const schedule = () => {
+      pendingFrame ??= requestAnimationFrame(updateFromScroll);
+    };
+    updateFromScroll();
+    content.addEventListener('scroll', schedule, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(schedule);
+    observer?.observe(content);
+    const editor = content.querySelector('.board-document-editor');
+    if (editor) observer?.observe(editor);
+    return () => {
+      if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame);
+      content.removeEventListener('scroll', schedule);
+      observer?.disconnect();
+    };
+  }, [controller, headings, tocOpen]);
+
+  useEffect(() => {
+    const content = contentRef.current;
+    const editor = content?.querySelector('.board-document-editor .tiptap');
+    if (
+      readonly ||
+      !tocOpen ||
+      !controller ||
+      !editor ||
+      content?.ownerDocument.activeElement !== editor
+    )
+      return;
+    const caret = controller.getSelection()?.from;
+    if (caret === undefined) return;
+    let current: number | undefined;
+    for (let index = headings.length - 1; index >= 0; index--) {
+      const { pos } = headings[index];
+      if (
+        pos < caret &&
+        controller.getHeadingElement?.(pos)?.getClientRects().length
+      ) {
+        current = pos;
+        break;
+      }
+    }
+    setCurrentHeading(current);
+  }, [controller, controllerRevision, headings, readonly, tocOpen]);
 
   const ready = useCallback(
     (ctl: DocumentEditorController | null) => {
@@ -495,8 +682,8 @@ function DocumentPageContent({
       }
       if (navigation?.searchMatch) {
         const match = navigation.searchMatch;
-        const fresh =
-          JSON.stringify(controller.getDocument().content) === match.revision;
+        // The index reads the workspace body before editor schema defaults are applied.
+        const fresh = JSON.stringify(value.content) === match.revision;
         const found = fresh
           ? controller.find(match.term, { caseSensitive: false })
           : [];
@@ -608,6 +795,80 @@ function DocumentPageContent({
     controllerRef.current?.focus();
   };
 
+  const openFramePicker = (action: BoundAction) => {
+    if (readonly || !controller || framePickerRequest.current) return;
+    const isCurrent = captureInsertionScope?.();
+    if (isCurrent?.() === false) return;
+    const active = bodyRef.current?.ownerDocument.activeElement;
+    framePickerRequest.current = {
+      action,
+      controller,
+      documentId: value.id,
+      opener:
+        framePickerFromMenu.current ||
+        !(active instanceof HTMLElement) ||
+        !bodyRef.current?.contains(active)
+          ? commandButton.current
+          : active,
+      isCurrent,
+      abort: new AbortController(),
+      submitting: false,
+    };
+    setFramePickerState('open');
+  };
+
+  const finishFramePicker = (
+    request: FramePickerRequest,
+    focus?: 'opener' | 'editor',
+  ) => {
+    if (request !== framePickerRequest.current) return;
+    framePickerRequest.current = null;
+    flushSync(() => setFramePickerState('closed'));
+    if (request.isCurrent?.() === false || !focus) return;
+    if (focus === 'opener' && request.opener?.isConnected)
+      request.opener.focus({ preventScroll: true });
+    else if (focus === 'opener' && commandButton.current)
+      commandButton.current.focus({ preventScroll: true });
+    else request.controller.focus('preserve');
+  };
+
+  const dismissFramePicker = () => {
+    const request = framePickerRequest.current;
+    if (!request || request.submitting) return;
+    request.abort.abort();
+    finishFramePicker(request, 'opener');
+  };
+
+  const insertPickedFrame = async (frameId: string) => {
+    const request = framePickerRequest.current;
+    if (!request || request.submitting) return;
+    if (request.isCurrent?.() === false) {
+      request.abort.abort();
+      finishFramePicker(request);
+      return;
+    }
+    request.submitting = true;
+    setFramePickerState('submitting');
+    let completed = false;
+    try {
+      const result = await request.action.execute(frameId, {
+        source: 'toolbar',
+        signal: request.abort.signal,
+      });
+      completed = result.status === 'completed' || result.status === 'noop';
+    } catch {
+      // Report a rejected insertion without leaving its picker open.
+    }
+    if (request.abort.signal.aborted || request !== framePickerRequest.current)
+      return;
+    if (request.isCurrent?.() === false) {
+      finishFramePicker(request);
+      return;
+    }
+    finishFramePicker(request, completed ? 'editor' : 'opener');
+    if (!completed) setNotice(t.frameInsertionFailed);
+  };
+
   // ------- link / image -------
   const pickImage = async (file: File) => {
     if (!IMAGE_TYPES.has(file.type)) return null;
@@ -628,7 +889,12 @@ function DocumentPageContent({
   };
 
   const pageKeyDown = (event: React.KeyboardEvent) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (
+      framePickerOpen ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing
+    )
+      return;
     const resolved = resolveActionShortcut(pageActions.actions(), event);
     if (
       resolved.status === 'matched' &&
@@ -644,10 +910,6 @@ function DocumentPageContent({
       closeFind();
       return;
     }
-    if (event.key === 'Escape' && framePickerOpen) {
-      event.preventDefault();
-      setFramePickerOpen(false);
-    }
   };
 
   const linkEvents = useRichTextLinks({
@@ -655,10 +917,10 @@ function DocumentPageContent({
     locale,
     readonly,
     onOpenLink,
+    onModifierRequired: setLinkHint,
   });
 
   const scopeRef = useRef<ActionScopeValue | null>(null);
-  const frameAction = useRef<BoundAction | null>(null);
   const actionOptions = useRef({
     value,
     readonly,
@@ -667,6 +929,13 @@ function DocumentPageContent({
     controller,
   });
   actionOptions.current = { value, readonly, onExport, onPresent, controller };
+  const [markdownPaste, setMarkdownPaste] = useState<{
+    editor: DocumentEditorController;
+    insert(source: string): void;
+    source: string;
+    error?: string;
+  }>();
+  const pasteLabel = locale === 'zh' ? '粘贴为 Markdown' : 'Paste as Markdown';
   const actionHandlers = useRef<Record<string, () => void>>({});
   const pageActions = useMemo(() => {
     const actions = createActionRegistry({
@@ -684,6 +953,7 @@ function DocumentPageContent({
       ['find', '查找', 'f', false, false],
       ['find-replace', '查找替换', 'h', true, true],
       ['link-dialog', '链接', '', false, true],
+      ['paste-markdown', '粘贴为 Markdown', '', false, true],
       ['toggle-toc', '目录', '', false, false],
       ['help', '快捷键', '', false, false],
       ['command-palette', '命令面板', 'p', true, false],
@@ -696,7 +966,9 @@ function DocumentPageContent({
           en:
             id === 'command-palette'
               ? 'Command palette'
-              : id.replace(/-/g, ' '),
+              : id === 'paste-markdown'
+                ? 'Paste as Markdown'
+                : id.replace(/-/g, ' '),
         },
         category: 'document',
         effect: id === 'toggle-toc' ? 'view' : 'dialog',
@@ -705,7 +977,9 @@ function DocumentPageContent({
         getState: () => ({
           enabled:
             !!actionOptions.current.controller &&
-            (!editable || !actionOptions.current.readonly),
+            (!editable || !actionOptions.current.readonly) &&
+            (id !== 'paste-markdown' ||
+              !!actionOptions.current.controller.captureMarkdownPaste?.()),
           reason:
             editable && actionOptions.current.readonly ? 'readonly' : undefined,
         }),
@@ -806,7 +1080,46 @@ function DocumentPageContent({
       if (linkHost && controllerRef.current)
         requestDocumentLink(linkHost, controllerRef.current);
     },
-    'toggle-toc': () => setTocOpen((open) => !open),
+    'paste-markdown': () => {
+      const editor = controllerRef.current;
+      const insert = editor?.captureMarkdownPaste?.();
+      if (!editor || !insert) return;
+      const isCurrent = captureInsertionScope?.();
+      void (async () => {
+        let source = '';
+        try {
+          source = (await navigator.clipboard?.readText()) ?? '';
+        } catch {
+          // Users can still paste directly into the fallback dialog.
+        }
+        if (controllerRef.current !== editor || (isCurrent && !isCurrent()))
+          return;
+        try {
+          if (source.trim()) {
+            insert(source);
+            return;
+          }
+          setMarkdownPaste({ editor, insert, source });
+        } catch (cause) {
+          setMarkdownPaste({
+            editor,
+            insert,
+            source,
+            error: String(cause instanceof Error ? cause.message : cause),
+          });
+        }
+      })();
+    },
+    'toggle-toc': () => {
+      if (
+        tocOpen &&
+        tocListRef.current?.contains(
+          bodyRef.current?.ownerDocument.activeElement ?? null,
+        )
+      )
+        tocToggleRef.current?.focus({ preventScroll: true });
+      setTocPreference({ documentId: value.id, open: !tocOpen });
+    },
     'export-dialog': () => commandButton.current?.click(),
     help: () =>
       scopeRef.current?.openHelp({
@@ -853,8 +1166,13 @@ function DocumentPageContent({
         }
         aria-pressed={state?.checked}
         onClick={() => {
+          if (!action) return;
           close();
-          void action?.execute(args, { source: 'menu' });
+          const opensFramePicker = id === 'frame-dialog';
+          if (opensFramePicker) framePickerFromMenu.current = true;
+          void action.execute(args, { source: 'menu' }).finally(() => {
+            if (opensFramePicker) framePickerFromMenu.current = false;
+          });
         }}
       >
         <Icon size={16} strokeWidth={1.75} aria-hidden />
@@ -876,7 +1194,7 @@ function DocumentPageContent({
         onKeyDownCapture={pageKeyDown}
         {...linkEvents}
       >
-        <div className="document-page__body">
+        <div className="document-page__body" ref={bodyRef}>
           <aside
             className={`document-page__toc${tocOpen ? '' : ' is-collapsed'}`}
             aria-label={t.toc}
@@ -884,6 +1202,7 @@ function DocumentPageContent({
             <div className="document-page__toc-header">
               {tocOpen && <span>{t.toc}</span>}
               <button
+                ref={tocToggleRef}
                 type="button"
                 className="doc-toolbar__btn document-page__toc-toggle"
                 aria-controls={tocId}
@@ -900,6 +1219,7 @@ function DocumentPageContent({
               </button>
             </div>
             <div
+              ref={tocListRef}
               id={tocId}
               className="document-page__toc-list"
               hidden={!tocOpen}
@@ -913,11 +1233,16 @@ function DocumentPageContent({
                     key={`${item.pos}-${index}`}
                     type="button"
                     className="document-page__toc-item"
+                    aria-current={
+                      currentHeading === item.pos ? 'location' : undefined
+                    }
                     style={{ paddingLeft: `${8 + (item.level - 1) * 14}px` }}
                     title={item.text || t.untitledHeading}
-                    onClick={() =>
-                      controllerRef.current?.locateHeading(item.pos)
-                    }
+                    onClick={() => {
+                      explicitHeading.current = item.pos;
+                      setCurrentHeading(item.pos);
+                      controllerRef.current?.locateHeading(item.pos);
+                    }}
                   >
                     {item.text || t.untitledHeading}
                   </button>
@@ -950,30 +1275,13 @@ function DocumentPageContent({
                     />
                   )}
                   {onStartAgent && (
-                    <WorkspaceButton
-                      type="button"
-                      size="small"
-                      intent="ghost"
+                    <IconButton
+                      icon={Bot}
                       data-testid="document-agent-launch"
+                      aria-label={agentLaunchLabel(locale)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={onStartAgent}
-                    >
-                      <Bot size={16} aria-hidden />
-                      {agentLaunchLabel(locale)}
-                    </WorkspaceButton>
-                  )}
-                  {onOptimize && !readonly && (
-                    <WorkspaceButton
-                      type="button"
-                      size="small"
-                      intent="ghost"
-                      data-testid="document-ai-optimize"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={onOptimize}
-                    >
-                      <Sparkles size={16} aria-hidden />
-                      {aiOptimizeLabel(locale)}
-                    </WorkspaceButton>
+                    />
                   )}
                   {onPresent && (
                     <ToolbarButton
@@ -985,7 +1293,6 @@ function DocumentPageContent({
 
                   <DocumentToolbarMenu
                     label={locale === 'zh' ? '文档' : 'Document'}
-                    iconOnly
                     secondary={
                       readonly
                         ? undefined
@@ -1007,6 +1314,8 @@ function DocumentPageContent({
                       <>
                         {menuItem('undo', t.undo, close)}
                         {menuItem('redo', t.redo, close)}
+                        {!readonly &&
+                          menuItem('paste-markdown', pasteLabel, close)}
                         {menuItem(
                           'command-palette',
                           locale === 'zh' ? '命令面板' : 'Command palette',
@@ -1032,80 +1341,30 @@ function DocumentPageContent({
                   </DocumentToolbarMenu>
                 </div>
               </div>
-              {framePickerOpen && !readonly && (
-                <div
-                  className="doc-frame-picker"
-                  role="dialog"
-                  aria-label={locale === 'zh' ? '插入图表' : 'Insert canvas'}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setFramePickerOpen(false)}
-                  >
-                    {locale === 'zh' ? '取消' : 'Cancel'}
-                  </button>
-                  <input
-                    aria-label={
-                      locale === 'zh' ? '搜索图表' : 'Search canvases'
-                    }
-                    value={frameQuery}
-                    onChange={(event) => setFrameQuery(event.target.value)}
-                  />
-                  {frameChoices
-                    ?.filter((frame) =>
-                      frameQuery
-                        .toLocaleLowerCase()
-                        .trim()
-                        .split(/\s+/)
-                        .every((term) =>
-                          (frame.title + ' ' + frame.path)
-                            .toLocaleLowerCase()
-                            .includes(term),
-                        ),
-                    )
-                    .map((frame) => (
-                      <button
-                        type="button"
-                        key={frame.frameId}
-                        onClick={() => {
-                          void frameAction.current
-                            ?.execute(frame.frameId, {
-                              source: 'toolbar',
-                            })
-                            .then((result) => {
-                              if (
-                                result.status !== 'completed' &&
-                                result.status !== 'noop'
-                              )
-                                setNotice(
-                                  locale === 'zh'
-                                    ? '编辑位置已变化，请重新插入图表'
-                                    : 'The insertion point changed. Insert the canvas again.',
-                                );
-                            });
-                          setFramePickerOpen(false);
-                        }}
-                      >
-                        {frame.title} <small>{frame.path}</small>
-                      </button>
-                    ))}
-                  {!frameChoices?.length && (
-                    <p>
-                      {locale === 'zh'
-                        ? '工作区中没有画布'
-                        : 'No canvases in this workspace'}
-                    </p>
-                  )}
-                </div>
-              )}
             </header>
             <div
+              ref={contentRef}
               className="document-page__content"
               role="region"
               aria-label={title || t.untitled}
             >
               <DocumentEditor
-                selectionAction={selectionAction}
+                selectionAction={
+                  selectionAction ??
+                  (!readonly && onOptimize
+                    ? {
+                        label: aiOptimizeLabel(locale),
+                        icon: 'sparkles',
+                        proseOnly: true,
+                        select: (_text, range) => onOptimize(range),
+                      }
+                    : undefined)
+                }
+                blockAction={
+                  !readonly && onOptimize
+                    ? { label: aiOptimizeLabel(locale), select: onOptimize }
+                    : undefined
+                }
                 locale={locale}
                 referenceChoices={referenceChoices}
                 selectionLinkOpen={!!findOpen || framePickerOpen}
@@ -1124,15 +1383,7 @@ function DocumentPageContent({
                 onImageFile={pickImage}
                 captureInsertionScope={captureInsertionScope}
                 onInsertionError={onInsertionError ?? setNotice}
-                onPickFrame={
-                  frameChoices
-                    ? (insert) => {
-                        frameAction.current = insert;
-                        setFrameQuery('');
-                        setFramePickerOpen(true);
-                      }
-                    : undefined
-                }
+                onPickFrame={frameChoices ? openFramePicker : undefined}
               />
             </div>
             <footer className="document-page__status">
@@ -1143,15 +1394,84 @@ function DocumentPageContent({
           </div>
         </div>
 
-        {notice && (
-          <div className="document-page__notice" role="status">
-            {notice}
-            <button type="button" onClick={() => setNotice(null)}>
-              <X strokeWidth={1.75} size={14} />
-            </button>
+        {framePickerOpen && frameChoices && (
+          <DocumentFramePicker
+            choices={frameChoices}
+            locale={locale}
+            busy={framePickerState === 'submitting'}
+            onClose={dismissFramePicker}
+            onSelect={(frameId) => void insertPickedFrame(frameId)}
+          />
+        )}
+        {(notice || linkHint) && (
+          <div className="document-page__notices">
+            {notice && (
+              <div className="document-page__notice" role="alert">
+                {notice}
+                <button
+                  type="button"
+                  aria-label={t.close}
+                  onClick={() => setNotice(null)}
+                >
+                  <X strokeWidth={1.75} size={14} aria-hidden />
+                </button>
+              </div>
+            )}
+            {linkHint && (
+              <div
+                className="document-page__notice document-page__notice--hint"
+                role="status"
+              >
+                {linkHint}
+              </div>
+            )}
           </div>
         )}
       </div>
+      {markdownPaste && markdownPaste.editor === controller && !readonly && (
+        <VmDialog
+          title={pasteLabel}
+          closeLabel={locale === 'zh' ? '关闭' : 'Close'}
+          onClose={() => setMarkdownPaste(undefined)}
+          footer={
+            <WorkspaceButton
+              intent="primary"
+              disabled={!markdownPaste.source.trim()}
+              onClick={() => {
+                try {
+                  markdownPaste.insert(markdownPaste.source);
+                  setMarkdownPaste(undefined);
+                } catch (cause) {
+                  setMarkdownPaste({
+                    ...markdownPaste,
+                    error: String(
+                      cause instanceof Error ? cause.message : cause,
+                    ),
+                  });
+                }
+              }}
+            >
+              {locale === 'zh' ? '插入' : 'Insert'}
+            </WorkspaceButton>
+          }
+        >
+          <WorkspaceTextArea
+            rows={8}
+            aria-label={locale === 'zh' ? 'Markdown 源文' : 'Markdown source'}
+            value={markdownPaste.source}
+            onChange={(event) =>
+              setMarkdownPaste({
+                ...markdownPaste,
+                source: event.target.value,
+                error: undefined,
+              })
+            }
+          />
+          {markdownPaste.error && (
+            <WorkspaceAlert type="error" title={markdownPaste.error} showIcon />
+          )}
+        </VmDialog>
+      )}
     </ActionScope>
   );
 }

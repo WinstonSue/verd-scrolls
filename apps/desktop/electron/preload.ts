@@ -1,9 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  ExternalFileBinding,
   IndependentFileRef,
   WorkspaceFileOpenTarget,
 } from '@sue/verd-board-app';
-import type { QuickFileKind } from '@sue/verd-board-app/headless';
+import type {
+  LocalAgentRequest,
+  QuickFileKind,
+} from '@sue/verd-board-app/headless';
 
 // Keep activations until a live workspace view subscribes, including React remounts.
 const workspaceFileListeners = new Set<
@@ -32,6 +36,40 @@ const receiveWorkspaceFiles = async () => {
   } finally {
     handlingWorkspaceFile = false;
     if (completed) void receiveWorkspaceFiles();
+  }
+};
+const quickFileListeners = new Set<
+  (binding: ExternalFileBinding) => Promise<void>
+>();
+let handlingQuickFile = false;
+let quickFileRequested = false;
+const receiveQuickFiles = async () => {
+  if (!quickFileListeners.size) return;
+  if (handlingQuickFile) {
+    quickFileRequested = true;
+    return;
+  }
+  handlingQuickFile = true;
+  quickFileRequested = false;
+  let completed = false;
+  try {
+    const target: { id: string; binding: ExternalFileBinding } | undefined =
+      await ipcRenderer.invoke('files:quick-pending');
+    const listener = quickFileListeners.values().next().value;
+    if (!target || !listener) return;
+    let message: string | undefined;
+    try {
+      await listener(target.binding);
+    } catch (cause) {
+      message = cause instanceof Error ? cause.message : String(cause);
+    }
+    await ipcRenderer.invoke('files:quick-result', target.id, message);
+    completed = true;
+  } catch (cause) {
+    console.error('Unable to acknowledge the quick file request', cause);
+  } finally {
+    handlingQuickFile = false;
+    if (completed || quickFileRequested) void receiveQuickFiles();
   }
 };
 const subscribe = <T>(channel: string, listener: (value: T) => void) => {
@@ -77,6 +115,7 @@ const flushForShutdown = async () => {
 };
 if (process.isMainFrame) {
   ipcRenderer.on('files:workspace-file', receiveWorkspaceFiles);
+  ipcRenderer.on('files:quick-open', receiveQuickFiles);
   ipcRenderer.on('application:create-workspace', receiveWorkspaceCreation);
   ipcRenderer.on('files:resume', resumeShutdown);
   ipcRenderer.on('workspace:flush-request', (_event, requestId: number) => {
@@ -120,10 +159,25 @@ if (process.isMainFrame)
     },
     files: {
       binding: () => ipcRenderer.invoke('files:binding'),
-      createQuickDocument: () =>
-        ipcRenderer.invoke('files:create-quick-document'),
-      releaseQuickDocument: (key: string) =>
-        ipcRenderer.invoke('files:release-quick-document', key),
+      quickTabs: {
+        restore: () => ipcRenderer.invoke('files:quick-tabs'),
+        select: (key: string | null) =>
+          ipcRenderer.invoke('files:quick-select', key),
+        close: (key: string) => ipcRenderer.invoke('files:quick-close', key),
+        subscribeOpen: (
+          listener: (binding: ExternalFileBinding) => Promise<void>,
+        ) => {
+          quickFileListeners.add(listener);
+          void receiveQuickFiles();
+          return () => quickFileListeners.delete(listener);
+        },
+      },
+      agent: {
+        request: (key: string, request: LocalAgentRequest) =>
+          ipcRenderer.invoke('files:agent', key, request),
+        openHandoff: (key: string, url: string) =>
+          ipcRenderer.invoke('files:agent-open', key, url),
+      },
       product: {
         startup: () => ipcRenderer.invoke('application:startup'),
         workspaceIdle: () => ipcRenderer.invoke('application:workspace-idle'),

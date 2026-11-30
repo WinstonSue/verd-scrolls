@@ -61,8 +61,6 @@ export function WorkspaceDocumentPage({
   const hasPresent = !!page.onPresent;
   const hasStartAgent = !!page.onStartAgent;
   const hasOptimize = !!page.onOptimize;
-  const selectionLabel = page.selectionAction?.label;
-  const selectionIcon = page.selectionAction?.icon;
   const hasInsertImage = !!page.onInsertImage;
   const hasReady = !!page.onReady;
   const hasOpenLink = !!page.onOpenLink;
@@ -83,15 +81,8 @@ export function WorkspaceDocumentPage({
         ? () => latest.current.page.onStartAgent?.()
         : undefined,
       onOptimize: hasOptimize
-        ? () => latest.current.page.onOptimize?.()
-        : undefined,
-      selectionAction: selectionLabel
-        ? {
-            label: selectionLabel,
-            icon: selectionIcon,
-            select: (text: string, range: { from: number; to: number }) =>
-              latest.current.page.selectionAction?.select(text, range),
-          }
+        ? (range: { from: number; to: number }) =>
+            latest.current.page.onOptimize?.(range)
         : undefined,
       onExport: hasExport
         ? (format: 'json' | 'markdown') =>
@@ -122,8 +113,6 @@ export function WorkspaceDocumentPage({
       hasPresent,
       hasStartAgent,
       hasOptimize,
-      selectionLabel,
-      selectionIcon,
       hasInsertImage,
       hasReady,
       hasOpenLink,

@@ -41,6 +41,28 @@ const slider = async (page: Page, name: string, value: string) => {
   await setSettingSlider(page.getByTestId(`settings-${name}`), Number(value));
 };
 
+test('settings keeps keyboard focus when closing search and returning to the narrow section list', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const settings = await openSettings(page);
+  const search = settings.getByTestId('settings-search');
+  await search.fill('外观');
+  await search.press('ArrowDown');
+  const result = settings.locator('.settings-search-result').first();
+  await expect(result).toBeFocused();
+  await result.press('Escape');
+  await expect(search).toBeFocused();
+  await expect(result).toHaveCount(0);
+
+  const section = settings.getByTestId('settings-nav-personal.editor');
+  await section.click();
+  await settings.getByRole('button', { name: '返回设置栏目' }).click();
+  await expect(section).toBeFocused();
+  await expect(section).toHaveAttribute('aria-current', 'page');
+});
+
 test('storage paths can be copied and external AI tools explain their use on wide and narrow screens', async ({
   page,
   context,
@@ -511,4 +533,32 @@ test('unified settings search navigates between personal and project fields in o
   await expect(settings.getByTestId('settings-language')).toBeVisible();
   await page.getByTestId('my-back').click();
   await expect(page.getByTestId('workspace-my')).toBeFocused();
+});
+
+test('settings separates the active maintenance section from focus and settings save feedback', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openSettings(page);
+  const settings = page.getByTestId('my-page');
+  await expect(settings.getByRole('heading', { level: 1 })).toHaveText('设置');
+  await expect(
+    settings.getByRole('heading', { level: 2, name: '外观' }),
+  ).toBeVisible();
+  const search = settings.getByTestId('settings-search');
+  await search.fill('外观');
+  const results = settings.locator('.settings-search-results');
+  await expect(results.getByRole('status')).toBeVisible();
+  await settings.getByRole('heading', { level: 2, name: '外观' }).click();
+  await expect(results).toHaveCount(0);
+  const appearance = settings.getByTestId('settings-nav-personal.general');
+  const trash = settings.getByTestId('settings-nav-workspace.trash');
+  await trash.click();
+  await appearance.focus();
+  await expect(trash).toHaveAttribute('aria-current', 'page');
+  await expect(appearance).not.toHaveAttribute('aria-current', 'page');
+  await expect(
+    settings.getByRole('heading', { name: '回收站', exact: true }),
+  ).toHaveCount(1);
+  await expect(settings.getByTestId('settings-workspace-save')).toHaveCount(0);
 });

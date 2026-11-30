@@ -8,6 +8,7 @@ import { Copy, Search } from 'lucide-react';
 import { ConfigProvider, Menu, theme } from '@sue/design-web-react';
 import {
   SettingsPage,
+  NestedSettingsHeadings,
   SettingsSection,
   SettingsRow,
   Disclosure,
@@ -24,6 +25,7 @@ import {
   WorkspaceGeneralSettings,
   useWorkspaceSettingsDefinition,
   type WorkspaceSettingsProps,
+  type WorkspaceSettingsPatch,
 } from './workspace-settings-content';
 import { BuiltinWorkspaceSettings } from './builtin-workspace-settings';
 import { WorkspaceTrash } from '../workspace/workspace-trash';
@@ -79,6 +81,53 @@ function SettingsCenterContent({
     (!!state && !state.enabled && state.reason !== 'pending');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const searchAnchor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!query) return;
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !searchAnchor.current?.contains(event.target)
+      )
+        setQuery('');
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [query]);
+  const saveSequence = useRef({ value: 0 }).current;
+  const [configSave, setConfigSave] = useState<{
+    status: 'saving' | 'saved' | 'error';
+    error?: string;
+    retry?: WorkspaceSettingsPatch;
+  }>();
+  useEffect(() => {
+    setConfigSave(undefined);
+    return () => {
+      saveSequence.value++;
+    };
+  }, [saveSequence, workspace?.actionSource]);
+  const saveConfig = async (
+    settings: WorkspaceSettingsProps,
+    patch: WorkspaceSettingsPatch,
+  ) => {
+    const sequence = ++saveSequence.value;
+    setConfigSave({ status: 'saving' });
+    try {
+      const result = await settings.onConfig(patch);
+      if (sequence === saveSequence.value)
+        setConfigSave(
+          result?.status === 'rejected'
+            ? { status: 'error', error: result.message, retry: patch }
+            : { status: 'saved' },
+        );
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (sequence === saveSequence.value)
+        setConfigSave({ status: 'error', error: message, retry: patch });
+      return { status: 'rejected' as const, message };
+    }
+  };
   const [focusTarget, setFocusTarget] = useState<string>();
   const content = useRef<HTMLDivElement>(null);
   const defaultAgentLabel = zh ? '默认 Agent' : 'Default Agent';
@@ -163,10 +212,27 @@ function SettingsCenterContent({
     }
   };
   const [mobileContent, setMobileContent] = useState(false);
-  const navigate = async (target: string) => {
+  const sectionNavigation = useRef<HTMLElement>(null);
+  const sectionSearch = useRef<HTMLInputElement>(null);
+  const restoreNavigationFocus = useRef(false);
+  useEffect(() => {
+    if (mobileContent || !restoreNavigationFocus.current) return;
+    restoreNavigationFocus.current = false;
+    sectionNavigation.current
+      ?.querySelector<HTMLElement>(`[data-testid="settings-nav-${selected}"]`)
+      ?.focus({ preventScroll: true });
+  }, [mobileContent, selected]);
+  const navigate = async (target: string, focus = 'section') => {
     for (const save of drafts.values()) if (!(await save())) return;
     onSection(normalizeSettingsSection(target));
     setMobileContent(true);
+    if (focus === 'section')
+      requestAnimationFrame(() => {
+        if (!sectionNavigation.current?.getClientRects().length)
+          content.current
+            ?.querySelector<HTMLElement>('.vm-settings-page__title')
+            ?.focus({ preventScroll: true });
+      });
     return true;
   };
   const close = async () => {
@@ -242,12 +308,14 @@ function SettingsCenterContent({
       backTestId={backTestId}
     >
       <nav
+        ref={sectionNavigation}
         className="settings-sections-nav"
         aria-label={zh ? '设置栏目' : 'Settings sections'}
       >
-        <div className="settings-search-anchor">
+        <div className="settings-search-anchor" ref={searchAnchor}>
           <div className="settings-search">
             <WorkspaceInput
+              ref={sectionSearch}
               type="search"
               prefix={<Search strokeWidth={1.75} size={16} aria-hidden />}
               placeholder={zh ? '搜索设置' : 'Search settings'}
@@ -257,6 +325,7 @@ function SettingsCenterContent({
               disabled={busy}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
                 if (e.key === 'Escape' && query) {
                   e.preventDefault();
                   e.stopPropagation();
@@ -264,8 +333,10 @@ function SettingsCenterContent({
                 }
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
-                  document
-                    .querySelector<HTMLButtonElement>('.settings-search-result')
+                  sectionNavigation.current
+                    ?.querySelector<HTMLButtonElement>(
+                      '.settings-search-result',
+                    )
                     ?.focus();
                 }
               }}
@@ -276,6 +347,9 @@ function SettingsCenterContent({
               className="settings-search-results"
               aria-label={zh ? '设置搜索结果' : 'Settings search results'}
             >
+              <p role="status" className="settings-search-count">
+                {zh ? `${results.length} 项结果` : `${results.length} results`}
+              </p>
               {results.map((f) => (
                 <WorkspaceButton
                   intent="ghost"
@@ -285,6 +359,7 @@ function SettingsCenterContent({
                       e.preventDefault();
                       e.stopPropagation();
                       setQuery('');
+                      sectionSearch.current?.focus({ preventScroll: true });
                     }
                     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                       e.preventDefault();
@@ -308,7 +383,7 @@ function SettingsCenterContent({
                   type="button"
                   key={`${f.section}:${f.key}`}
                   onClick={async () => {
-                    if (await navigate(f.section)) {
+                    if (await navigate(f.section, 'field')) {
                       setFocusTarget(f.key || 'section');
                       setQuery('');
                     }
@@ -334,6 +409,9 @@ function SettingsCenterContent({
             components: {
               Menu: {
                 itemHeight: token.controlHeight,
+                itemHoverBg: token.colorFillTertiary,
+                itemActiveBg: token.colorFillSecondary,
+                itemHoverColor: token.colorText,
                 itemMarginInline: 0,
                 itemMarginBlock: 0,
                 groupTitleFontSize: token.fontSizeSM,
@@ -382,7 +460,10 @@ function SettingsCenterContent({
           type="button"
           intent="ghost"
           className="settings-mobile-back"
-          onClick={() => setMobileContent(false)}
+          onClick={() => {
+            restoreNavigationFocus.current = true;
+            setMobileContent(false);
+          }}
         >
           {zh ? '返回设置栏目' : 'All settings'}
         </WorkspaceButton>
@@ -399,40 +480,50 @@ function SettingsCenterContent({
                 ? zh
                   ? '保存在本机，对所有工作区生效。'
                   : 'Stored on this device; applies to all workspaces.'
-                : zh
-                  ? '当前工作区配置随项目保存。'
-                  : 'Configuration is saved with this workspace.'
+                : selected === 'workspace.trash'
+                  ? zh
+                    ? '查看、还原或永久删除移入回收站的文件。'
+                    : 'Review, restore or permanently delete trashed files.'
+                  : selected === 'workspace.versions'
+                    ? zh
+                      ? '查看版本记录并管理工作区的版本历史。'
+                      : 'Review and manage workspace version history.'
+                    : selected === 'workspace.data'
+                      ? zh
+                        ? '查看存储位置并维护工作区数据。'
+                        : 'Review storage and maintain workspace data.'
+                      : zh
+                        ? '当前工作区配置随项目保存。'
+                        : 'Configuration is saved with this workspace.'
             }
             status={
-              selected.startsWith('workspace.') &&
-              w?.persistence && (
+              selected === 'workspace.project' &&
+              w &&
+              configSave && (
                 <div
-                  role={w.persistence.status === 'error' ? 'alert' : 'status'}
+                  role={configSave.status === 'error' ? 'alert' : 'status'}
                   data-testid="settings-workspace-save"
                 >
                   <WorkspaceTag
-                    color={
-                      w.persistence.status === 'error' ? 'error' : undefined
-                    }
+                    color={configSave.status === 'error' ? 'error' : undefined}
                   >
-                    {(
+                    {
                       {
                         saved: zh ? '已保存' : 'Saved',
                         saving: zh ? '保存中' : 'Saving',
-                        idle: zh ? '就绪' : 'Ready',
                         error: zh ? '保存失败' : 'Save failed',
-                      } as Record<string, string>
-                    )[w.persistence.status] ?? w.persistence.status}
+                      }[configSave.status]
+                    }
                   </WorkspaceTag>
-                  {w.persistence.error && (
-                    <WorkspaceAlert type="error" title={w.persistence.error} />
-                  )}
-                  {w.persistence.status === 'error' && (
+                  {configSave.error && <p>{configSave.error}</p>}
+                  {configSave.retry && (
                     <WorkspaceButton
                       intent="ghost"
                       size="small"
-                      type="button"
-                      onClick={w.persistence.onRetry}
+                      onClick={() => {
+                        if (configSave.retry)
+                          void saveConfig(w, configSave.retry);
+                      }}
                     >
                       {zh ? '重试保存' : 'Retry save'}
                     </WorkspaceButton>
@@ -448,7 +539,7 @@ function SettingsCenterContent({
             />
           )}
           {selected === 'personal.agent' && (
-            <SettingsSection title="Agent">
+            <div className="vm-settings-section">
               <div
                 className="settings-form-row"
                 data-setting-key="defaultAgent"
@@ -462,7 +553,7 @@ function SettingsCenterContent({
                   onChange={setDefaultAgent}
                 />
               </div>
-            </SettingsSection>
+            </div>
           )}
           {selected === 'personal.general' && onSetDefaultFileApplications && (
             <SettingsSection title={zh ? '文件打开方式' : 'File associations'}>
@@ -508,6 +599,7 @@ function SettingsCenterContent({
                 >
                   <WorkspaceGeneralSettings
                     {...w}
+                    onConfig={(patch) => saveConfig(w, patch)}
                     disabled={!!disabled || busy}
                     globalWidth={width}
                     zh={zh}
@@ -711,6 +803,7 @@ function SettingsCenterContent({
               )}
               {selected === 'workspace.trash' && w.trash && (
                 <WorkspaceTrash
+                  embedded
                   {...w.trash}
                   readonly={w.readonly || w.trash.readonly}
                   locale={zh ? 'zh' : 'en'}
@@ -767,8 +860,10 @@ export function SettingsCenter(props: SettingsCenterProps) {
     return () => registerFlush?.(null);
   }, [drafts, registerFlush]);
   return (
-    <SettingsDraftProvider drafts={drafts}>
-      <SettingsCenterContent {...props} drafts={drafts} />
-    </SettingsDraftProvider>
+    <NestedSettingsHeadings.Provider value>
+      <SettingsDraftProvider drafts={drafts}>
+        <SettingsCenterContent {...props} drafts={drafts} />
+      </SettingsDraftProvider>
+    </NestedSettingsHeadings.Provider>
   );
 }

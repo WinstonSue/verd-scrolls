@@ -1,5 +1,10 @@
 # desktop
 
+## 0.2.2
+
+- Open Quick Create documents and diagrams in main-window tabs, with autosave and Save a Copy.
+- Improve file navigation, system-tray actions, document editing, resource previews, and scoped AI Optimize.
+
 ## 0.2.1
 
 - Open a Codex draft from Start Agent, and review AI suggestions for document edits, canvas nodes, and layout before applying them.

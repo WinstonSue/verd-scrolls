@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { VmDialog, WorkspaceButton, WorkspaceInput } from '@sue/verd-board-ui';
 import { splitIndependentFileName } from './independent-file-name';
 
@@ -14,18 +14,37 @@ export function IndependentFileRenameDialog({
   onRename(stem: string): Promise<unknown>;
 }) {
   const zh = locale === 'zh';
-  const { stem, extension } = splitIndependentFileName(name);
+  const { stem } = splitIndependentFileName(name);
+  const formId = useId();
+  const errorId = `${formId}-error`;
   const [value, setValue] = useState(stem);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
     <VmDialog
+      className="independent-file-rename-dialog"
       title={zh ? '重命名文件' : 'Rename file'}
       closeLabel={zh ? '关闭' : 'Close'}
       onClose={onClose}
       busy={busy}
+      footer={
+        <>
+          <WorkspaceButton disabled={busy} onClick={onClose}>
+            {zh ? '取消' : 'Cancel'}
+          </WorkspaceButton>
+          <WorkspaceButton
+            form={formId}
+            type="submit"
+            intent="primary"
+            disabled={busy || !value.trim()}
+          >
+            {zh ? '重命名' : 'Rename'}
+          </WorkspaceButton>
+        </>
+      }
     >
       <form
+        id={formId}
         onSubmit={(event) => {
           event.preventDefault();
           if (busy || !value.trim()) return;
@@ -36,27 +55,22 @@ export function IndependentFileRenameDialog({
             .finally(() => setBusy(false));
         }}
       >
-        <label>
-          {zh ? '文件名' : 'File name'}
-          <WorkspaceInput
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-          <span>{extension}</span>
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <div className="vm-dialog__footer">
-          <WorkspaceButton disabled={busy} onClick={onClose}>
-            {zh ? '取消' : 'Cancel'}
-          </WorkspaceButton>
-          <WorkspaceButton
-            type="submit"
-            intent="primary"
-            disabled={busy || !value.trim()}
-          >
-            {zh ? '重命名' : 'Rename'}
-          </WorkspaceButton>
-        </div>
+        <WorkspaceInput
+          aria-label={zh ? '文件名' : 'File name'}
+          aria-invalid={!!error}
+          aria-describedby={error ? errorId : undefined}
+          status={error ? 'error' : undefined}
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setError('');
+          }}
+        />
+        {error && (
+          <p role="alert" id={errorId}>
+            {error}
+          </p>
+        )}
       </form>
     </VmDialog>
   );

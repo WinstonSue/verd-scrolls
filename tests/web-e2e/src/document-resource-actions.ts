@@ -1,5 +1,5 @@
 import { openDocumentInsert } from './app-actions';
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 function pdf() {
@@ -140,6 +140,9 @@ export async function exerciseDocumentResources(page: Page) {
       console.log('PDF reader state:', await reader.innerText());
       throw error;
     });
+  await reader.screenshot({
+    path: test.info().outputPath('document-pdf-reader.png'),
+  });
   await reader.getByRole('button', { name: '关闭', exact: true }).click();
   await page.reload();
   await expect(

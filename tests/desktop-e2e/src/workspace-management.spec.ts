@@ -71,6 +71,8 @@ test('Desktop creates an empty workspace and keeps removed history data on disk'
     expect((await stat(destination)).isDirectory()).toBe(true);
     await page.keyboard.press('ControlOrMeta+Shift+f');
     const search = page.getByTestId('workspace-search-dialog');
+    await expect(search.getByRole('combobox')).toBeFocused();
+    await expect(search.locator('.sue-input-prefix svg')).toBeVisible();
     await expect(
       search.getByRole('button', { name: '全部', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');

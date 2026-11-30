@@ -1,5 +1,5 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
-import type { ComponentPropsWithoutRef, Ref } from 'react';
+import type { ComponentPropsWithoutRef, MouseEventHandler, Ref } from 'react';
 import type { Placement } from '@floating-ui/react';
 import { FrameTooltip } from './frame-tooltip';
 
@@ -23,7 +23,7 @@ export function FrameIconButton({
   title?: string;
   pressed?: boolean;
   disabled?: boolean;
-  onClick(): void;
+  onClick: MouseEventHandler<HTMLButtonElement>;
   icon: LucideIcon;
   testId?: string;
   actionId?: string;

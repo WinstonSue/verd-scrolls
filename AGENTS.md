@@ -36,7 +36,7 @@
 
 ### 执行位置、并发与隔离
 
-- 日常 `dev` 和 `scripts` 由 remote-test 依次评估 verd-test、Tart 来宾和宿主 Mac。项目路由启用后，已授权在远端和来宾均不适用、宿主资源充足时自动在本机隔离快照中运行。CI、release、package 和 benchmark 固定在 verd-test。
+- 日常 `dev` 和 `scripts` 使用项目的远程入口。启用路由时，调度器依次评估 `remote-test` 物理机、`vm-test` 和本机隔离执行器，并记录回退原因。CI、release、package 和 benchmark 固定在 `remote-test` 物理机。连接异常时使用原任务 ID 恢复，正式测试的本机兜底由调度器决定。
 - 独立用户级 remote-test 的连接配置位于 `~/.config/remote-test/config.json`，仓库仅临时派生任务配置，不改写用户连接和凭据。主机 cacheDir 管理任务、运行时、下载和项目验证缓存。
 - 普通会话的 check:dev/check:ci/check:release/package 委托项目适配器。remote-test worker 根据执行端设置 VERD_TEST_EXECUTION，GitHub Actions 直接执行。禁止自行设置执行变量、CI=1 或改用手写 Electron 绕过本机保护。
 - 保持现有包级/包内单测并发与脚本文件并发预算。Web 使用隔离端口和数据；同一 GUI 的 Desktop 保持单 worker，宿主/运行态 E2E 阶段依次执行。并发写入记录；提高默认并发需同快照、工具链和集合的单次比较，全部通过、无资源恶化且提速至少 10%。

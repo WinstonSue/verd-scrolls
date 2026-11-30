@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -13,6 +12,7 @@ import {
 } from '../workspace-design';
 import { X } from 'lucide-react';
 import { PortalRootContext } from './portal-root';
+import { useWorkspaceNativeDialog } from './workspace-dialog-focus';
 export function VmDialog({
   title,
   children,
@@ -21,6 +21,7 @@ export function VmDialog({
   closeLabel = 'Close',
   busy = false,
   restoreFocus = true,
+  activation,
   className = '',
   ...props
 }: Omit<ComponentProps<'dialog'>, 'title' | 'onClose'> & {
@@ -30,35 +31,22 @@ export function VmDialog({
   closeLabel?: string;
   busy?: boolean;
   restoreFocus?: boolean;
+  activation?: 'pointer' | 'keyboard';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const designVariables = useWorkspaceDesignVariables();
-  const openerRef = useRef(
-    typeof document !== 'undefined' &&
-      document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null,
-  );
   const [portalRoot, setPortalRoot] = useState<HTMLDialogElement | null>(null);
   const id = useId();
   const setDialogRef = useCallback((node: HTMLDialogElement | null) => {
     ref.current = node;
     setPortalRoot(node);
   }, []);
-  useEffect(() => {
-    const opener = openerRef.current;
-    const dialog = ref.current!;
-    dialog.showModal();
-    dialog
-      .querySelector<HTMLElement>(
-        'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
-      )
-      ?.focus();
-    return () => {
-      dialog.close();
-      if (restoreFocus && opener?.isConnected) opener.focus();
-    };
-  }, []);
+  useWorkspaceNativeDialog(ref, {
+    restoreFocus,
+    activation,
+    initialFocus:
+      'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+  });
   return (
     <dialog
       {...props}

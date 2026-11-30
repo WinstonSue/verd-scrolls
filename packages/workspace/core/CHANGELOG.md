@@ -1,5 +1,13 @@
 # @sue/verd-board-workspace
 
+## 0.2.2
+
+### Patch Changes
+
+- Improve scoped local Codex optimization for document blocks and text selections, including Markdown-backed files and their save boundaries.
+- Updated dependencies
+  - @sue/board-react-text@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

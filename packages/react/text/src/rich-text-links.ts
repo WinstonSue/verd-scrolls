@@ -6,6 +6,8 @@ export interface RichTextLinkOptions {
   locale?: 'zh' | 'en';
   readonly?: boolean;
   onOpenLink?(href: string): void;
+  /** Informs the host when an ordinary pointer click needs a modifier. */
+  onModifierRequired?(hint: string): void;
   blockPointer?: boolean;
 }
 export function shouldActivateRichTextLink(
@@ -40,6 +42,22 @@ const anchorOf = (
   return owner && owner !== currentTarget ? null : anchor;
 };
 
+function linkInstruction(
+  direct: boolean,
+  locale: RichTextLinkOptions['locale'],
+) {
+  const zh = locale
+    ? locale === 'zh'
+    : typeof document !== 'undefined' &&
+      !document.documentElement.lang.startsWith('en');
+  const instruction = zh ? '单击打开链接' : 'Click to open link';
+  if (direct) return instruction;
+  const mac =
+    typeof navigator !== 'undefined' &&
+    /Mac|iPhone|iPad/.test(navigator.platform);
+  return `${mac ? '⌘' : 'Ctrl'} + ${zh ? instruction : 'click to open link'}`;
+}
+
 /** Navigation belongs to the host; selection and dragging never open a link. */
 export function useRichTextLinks(options: RichTextLinkOptions) {
   const openedPointer = useRef(false);
@@ -50,20 +68,7 @@ export function useRichTextLinks(options: RichTextLinkOptions) {
       const anchor = anchorOf(event.target, event.currentTarget);
       if (!anchor) return;
       const direct = options.readonly || options.activation === 'click';
-      const mac =
-        typeof navigator !== 'undefined' &&
-        /Mac|iPhone|iPad/.test(navigator.platform);
-      const zh = options.locale
-        ? options.locale === 'zh'
-        : typeof document !== 'undefined' &&
-          !document.documentElement.lang.startsWith('en');
-      anchor.title = direct
-        ? zh
-          ? '单击打开链接'
-          : 'Click to open link'
-        : zh
-          ? `${mac ? '⌘' : 'Ctrl'} + 单击打开链接`
-          : `${mac ? '⌘' : 'Ctrl'} + click to open link`;
+      anchor.title = linkInstruction(direct, options.locale);
       anchor.style.cursor =
         direct || event.ctrlKey || event.metaKey ? 'pointer' : 'text';
     },
@@ -124,12 +129,17 @@ export function useRichTextLinks(options: RichTextLinkOptions) {
       }
       const moved = pointer.current?.moved;
       pointer.current = null;
-      if (
-        moved ||
-        !shouldActivateRichTextLink(event, options) ||
-        !options.onOpenLink
-      )
+      if (moved || !options.onOpenLink) return;
+      if (!shouldActivateRichTextLink(event, options)) {
+        if (
+          event.detail > 0 &&
+          event.button === 0 &&
+          !event.shiftKey &&
+          !event.altKey
+        )
+          options.onModifierRequired?.(linkInstruction(false, options.locale));
         return;
+      }
       event.stopPropagation();
       options.onOpenLink(anchor.getAttribute('href')!);
     },

@@ -119,3 +119,25 @@
     background: var(--vm-primary);
   }
 }
+
+.workspace-sidebar.management-drawer-open {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 42;
+  max-width: min(360px, calc(100% - 44px));
+  box-shadow: var(--vm-shadow-dialog);
+}
+
+.management-drawer-open ~ .workspace-main {
+  margin-inline-start: 44px;
+}
+
+.management-drawer-backdrop {
+  position: absolute;
+  z-index: 41;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--vm-backdrop);
+}

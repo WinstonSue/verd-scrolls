@@ -15,6 +15,9 @@ globalThis.ResizeObserver ??= class {
 HTMLDialogElement.prototype.showModal ??= function () {
   this.open = true;
 };
+HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+};
 let root: Root;
 let container: HTMLDivElement;
 const setup = async (patch: Partial<WorkspaceTabsProps> = {}) => {

@@ -1,7 +1,12 @@
 import { agentLaunchLabel } from '@sue/verd-board-ui';
 import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
 import { readOrganization } from '@sue/verd-board-workspace';
-import type { WorkspaceHostCapabilities } from '@sue/verd-board-workspace';
+import type {
+  WorkspaceHostCapabilities,
+  WorkspaceSession,
+  WorkspaceTrashMeta,
+} from '@sue/verd-board-workspace';
+import { captureTrashMove } from './workspace-trash-feedback';
 import type { ActionResult } from '@sue/board-common';
 import { workspaceTabGroups } from '@sue/verd-board-workspace';
 import { isReferenceLocation } from '../documents/reference-locations';
@@ -247,6 +252,7 @@ const targetState = (exists: boolean | undefined) => ({
 
 export function createWorkspaceSurfaceActions(options: {
   getState(): WorkspaceSurfaceState;
+  onTrashed?(session: WorkspaceSession, entries: WorkspaceTrashMeta[]): void;
   invoke(
     id: string,
     args?: unknown,
@@ -598,13 +604,20 @@ export function createWorkspaceSurfaceActions(options: {
           ...targetState(fileExists(c, args)),
           visible: !c.readonly,
         }),
-        execute: async (c, args) =>
-          workspaceCommandActionResult(
-            await c.session!.apply({
-              type: command,
-              frameId: String(workspaceActionArgument(args, 'fileId')),
-            }),
-          ),
+        execute: async (c, args) => {
+          const session = c.session!;
+          const frameId = String(workspaceActionArgument(args, 'fileId'));
+          const run = () => session.apply({ type: command, frameId });
+          const state = session.getState();
+          const path =
+            state.files.get(frameId)?.path ??
+            state.documents.get(frameId)?.path;
+          return workspaceCommandActionResult(
+            await (command === 'trash-file' && options.onTrashed && path
+              ? captureTrashMove(session, [path], run, options.onTrashed)
+              : run()),
+          );
+        },
       }),
     );
   add(
@@ -645,13 +658,16 @@ export function createWorkspaceSurfaceActions(options: {
         ),
         visible: !c.readonly,
       }),
-      execute: async (c, args) =>
-        workspaceCommandActionResult(
-          await c.session!.apply({
-            type: 'trash-directory',
-            path: String(workspaceActionArgument(args, 'path')),
-          }),
-        ),
+      execute: async (c, args) => {
+        const session = c.session!;
+        const path = String(workspaceActionArgument(args, 'path'));
+        const run = () => session.apply({ type: 'trash-directory', path });
+        return workspaceCommandActionResult(
+          await (options.onTrashed
+            ? captureTrashMove(session, [path], run, options.onTrashed)
+            : run()),
+        );
+      },
     }),
   );
   add('directory.copy-link', '复制链接', 'Copy link', {
@@ -772,13 +788,17 @@ export function createWorkspaceSurfaceActions(options: {
       palette: false,
       validateArgs: (args) => stringArg(args, 'path'),
       getState: (c, args) => targetState(resourceExists(c, args)),
-      execute: async (c, args) =>
-        workspaceCommandActionResult(
-          await c.session!.apply({
-            type: 'organize-entries',
-            trashPaths: [String(workspaceActionArgument(args, 'path'))],
-          }),
-        ),
+      execute: async (c, args) => {
+        const session = c.session!;
+        const path = String(workspaceActionArgument(args, 'path'));
+        const run = () =>
+          session.apply({ type: 'organize-entries', trashPaths: [path] });
+        return workspaceCommandActionResult(
+          await (options.onTrashed
+            ? captureTrashMove(session, [path], run, options.onTrashed)
+            : run()),
+        );
+      },
     }),
   );
   const tabExists = (c: WorkspaceActionContext, args: unknown) =>
@@ -1178,6 +1198,7 @@ export function createWorkspaceSurfaceActions(options: {
     'tab.close-right',
     'tab.close-others',
     'group.switch',
+    'group.create',
     'group.delete',
     'library',
     'settings',

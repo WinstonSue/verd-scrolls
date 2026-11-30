@@ -3,6 +3,12 @@ import { exerciseDocumentBubbleStability } from './document-bubble-stability-act
 import { exerciseDocumentListHandles } from './document-list-handle-actions';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+export async function openDocumentBlockMenu(host: Locator, block: Locator) {
+  await block.hover();
+  await host.getByRole('button', { name: '段落操作', exact: true }).click();
+  return host.getByRole('dialog', { name: '段落操作', exact: true });
+}
+
 export async function exerciseDocumentBlockActions(page: Page) {
   const id = 'block-actions';
   const labels = ['First paragraph', 'Second paragraph', 'Third paragraph'];
@@ -233,7 +239,8 @@ export async function exerciseDocumentBlockActions(page: Page) {
   await expect(editor).toBeFocused();
   const more = toolbar.getByRole('button', { name: '更多格式' });
   const formatting = pane.getByRole('group', { name: '更多格式' });
-  const fontSize = formatting.getByRole('combobox', { name: '字号' });
+  const fontSize = formatting.getByRole('button', { name: '字号' });
+  const sizes = pane.getByRole('menu', { name: '字号' });
   const toolbarBox = await toolbar.boundingBox();
   await more.focus();
   await page.keyboard.press('Enter');
@@ -242,13 +249,18 @@ export async function exerciseDocumentBlockActions(page: Page) {
   expect(await toolbar.boundingBox()).toEqual(toolbarBox);
   await page.keyboard.press('Tab');
   await expect(fontSize).toBeFocused();
-  await fontSize.selectOption('24px');
+  await fontSize.press('ArrowRight');
+  await expect(
+    sizes.getByRole('menuitemradio', { name: '默认' }),
+  ).toBeFocused();
+  await sizes.getByRole('menuitemradio', { name: '24', exact: true }).click();
   await expect(first.locator('span[style*="font-size"]')).toHaveText('First');
   await expect(first.locator('span[style*="font-size"]')).toHaveCSS(
     'font-size',
     '24px',
   );
-  await fontSize.selectOption('');
+  await fontSize.click();
+  await sizes.getByRole('menuitemradio', { name: '默认' }).click();
   await fontSize.focus();
   await page.keyboard.press('Escape');
   await expect(formatting).toHaveCount(0);

@@ -627,6 +627,8 @@ interface FrameCanvasCommon {
   onReject?: (
     result: Extract<FrameIntentResult, { status: 'rejected' }>,
   ) => void;
+  /** If provided, surfaces failures in the host instead of the inline alert. */
+  onFailure?: (message?: string) => void;
   onViewStateChange?: (state: FrameCanvasViewState) => void;
   onCanvasContextMenu?: (point: [number, number] | null) => void;
   actionHost?: FrameActionHost;
@@ -1105,6 +1107,11 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
   const viewStatePublishQueued = useRef(false);
   const propsRef = useRef(props);
   propsRef.current = props;
+  const showFailure = (message?: string, scope = propsRef.current) => {
+    if (!alive.current) return;
+    if (scope.onFailure) scope.onFailure(message);
+    else setFailure(message ?? 'Edit rejected');
+  };
   const viewportIsAnimated = useCallback(() => {
     for (
       let node = svgRef.current?.parentElement;
@@ -1319,7 +1326,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         };
         if (result.status === 'rejected') {
           current.onReject?.(result);
-          setFailure(result.message ?? 'Edit rejected');
+          showFailure(result.message, current);
         } else settleAutoConfig();
         return result;
       }
@@ -1335,7 +1342,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         message: operationFailureMessage(error),
       };
       current.onReject?.(result);
-      setFailure(result.message);
+      showFailure(result.message, current);
       return result;
     } finally {
       pendingRef.current = false;
@@ -1551,13 +1558,16 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       ? '请先选择要粘贴到的流程起点'
       : message;
   };
-  const clipboardFailure = (error: unknown): FrameIntentResult => {
+  const clipboardFailure = (
+    error: unknown,
+    scope = propsRef.current,
+  ): FrameIntentResult => {
     const result = {
       status: 'rejected' as const,
       message: clipboardMessage(error),
     };
     propsRef.current.onReject?.(result);
-    setFailure(result.message);
+    showFailure(result.message, scope);
     return result;
   };
   const cutSelection = () => {
@@ -1730,15 +1740,18 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       message: 'No installed plugin accepts text here',
     };
   };
-  const pasteClipboard = async ({
-    custom,
-    text,
-    image,
-  }: {
-    custom?: string;
-    text?: string;
-    image?: File | null;
-  }) => {
+  const pasteClipboard = async (
+    {
+      custom,
+      text,
+      image,
+    }: {
+      custom?: string;
+      text?: string;
+      image?: File | null;
+    },
+    scope: typeof props,
+  ) => {
     try {
       if (
         custom ||
@@ -1771,12 +1784,13 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         viewportCenter(),
       );
     } catch (error) {
-      return clipboardFailure(error);
+      return clipboardFailure(error, scope);
     }
   };
   const prepareClipboard = (
     action: 'copy' | 'cut' | 'paste',
   ): (() => Promise<FrameIntentResult>) => {
+    const scope = propsRef.current;
     const selection = JSON.stringify(runtime.selection);
     const valid = () =>
       alive.current &&
@@ -1796,9 +1810,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           if ('error' in result) throw result.error;
           if (!valid())
             return { status: 'rejected', message: 'Clipboard target changed' };
-          return await pasteClipboard({ text: result.value });
+          return await pasteClipboard({ text: result.value }, scope);
         } catch (error) {
-          return clipboardFailure(error);
+          return clipboardFailure(error, scope);
         }
       };
     }
@@ -1826,7 +1840,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           operations: cut.operations,
         });
       } catch (error) {
-        return clipboardFailure(error);
+        return clipboardFailure(error, scope);
       }
     };
   };
@@ -3644,7 +3658,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     } catch (error) {
       const message = operationFailureMessage(error);
       props.onReject?.({ status: 'rejected', message });
-      setFailure(message);
+      showFailure(message);
     }
   };
   const resolveMovePreview = (
@@ -3886,6 +3900,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
   const finishInlineEditing = (restoreFocus = true): Promise<boolean> => {
     if (inlineExitInFlight.current) return inlineExitInFlight.current;
     inlineRestoreAbort.current?.abort();
+    const scope = propsRef.current;
     const task = (async () => {
       const currentId = activeReferenceRef.current;
       if (currentId) {
@@ -3896,7 +3911,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           : { status: 'accepted' as const };
         if (!alive.current) return false;
         if (result.status === 'rejected') {
-          setFailure(result.message ?? 'Edit rejected');
+          showFailure(result.message, scope);
           return false;
         }
         if (activeReferenceRef.current !== currentId) return true;
@@ -3929,17 +3944,16 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         const result = await finishDocumentEditing(documentEditing);
         if (!alive.current) return false;
         if (result.status !== 'completed' && result.status !== 'noop') {
-          setFailure(
-            'message' in result
-              ? (result.message ?? 'Edit rejected')
-              : 'Edit rejected',
-          );
+          showFailure('message' in result ? result.message : undefined, scope);
           return false;
         }
       }
       return true;
     })().catch((error) => {
-      setFailure(error instanceof Error ? error.message : String(error));
+      showFailure(
+        error instanceof Error ? error.message : String(error),
+        scope,
+      );
       return false;
     });
     inlineExitInFlight.current = task;
@@ -4202,7 +4216,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         );
         commitCreatedCells(operations, draft.frameId, draft.tool);
       } catch (error) {
-        setFailure(error instanceof Error ? error.message : String(error));
+        showFailure(error instanceof Error ? error.message : String(error));
       }
     }
   };
@@ -4545,7 +4559,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         status: 'rejected' as const,
         message: error instanceof Error ? error.message : String(error),
       };
-      setFailure(result.message);
+      showFailure(result.message);
       propsRef.current.onReject?.(result);
     }
   };
@@ -6504,6 +6518,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
             props.referenceInteraction === 'activate' &&
             activeReferenceId === cellId &&
             !props.exporting;
+          const onFailure = activated ? props.onFailure : undefined;
           const openDetails = () => {
             void openReferenceDetails(() =>
               propsRef.current.onOpenFrame?.(targetId, {
@@ -6534,6 +6549,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                     activated,
                     activated ? props.tool : undefined,
                     activated ? props.actionHost : undefined,
+                    onFailure,
                     props.history,
                     propsRef.current.exporting,
                     id,
@@ -6558,6 +6574,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                       edit={activated}
                       tool={activated ? props.tool : undefined}
                       actionHost={activated ? props.actionHost : undefined}
+                      onFailure={onFailure}
                       history={activated ? props.history : undefined}
                       interactionSettings={props.interactionSettings}
                       documentReferences={propsRef.current.documentReferences}
@@ -8153,6 +8170,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       documentEditing,
       activeReferenceId,
       props.referenceInteraction,
+      props.onFailure,
       props.suspended,
       props.exporting,
       activeToolKey,
@@ -9218,7 +9236,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                             tool,
                           );
                       } catch (error) {
-                        setFailure(
+                        showFailure(
                           error instanceof Error
                             ? error.message
                             : String(error),
@@ -9503,7 +9521,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                               : String(error),
                         };
                         props.onReject?.(result);
-                        setFailure(result.message);
+                        showFailure(result.message);
                       }
                     }
                   }
@@ -9695,7 +9713,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   if (resolved.status === 'conflict') {
                     event.preventDefault();
                     event.stopPropagation();
-                    setFailure('Conflicting shortcuts');
+                    showFailure('Conflicting shortcuts');
                     return;
                   }
                   if (
@@ -9878,6 +9896,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                       : null;
                   if (!custom && !plain && !image) return;
                   event.preventDefault();
+                  const scope = propsRef.current;
                   const source = runtime.store;
                   const selection = runtime.selection;
                   void actionRuntime.executeAction(
@@ -9892,11 +9911,10 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                             status: 'rejected',
                             message: 'Clipboard target changed',
                           };
-                        return await pasteClipboard({
-                          custom,
-                          text: plain,
-                          image,
-                        });
+                        return await pasteClipboard(
+                          { custom, text: plain, image },
+                          scope,
+                        );
                       },
                     },
                     { source: 'native' },
@@ -10239,7 +10257,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   ))}
                 </details>
               )}
-              {failure && (
+              {failure && !props.onFailure && (
                 <div
                   role="alert"
                   style={{ position: 'absolute', bottom: 8, left: 8 }}
@@ -10261,6 +10279,7 @@ function FrameReferenceSurface({
   edit = false,
   tool,
   actionHost,
+  onFailure,
   history,
   interactionSettings,
   linkHost,
@@ -10292,6 +10311,7 @@ function FrameReferenceSurface({
   edit?: boolean;
   tool?: FrameCanvasTool;
   actionHost?: FrameActionHost;
+  onFailure?: FrameCanvasCommon['onFailure'];
   history?: FrameHistoryAdapter;
   interactionSettings?: FrameCanvasInteractionSettings;
   linkHost?: FrameLinkHost;
@@ -10431,6 +10451,7 @@ function FrameReferenceSurface({
             referenceInteraction={edit ? 'details' : undefined}
             tool={tool}
             actionHost={actionHost}
+            onFailure={onFailure}
             history={history}
             interactionSettings={interactionSettings}
             linkHost={linkHost}
@@ -10508,6 +10529,7 @@ function FrameReferenceSurface({
       edit,
       tool,
       actionHost,
+      onFailure,
       history,
       interactionSettings,
       suspended,

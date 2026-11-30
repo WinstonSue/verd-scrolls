@@ -1,7 +1,8 @@
+import { markdownPasteTransaction } from './document-markdown-paste';
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '@tiptap/react';
-import { createBlockText } from '@sue/board-common';
+import { createBlockText, type ActionResult } from '@sue/board-common';
 import {
   contentExtensions,
   createDocumentExtensions,
@@ -26,7 +27,11 @@ const makeEditor = (content?: object, history = true) => {
   return editor;
 };
 
-const makeController = (editor: Editor, document = createBlockText('')) => {
+const makeController = (
+  editor: Editor,
+  document = createBlockText(''),
+  flushEditing?: () => Promise<ActionResult>,
+) => {
   const sources: DocumentChangeSource[] = [];
   const controller = createDocumentController(editor, {
     withSource: (source, run) => {
@@ -34,6 +39,7 @@ const makeController = (editor: Editor, document = createBlockText('')) => {
       run();
     },
     getBaseDocument: () => document,
+    flushEditing,
     undo: () => editor.commands.undo(),
     redo: () => editor.commands.redo(),
     canUndo: () =>
@@ -125,6 +131,34 @@ describe('createDocumentExtensions', () => {
     expect(
       editor.getJSON().content?.some((node) => node.type === 'frameReference'),
     ).toBe(false);
+  });
+  it('cancels a picker insertion if the owning pane changes during the editor flush', async () => {
+    const editor = makeEditor(doc(paragraph(text('Body'))));
+    const before = editor.getJSON();
+    let finishFlush!: (result: ActionResult) => void;
+    const flushing = new Promise<ActionResult>((resolve) => {
+      finishFlush = resolve;
+    });
+    const flushEditing = vi.fn(() => flushing);
+    const { controller, sources } = makeController(
+      editor,
+      undefined,
+      flushEditing,
+    );
+    let isCurrent = true;
+    const action = controller.captureFrameInsertion(() => isCurrent);
+    const insertion = action.execute('board/target');
+    expect(flushEditing).toHaveBeenCalledTimes(1);
+
+    isCurrent = false;
+    finishFlush({ status: 'completed' });
+
+    await expect(insertion).resolves.toEqual({
+      status: 'cancelled',
+      code: 'stale-context',
+    });
+    expect(editor.getJSON()).toEqual(before);
+    expect(sources).toEqual([]);
   });
   it('reveals repeated frame embeds in read-only documents without changing content or history', () => {
     const reference = (id: string) => ({
@@ -370,7 +404,7 @@ describe('createDocumentController', () => {
     expect(selectionColor(editor)).toBeNull();
   });
 
-  it('lists headings for the table of contents and locates them', async () => {
+  it('maps headings to their DOM elements and puts focus at the target caret', () => {
     const editor = makeEditor(
       doc(
         heading(1, 'Intro'),
@@ -386,9 +420,30 @@ describe('createDocumentController', () => {
       [3, 'Deep'],
       [2, ''],
     ]);
-    controller.locateHeading(headings[1].pos);
-    const { $from } = editor.state.selection;
-    expect($from.parent.textContent).toBe('Deep');
+    const headingElement = editor.view.dom.querySelector('h3');
+    expect(controller.getHeadingElement?.(headings[1].pos)).toBe(
+      headingElement,
+    );
+    expect(controller.getHeadingElement?.(headings[1].pos + 1)).toBeNull();
+    expect(controller.getHeadingElement?.(-1)).toBeNull();
+    expect(
+      controller.getHeadingElement?.(editor.state.doc.content.size),
+    ).toBeNull();
+
+    const host = document.createElement('div');
+    const outline = document.createElement('button');
+    host.append(outline, editor.view.dom);
+    document.body.append(host);
+    try {
+      outline.focus();
+      controller.locateHeading(headings[1].pos);
+      expect(document.activeElement).toBe(editor.view.dom);
+      const { $from } = editor.state.selection;
+      expect($from.parent.textContent).toBe('Deep');
+      expect($from.pos).toBe(headings[1].pos + 1);
+    } finally {
+      host.remove();
+    }
   });
 
   it('uses visible text and document order for heading anchors', async () => {
@@ -413,7 +468,7 @@ describe('createDocumentController', () => {
     ]);
   });
 
-  it('scrolls readonly headings and the document start without requiring a DOM caret', async () => {
+  it('scrolls readonly headings without moving focus or selection', () => {
     const editor = makeEditor(
       doc(heading(2, 'Read section'), paragraph(text('Body'))),
     );
@@ -430,18 +485,31 @@ describe('createDocumentController', () => {
     Object.defineProperty(editor.view.dom, 'scrollIntoView', {
       value: startScroll,
     });
-    controller.locateHeading(controller.getHeadings()[0].pos);
-    expect(headingScroll).toHaveBeenCalledWith({
-      block: 'start',
-      inline: 'nearest',
-    });
-    controller.focus('start');
-    expect(startScroll).toHaveBeenCalledWith({
-      block: 'start',
-      inline: 'nearest',
-    });
-    expect(editor.getJSON()).toEqual(before);
-    expect(editor.can().undo()).toBe(false);
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    const selection = editor.state.selection;
+    const host = document.createElement('div');
+    const outline = document.createElement('button');
+    host.append(outline, editor.view.dom);
+    document.body.append(host);
+    try {
+      outline.focus();
+      controller.locateHeading(controller.getHeadings()[0].pos);
+      expect(document.activeElement).toBe(outline);
+      expect(editor.state.selection.eq(selection)).toBe(true);
+      expect(headingScroll).toHaveBeenCalledWith({
+        block: 'start',
+        inline: 'nearest',
+      });
+      controller.focus('start');
+      expect(startScroll).toHaveBeenCalledWith({
+        block: 'start',
+        inline: 'nearest',
+      });
+      expect(editor.getJSON()).toEqual(before);
+      expect(editor.can().undo()).toBe(false);
+    } finally {
+      host.remove();
+    }
   });
 
   it('finds, replaces one match and replaces all in a single undo step', async () => {
@@ -818,5 +886,55 @@ describe('document block ordering', () => {
       'first',
     );
     expect(parent().querySelector('ul')?.style.display).toBe('none');
+  });
+});
+
+describe('Markdown clipboard fragments', () => {
+  it('inserts only the parsed fragment into the selection and undoes it in one step', () => {
+    const editor = makeEditor(doc(paragraph(text('Before draft after'))));
+    editor.commands.setTextSelection({ from: 8, to: 13 });
+    const parsed = createBlockText('new');
+    parsed.content = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'new', marks: [{ type: 'bold' }] }],
+        },
+      ],
+    };
+    const transaction = markdownPasteTransaction(editor.state, parsed);
+    expect(transaction).toBeDefined();
+    editor.view.dispatch(transaction!);
+    expect(editor.getHTML()).toContain('Before <strong>new</strong> after');
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getText()).toBe('Before draft after');
+  });
+
+  it('rejects unsafe links in a converted document fragment', () => {
+    const source = createBlockText('unsafe');
+    source.content = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'unsafe',
+              marks: [
+                {
+                  type: 'link',
+                  attrs: { href: 'javascript:alert%281%29' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(
+      markdownPasteTransaction(makeEditor().state, source),
+    ).toBeUndefined();
   });
 });

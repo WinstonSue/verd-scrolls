@@ -18,6 +18,7 @@ import {
   type QuickFileEntry,
   type QuickFileKind,
 } from '@sue/verd-board-workspace';
+import { readIndependentFileDiagram } from './independent-file-diagram';
 
 const markdownPath = (filename: string) => /\.(md|markdown)$/i.test(filename);
 const internalFile = (name: string) =>
@@ -87,20 +88,27 @@ export async function listQuickFiles(
     children.flatMap((child) => {
       if (internalFile(child.name) || (!child.isFile() && !child.isDirectory()))
         return [];
+      const source = path.join(location, child.name);
       return [
-        fs.lstat(path.join(location, child.name)).then(
-          (entry): QuickFileEntry | null => {
+        fs.lstat(source).then(
+          async (entry): Promise<QuickFileEntry | null> => {
             if (!entry.isFile() && !entry.isDirectory()) return null;
+            const kind = entry.isDirectory()
+              ? 'directory'
+              : markdownPath(child.name)
+                ? 'document'
+                : isCanvasPath(child.name)
+                  ? 'canvas'
+                  : 'other';
+            const diagram =
+              kind === 'canvas'
+                ? await readIndependentFileDiagram(source, entry)
+                : undefined;
             return {
               name: child.name,
               path: directory ? `${directory}/${child.name}` : child.name,
-              kind: entry.isDirectory()
-                ? 'directory'
-                : markdownPath(child.name)
-                  ? 'document'
-                  : isCanvasPath(child.name)
-                    ? 'canvas'
-                    : 'other',
+              kind,
+              ...(diagram && { diagram }),
               modifiedAt: entry.mtimeMs,
             };
           },

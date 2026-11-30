@@ -17,6 +17,7 @@ import {
   openAppMenu,
   openActiveFile,
   openSettings,
+  openProductHome,
   selectAppAction,
   setAppLanguage,
 } from './app-actions';
@@ -424,12 +425,16 @@ test('all five neutral themes have light and dark variants, including export ove
   page,
 }, testInfo) => {
   await seed(page);
-  await active(page)
-    .getByLabel('Reset canvas background', { exact: true })
-    .click();
+  const reset = active(page).getByRole('button', {
+    name: '恢复主题背景',
+    exact: true,
+  });
+  await expect(reset).toBeVisible();
+  await reset.click();
+  await expect(reset).toHaveCount(0);
   const names = ['经典', '缤纷', '柔和', '复古', '清新'];
   const ids = ['default', 'colorful', 'soft', 'retro', 'dark'];
-  const selector = active(page).getByLabel('Theme', { exact: true });
+  const selector = active(page).getByLabel('主题', { exact: true });
   expect(
     (await propertyOptions(selector)).map((option) => option.label),
   ).toEqual(names);
@@ -606,7 +611,7 @@ for (const fixture of [
     for (const theme of ['default', 'colorful', 'soft', 'retro', 'dark']) {
       await target.press('Escape');
       await selectPropertyValue(
-        active(page).getByLabel('Theme', { exact: true }),
+        active(page).getByLabel('主题', { exact: true }),
         theme,
       );
       for (const mode of ['light', 'dark'] as const) {
@@ -638,7 +643,7 @@ test('raster exports honor explicit light and dark appearances for PNG and JPEG'
 }) => {
   await seed(page);
   await selectPropertyValue(
-    active(page).getByLabel('Theme', { exact: true }),
+    active(page).getByLabel('主题', { exact: true }),
     'dark',
   );
   for (const format of ['png', 'jpeg'])
@@ -839,4 +844,70 @@ test('repeated references retain the source theme through static preview, inline
     (await roleTone(page, 'retro', 'dark', 'primary', 'normal', 'opaque')).fill,
   );
   expect(exported).toContain('#242321');
+});
+
+test('workspace primary actions meet text contrast in both themes and every solid state', async ({
+  page,
+}) => {
+  const contrast = (foreground: string, background: string) => {
+    const luminance = (color: string) => {
+      const channels = (color.match(/[\d.]+/g) ?? [])
+        .slice(0, 3)
+        .map((value) => Number(value) / 255);
+      return channels.reduce((sum, value, index) => {
+        const linear =
+          value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        return sum + linear * [0.2126, 0.7152, 0.0722][index];
+      }, 0);
+    };
+    const values = [luminance(foreground), luminance(background)].sort(
+      (a, b) => b - a,
+    );
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  };
+  await page.goto('/');
+  for (const [mode, fills] of [
+    ['light', ['rgb(79, 70, 229)', 'rgb(67, 56, 202)', 'rgb(55, 48, 163)']],
+    [
+      'dark',
+      ['rgb(165, 180, 252)', 'rgb(199, 210, 254)', 'rgb(129, 140, 248)'],
+    ],
+  ] as const) {
+    await appearance(page, mode);
+    const home = await openProductHome(page);
+    const primary = home.getByRole('button', {
+      name: '新建工作区',
+      exact: true,
+    });
+    const verify = async (index: number) => {
+      await expect(primary).toHaveCSS('background-color', fills[index]);
+      const rendered = await colors(primary);
+      expect(
+        contrast(rendered.color, rendered.background),
+      ).toBeGreaterThanOrEqual(4.5);
+    };
+    await page.mouse.move(0, 0);
+    await verify(0);
+    await primary.hover();
+    await verify(1);
+    await page.mouse.down();
+    try {
+      await verify(2);
+    } finally {
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await page
+      .getByRole('navigation', { name: '当前工作区' })
+      .getByRole('button', { name: '工作区', exact: true })
+      .click();
+    const workspace = page.getByTestId('workspace-management-page');
+    await expect(
+      workspace.getByRole('searchbox', { name: '筛选名称或路径' }),
+    ).toHaveCSS('height', '34px');
+    await expect(workspace.getByRole('combobox', { name: '类型' })).toHaveCSS(
+      'height',
+      '34px',
+    );
+  }
 });

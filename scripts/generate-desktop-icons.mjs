@@ -5,15 +5,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// icon.svg is the editable source; the DEV variant shares its artwork.
+// icon.svg and tray.svg are the editable sources for the application and menu bar.
 // Regeneration requires macOS iconutil and Playwright Chromium.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'apps/desktop/build');
+const transparentPage =
+  '<style>html,body{margin:0;background:transparent}svg{display:block}</style>';
 if (process.platform !== 'darwin') throw new Error('Regenerate ICNS on macOS');
-const temporary = await mkdtemp(path.join(tmpdir(), 'verd-icons-'));
-let browser;
-try {
-  browser = await chromium.launch();
+
+async function generateApplicationIcons(browser, temporary) {
   const page = await browser.newPage({
     viewport: { width: 1024, height: 1024 },
     deviceScaleFactor: 1,
@@ -35,9 +35,7 @@ try {
     ['icon', source],
     ['icon-dev', development],
   ]) {
-    await page.setContent(
-      `<style>html,body{margin:0;background:transparent}svg{display:block}</style>${svg}`,
-    );
+    await page.setContent(transparentPage + svg);
     await page.screenshot({
       path: path.join(output, `${name}.png`),
       omitBackground: true,
@@ -108,6 +106,50 @@ try {
     );
   }
   console.log('Generated desktop and DEV SVG, PNG, ICNS and ICO from icon.svg');
+}
+
+async function generateTrayIcons(browser) {
+  const source = await readFile(path.join(output, 'tray.svg'), 'utf8');
+  for (const scale of [1, 2]) {
+    const page = await browser.newPage({
+      viewport: { width: 22, height: 22 },
+      deviceScaleFactor: scale,
+    });
+    await page.setContent(transparentPage + source);
+    for (const [name, development] of [
+      ['trayTemplate', false],
+      ['trayDev', true],
+    ]) {
+      await page
+        .locator('svg')
+        .evaluate(
+          (svg, enabled) => svg.toggleAttribute('data-development', enabled),
+          development,
+        );
+      const filename = path.join(
+        output,
+        `${name}${scale === 2 ? '@2x' : ''}.png`,
+      );
+      await page.screenshot({ path: filename, omitBackground: true });
+      const dpi = String(72 * scale);
+      execFileSync(
+        'sips',
+        ['-s', 'dpiWidth', dpi, '-s', 'dpiHeight', dpi, filename],
+        { stdio: 'pipe' },
+      );
+    }
+    await page.close();
+  }
+  console.log('Generated menu bar and DEV PNGs from tray.svg');
+}
+
+const temporary = await mkdtemp(path.join(tmpdir(), 'verd-icons-'));
+let browser;
+try {
+  browser = await chromium.launch();
+  await generateTrayIcons(browser);
+  if (!process.argv.includes('--tray-only'))
+    await generateApplicationIcons(browser, temporary);
 } finally {
   await browser?.close();
   await rm(temporary, { recursive: true, force: true });

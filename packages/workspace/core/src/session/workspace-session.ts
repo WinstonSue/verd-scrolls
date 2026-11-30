@@ -41,6 +41,7 @@ import {
   isDocumentFileV1,
   isWorkspaceFile,
   renameDocumentFile,
+  splitWorkspaceFileName,
   workspaceFileId,
   type DocumentFileV1,
   type WorkspaceFile,
@@ -199,8 +200,22 @@ export type WorkspaceCommand =
       label?: string;
     }
   | { type: 'move-directory'; path: string; toPath: string; label?: string }
-  | { type: 'rename-canvas'; fileId: CellId; title: string; label?: string }
-  | { type: 'rename-document'; fileId: CellId; title: string; label?: string }
+  | {
+      type: 'rename-canvas';
+      fileId: CellId;
+      title: string;
+      label?: string;
+      preserveSuffix?: boolean;
+      expectedVersion?: FileVersion;
+    }
+  | {
+      type: 'rename-document';
+      fileId: CellId;
+      title: string;
+      label?: string;
+      preserveSuffix?: boolean;
+      expectedVersion?: FileVersion;
+    }
   | ({ type: 'trash-file'; label?: string } & FileRefInput)
   | { type: 'restore-file'; entryId: string; toPath?: string; label?: string }
   | { type: 'trash-directory'; path: string; label?: string }
@@ -1574,6 +1589,13 @@ export const createWorkspaceSession = (options: {
     }
     if (command.type === 'rename-canvas') {
       const entry = files.get(command.fileId);
+      if (
+        command.expectedVersion !== undefined &&
+        (!entry ||
+          entry.version !== command.expectedVersion ||
+          entry.conflicted)
+      )
+        return invalid('TARGET_CHANGED', command.fileId);
       const title = command.title.trim();
       if (
         !entry ||
@@ -1583,7 +1605,11 @@ export const createWorkspaceSession = (options: {
       )
         return invalid('Invalid canvas name');
       const dir = parentWorkspacePath(entry.path);
-      const path = (dir ? dir + '/' : '') + title + CANVAS_FILE_SUFFIX;
+      const suffix =
+        (command.preserveSuffix &&
+          splitWorkspaceFileName(entry.path).extension) ||
+        CANVAS_FILE_SUFFIX;
+      const path = (dir ? dir + '/' : '') + title + suffix;
       if (path !== entry.path && takenPaths(command.fileId).has(path))
         return invalid('Path is occupied');
       candidate.set(command.fileId, {
@@ -1597,6 +1623,13 @@ export const createWorkspaceSession = (options: {
     }
     if (command.type === 'rename-document') {
       const entry = files.get(command.fileId);
+      if (
+        command.expectedVersion !== undefined &&
+        (!entry ||
+          entry.version !== command.expectedVersion ||
+          entry.conflicted)
+      )
+        return invalid('TARGET_CHANGED', command.fileId);
       if (!entry)
         return invalid(`Unknown file: ${command.fileId}`, command.fileId);
       if (entry.file.format !== 'verd-document')
@@ -1604,9 +1637,11 @@ export const createWorkspaceSession = (options: {
       const title = command.title.trim();
       if (!title) return invalid('Document title is empty', command.fileId);
       const dir = parentWorkspacePath(entry.path) ?? '';
-      const path = dir
-        ? `${dir}/${title}${DOCUMENT_FILE_SUFFIX}`
-        : `${title}${DOCUMENT_FILE_SUFFIX}`;
+      const suffix =
+        (command.preserveSuffix &&
+          splitWorkspaceFileName(entry.path).extension) ||
+        DOCUMENT_FILE_SUFFIX;
+      const path = dir ? `${dir}/${title}${suffix}` : `${title}${suffix}`;
       if (path !== entry.path && takenPaths(command.fileId).has(path))
         return invalid(`Path is occupied: ${path}`, command.fileId);
       candidate.set(command.fileId, {
@@ -1966,18 +2001,30 @@ export const createWorkspaceSession = (options: {
           : command.type === 'edit-file'
             ? { primaryFileId: command.sourceFileId }
             : undefined;
-    if (command.type === 'file' && command.expectedVersion !== undefined) {
-      // A reviewed file should enter editor state and history only after CAS succeeds.
+    const conditionalFileId =
+      (command.type === 'file' ||
+        command.type === 'rename-canvas' ||
+        command.type === 'rename-document') &&
+      command.expectedVersion !== undefined
+        ? command.type === 'file'
+          ? workspaceFileId(command.file)
+          : command.fileId
+        : undefined;
+    if (conditionalFileId) {
+      // A conditional edit enters editor state and history only after the host confirms it.
       mutationsPaused = true;
       atomicContentPending = {
         request: {
           transactionId: createId() + '-conditional-edit',
           writes: plan.writes.map(({ op }) => op),
+          ...(plan.moves.length
+            ? { moves: plan.moves.map(({ op }) => op) }
+            : {}),
         },
         plan,
         label: command.label,
         recordHistory,
-        conditionalFileId: workspaceFileId(command.file),
+        conditionalFileId,
         history: meta,
       };
       return confirmAtomicContent();

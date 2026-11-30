@@ -1,5 +1,4 @@
 import { Bot } from 'lucide-react';
-import { WorkspaceButton } from '../shared/workspace-design';
 import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
 import {
   frameLanes,
@@ -141,6 +140,7 @@ import { createFrameDrawingTool } from './toolbar/frame-drawing-tool';
 import { FrameIconButton } from './toolbar/frame-icon-button';
 import { FrameImageExportDialog } from './dialogs/frame-image-export-dialog';
 import { FrameImportDialog } from './dialogs/frame-import-dialog';
+import { FrameMarkdownPreview } from './dialogs/frame-markdown-preview';
 import { FrameMindProperties, MindSchemeField } from '@sue/board-react-mind';
 import { isFrameSnapshot, openFrameOperations } from './frame-open';
 import { FramePropertyNumber } from '@sue/board-react';
@@ -208,73 +208,6 @@ const productMenuLabels: Record<string, { zh: string; en: string }> = {
   my: { zh: '设置', en: 'Settings' },
   'command-palette': { zh: '命令面板', en: 'Command palette' },
 };
-const shapes = [
-  'rectangle',
-  'roundRectangle',
-  'ellipse',
-  'diamond',
-  'triangle',
-  'parallelogram',
-  'trapezoid',
-  'leftArrow',
-  'rightArrow',
-  'cross',
-  'star',
-  'pentagon',
-  'hexagon',
-  'octagon',
-  'pentagonArrow',
-  'processArrow',
-  'twoWayArrow',
-  'comment',
-  'roundComment',
-  'cloud',
-  'process',
-  'decision',
-  'data',
-  'connector',
-  'terminal',
-  'manualInput',
-  'preparation',
-  'manualLoop',
-  'merge',
-  'delay',
-  'storedData',
-  'or',
-  'summingJunction',
-  'predefinedProcess',
-  'offPage',
-  'document',
-  'multiDocument',
-  'database',
-  'hardDisk',
-  'internalStorage',
-  'noteCurlyRight',
-  'noteCurlyLeft',
-  'noteSquare',
-  'display',
-  'actor',
-  'useCase',
-  'container',
-  'note',
-  'simpleClass',
-  'activityClass',
-  'branchMerge',
-  'port',
-  'package',
-  'combinedFragment',
-  'class',
-  'interface',
-  'object',
-  'component',
-  'componentBox',
-  'template',
-  'activation',
-  'deletion',
-  'assembly',
-  'providedInterface',
-  'requiredInterface',
-];
 
 function ThemedActionScope({
   theme,
@@ -341,6 +274,7 @@ export function FrameProductShell({
     return () => onReady?.(null);
   }, [onReady, frameId]);
   const { t, language } = useI18n();
+  const zh = language === 'zh';
   const interactionSettings = useInteractionPreferences();
   const [myOpen, setMyOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -363,6 +297,7 @@ export function FrameProductShell({
   };
   const [shape, setShape] = useState('rectangle');
   const [shapePickerOpen, setShapePickerOpen] = useState(false);
+  const shapeOpenedWithKeyboard = useRef(false);
   const imageRequest = useRef(0);
   useEffect(() => {
     imageRequest.current++;
@@ -377,6 +312,25 @@ export function FrameProductShell({
   const [stylusMode, setStylusMode] = useState(false);
   const [tutorialSkipped, setTutorialSkipped] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [feedbackRevision, setFeedbackRevision] = useState(0);
+  const activeFeedbackRevision = useRef(0);
+  const feedbackScope = useMemo(
+    () => ({ active: false }),
+    [frameId, suspended],
+  );
+  const feedbackIsCurrent = useCallback(
+    () =>
+      feedbackScope.active &&
+      activeFeedbackRevision.current === feedbackRevision,
+    [feedbackScope, feedbackRevision],
+  );
+  const editRejected = language === 'zh' ? '编辑未应用' : 'Edit rejected';
+  const reportFailure = useCallback(
+    (message: string | null = editRejected) => {
+      if (feedbackIsCurrent()) setFailure(message);
+    },
+    [editRejected, feedbackIsCurrent],
+  );
   const [actions, setActions] = useState<{
     point: [number, number];
     selection: CellSelection;
@@ -413,7 +367,7 @@ export function FrameProductShell({
     if (viewState?.readonly) setActions(null);
   }, [viewState?.readonly]);
   const [busy, setBusy] = useState(false);
-  const shapeFloating = useFloating({
+  const shapeFloating = useFloating<HTMLButtonElement>({
     open: shapePickerOpen,
     onOpenChange: setShapePickerOpen,
     placement: 'right-start',
@@ -452,9 +406,12 @@ export function FrameProductShell({
       event.preventDefault();
       event.stopPropagation();
       setShapePickerOpen(false);
-      rootRef.current
-        ?.querySelector<SVGSVGElement>('svg[data-surface="root"]')
-        ?.focus();
+      if (shapeOpenedWithKeyboard.current)
+        shapeFloating.elements.domReference?.focus();
+      else
+        rootRef.current
+          ?.querySelector<SVGSVGElement>('svg[data-surface="root"]')
+          ?.focus();
     };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', escape, true);
@@ -464,6 +421,7 @@ export function FrameProductShell({
     };
   }, [
     shapePickerOpen,
+    shapeFloating.elements.domReference,
     shapeFloating.elements.reference,
     shapeFloating.elements.floating,
   ]);
@@ -550,8 +508,20 @@ export function FrameProductShell({
     if (appToolbar.current) observer?.observe(appToolbar.current);
     return () => observer?.disconnect();
   }, [inspectorOpen]);
-  const [markdownPreview, setMarkdownPreview] = useState<string | null>(null);
-  const [markdownName, setMarkdownName] = useState('verd-frame.md');
+  const [markdownPreview, setMarkdownPreview] = useState<{
+    text: string;
+    filename: string;
+    opener: HTMLElement | SVGElement | null;
+  } | null>(null);
+  useLayoutEffect(() => {
+    feedbackScope.active = !suspended;
+    setFailure(null);
+    setMarkdownPreview(null);
+    setBusy(false);
+    return () => {
+      feedbackScope.active = false;
+    };
+  }, [feedbackScope, suspended]);
   const [noteRequest, setNoteRequest] = useState<{
     id: string;
     sequence: number;
@@ -593,6 +563,15 @@ export function FrameProductShell({
       ),
     [frame, appearance],
   );
+  const frameTheme = isFrameCell(frame) ? frame.view?.theme : undefined;
+  const hasCustomBackground =
+    frameTheme?.backgroundMode === 'custom' ||
+    (frameTheme?.boardBackground !== undefined &&
+      theme.background !==
+        resolveBoardTheme(
+          { ...frameTheme, backgroundMode: 'theme' },
+          appearance,
+        ).background);
   const canPresent = useMemo(
     () => hasVisibleContent(store, frameId),
     [store, frameId],
@@ -781,6 +760,11 @@ export function FrameProductShell({
     restoreView = false,
     roundPositions = true,
   ) => {
+    if (!feedbackIsCurrent())
+      return Promise.resolve({
+        status: 'rejected' as const,
+        message: editRejected,
+      });
     if (roundPositions)
       operations = normalizeCellPositionOperations(
         controller.current?.runtime.store ?? store,
@@ -817,14 +801,16 @@ export function FrameProductShell({
       })
     )
       .then((result) => {
-        setFailure(
+        reportFailure(
           result.status === 'rejected'
-            ? (result.message ?? 'Edit rejected')
+            ? (result.message ?? editRejected)
             : null,
         );
         return result;
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        if (feedbackIsCurrent()) setBusy(false);
+      });
   };
   const replace = (
     next: import('@sue/board-core').Cell | undefined,
@@ -1073,6 +1059,7 @@ export function FrameProductShell({
       image.src = url;
       await image.decode();
       if (
+        !feedbackIsCurrent() ||
         request !== imageRequest.current ||
         !runtime ||
         runtime !== controller.current?.runtime ||
@@ -1114,8 +1101,12 @@ export function FrameProductShell({
       }
     } catch (error) {
       if (request === imageRequest.current)
-        setFailure(
-          error instanceof Error ? error.message : 'Image could not be loaded',
+        reportFailure(
+          error instanceof Error
+            ? error.message
+            : language === 'zh'
+              ? '无法加载图片'
+              : 'Image could not be loaded',
         );
     } finally {
       input.value = '';
@@ -1144,12 +1135,14 @@ export function FrameProductShell({
     format: 'json' | 'markdown' | 'mermaid' = 'json',
     targetId = frameId,
   ) => {
+    const opener = document.activeElement;
     try {
       if (format === 'json' && onExportNative) {
         onExportNative();
         return;
       }
       const snapshot = await mountedSnapshot(targetId);
+      if (!feedbackIsCurrent()) return;
       if (
         format !== 'json' &&
         Object.values(snapshot.store.cells).some((cell) =>
@@ -1157,25 +1150,34 @@ export function FrameProductShell({
         )
       )
         throw new Error(
-          '文档引用无法导出为 Markdown/Mermaid，请使用原生或图片导出。',
+          language === 'zh'
+            ? '文档引用无法导出为 Markdown/Mermaid，请使用原生或图片导出。'
+            : 'Document references cannot be exported as Markdown or Mermaid. Export a native file or an image.',
         );
       if (format === 'markdown') {
         const { serializeFrameToMarkdown } =
           await import('@sue/board-markdown-to-board');
+        if (!feedbackIsCurrent()) return;
         const markdown = serializeFrameToMarkdown(snapshot);
         const target = snapshot.store.cells[targetId];
         // Preview first — the user picks copy or download, never both.
-        setMarkdownPreview(markdown);
-        setMarkdownName(
-          `${
+        setMarkdownPreview({
+          text: markdown,
+          filename: `${
             (isNodeCell(target) ? target.name : undefined)?.trim() ||
             targetId ||
             'verd-frame'
           }.md`,
-        );
+          opener:
+            (opener instanceof HTMLElement || opener instanceof SVGElement) &&
+            opener !== document.body
+              ? opener
+              : null,
+        });
       } else if (format === 'mermaid') {
         const { serializeFrameToMermaid } =
           await import('@sue/board-mermaid-to-board');
+        if (!feedbackIsCurrent()) return;
         download(
           new Blob([serializeFrameToMermaid(snapshot)], { type: 'text/plain' }),
           'verd-frame.mmd',
@@ -1188,7 +1190,7 @@ export function FrameProductShell({
           'verd-frame.json',
         );
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      reportFailure(error instanceof Error ? error.message : String(error));
     }
   };
   const importSnapshot = async (snapshot: FrameSnapshot) => {
@@ -1222,6 +1224,7 @@ export function FrameProductShell({
           ),
         };
     }
+    if (!feedbackIsCurrent()) return;
     const result = await controller.current?.dispatch({
       id: id(),
       operations: planCellPaste({
@@ -1243,8 +1246,10 @@ export function FrameProductShell({
     });
     if (!result || result.status === 'rejected')
       throw new Error(result?.message ?? 'Import rejected');
-    setFailure(null);
-    controller.current?.executeAction('canvas.view.fit');
+    if (feedbackIsCurrent()) {
+      reportFailure(null);
+      controller.current?.executeAction('canvas.view.fit');
+    }
   };
   const readDocument = async (file: File): Promise<FrameSnapshot> => {
     const definition = await file.text();
@@ -1291,6 +1296,7 @@ export function FrameProductShell({
   };
   const openDocument = async (file: File) => {
     const loaded = await readDocument(file);
+    if (!feedbackIsCurrent()) return;
     const snapshot = {
       store: materializeArchitecturePositions(
         materializeWorkflowPositions(loaded.store),
@@ -1306,7 +1312,8 @@ export function FrameProductShell({
     const result = await dispatch(operations, true, false);
     if (!result || result.status === 'rejected')
       throw new Error(result?.message ?? 'Open rejected');
-    controller.current?.executeAction('canvas.view.fit');
+    if (feedbackIsCurrent())
+      controller.current?.executeAction('canvas.view.fit');
   };
   const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1316,7 +1323,7 @@ export function FrameProductShell({
         await onImportNative(file);
       else await importSnapshot(await readDocument(file));
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      reportFailure(error instanceof Error ? error.message : String(error));
     }
     event.target.value = '';
   };
@@ -1327,9 +1334,9 @@ export function FrameProductShell({
       if (onImportNative && /\.verd(?:\.json)?$/i.test(file.name))
         await onImportNative(file);
       else await openDocument(file);
-      setFailure(null);
+      reportFailure(null);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      reportFailure(error instanceof Error ? error.message : String(error));
     }
     event.target.value = '';
   };
@@ -1406,10 +1413,14 @@ export function FrameProductShell({
         const target =
           mindExportTarget ?? (scene === 'mind-root' ? frameId : undefined);
         if (!target) {
-          setFailure(
+          reportFailure(
             cell && isFrameReferenceCell(cell)
-              ? '引用的 Mind 文件不存在，无法导出'
-              : '没有可导出的 Mind 内容',
+              ? language === 'zh'
+                ? '引用的 Mind 文件不存在，无法导出'
+                : 'The referenced Mind file could not be found'
+              : language === 'zh'
+                ? '没有可导出的 Mind 内容'
+                : 'There is no Mind content to export',
           );
           return;
         }
@@ -1620,7 +1631,10 @@ export function FrameProductShell({
       label: { zh: '演示', en: 'Present' },
       category: 'product',
       effect: 'view',
-      getState: () => ({ enabled: canPresent }),
+      getState: () => ({
+        enabled: canPresent,
+        reason: canPresent ? undefined : 'empty-canvas',
+      }),
       execute: () => {
         startPresentation();
         return { status: 'completed' };
@@ -1946,15 +1960,18 @@ export function FrameProductShell({
               onPlace={onPlace}
               onCancelPlace={onCancelPlace}
               onActiveInstance={(occurrenceId) => {
+                if (activeInstanceId.current !== occurrenceId) {
+                  setFeedbackRevision(++activeFeedbackRevision.current);
+                  setFailure(null);
+                  setBusy(false);
+                }
                 activeInstanceId.current = occurrenceId;
                 if (!occurrenceId) setInstanceSelection(null);
               }}
               onInstanceSelection={(next) => {
                 if (activeInstanceId.current) setInstanceSelection(next);
               }}
-              onReject={(result) =>
-                setFailure(result.message ?? 'Edit rejected')
-              }
+              onFailure={reportFailure}
             />
           </div>
           {!tutorialSkipped &&
@@ -1974,7 +1991,7 @@ export function FrameProductShell({
               onClose={() => {
                 setActionsPoint(null);
               }}
-              onFailure={setFailure}
+              onFailure={reportFailure}
             />
           )}
           <div
@@ -1995,10 +2012,10 @@ export function FrameProductShell({
               )}
               {stylusMode && (
                 <button
-                  aria-label="Exit stylus mode"
+                  type="button"
                   onClick={() => runAction('product.stylus.exit')}
                 >
-                  退出手写模式
+                  {labelFor('product.stylus.exit')}
                 </button>
               )}
               {controller.current && (
@@ -2029,20 +2046,19 @@ export function FrameProductShell({
                 />
               )}
               {onStartAgent && !presenting && (
-                <WorkspaceButton
-                  type="button"
-                  size="small"
-                  intent="ghost"
-                  data-testid="canvas-agent-launch"
-                  onMouseDown={(event) => event.preventDefault()}
+                <FrameIconButton
+                  icon={Bot}
+                  label={agentLaunchLabel(language)}
+                  testId="canvas-agent-launch"
+                  buttonProps={{
+                    onMouseDown: (event) => event.preventDefault(),
+                  }}
                   onClick={onStartAgent}
-                >
-                  <Bot size={16} aria-hidden />
-                  {agentLaunchLabel(language)}
-                </WorkspaceButton>
+                />
               )}
               <FrameIconButton
                 label={labelFor('product.presentation')}
+                title={actionTitle('product.presentation')}
                 icon={Presentation}
                 disabled={!stateFor('product.presentation').enabled}
                 onClick={() => runAction('product.presentation')}
@@ -2131,7 +2147,9 @@ export function FrameProductShell({
                       }
                       hasPopup={tool === 'shape'}
                       tooltipDisabled={tool === 'shape' && shapePickerOpen}
-                      onClick={() =>
+                      onClick={(event) => {
+                        if (tool === 'shape' && !shapePickerOpen)
+                          shapeOpenedWithKeyboard.current = event.detail === 0;
                         runAction(
                           tool === 'shape'
                             ? 'product.choose-shape'
@@ -2141,8 +2159,8 @@ export function FrameProductShell({
                             : tool === 'pen'
                               ? { pen }
                               : undefined,
-                        )
-                      }
+                        );
+                      }}
                     />
                   ))}
                 </div>
@@ -2237,7 +2255,7 @@ export function FrameProductShell({
                     <FloatingFocusManager
                       context={shapeFloating.context}
                       modal={false}
-                      initialFocus={-1}
+                      initialFocus={shapeOpenedWithKeyboard.current ? 0 : -1}
                       returnFocus={false}
                     >
                       <FrameShapePicker
@@ -2246,7 +2264,6 @@ export function FrameProductShell({
                           style: shapeFloating.floatingStyles,
                           'aria-label': labels.shape,
                         })}
-                        shapes={shapes}
                         value=""
                         cardLabel={language === 'zh' ? '卡片' : 'Card'}
                         onSelectCard={() => {
@@ -2396,6 +2413,14 @@ export function FrameProductShell({
               />
             </div>
           </div>
+          {failure && (
+            <div className="frame-error" role="alert">
+              <span className="frame-error__message">{failure}</span>
+              <button type="button" onClick={() => reportFailure(null)}>
+                {language === 'zh' ? '关闭' : 'Close'}
+              </button>
+            </div>
+          )}
         </div>
         <ProductPropertyPanel
           active={!suspended && !presenting && !myOpen}
@@ -2463,7 +2488,7 @@ export function FrameProductShell({
           {cell && isNodeCell(cell) && (
             <FramePropertyGroup
               id="geometry"
-              label="Geometry"
+              label={zh ? '位置与尺寸' : 'Geometry'}
               title={language === 'zh' ? '位置与尺寸' : 'Position and size'}
             >
               <div className="frame-property-grid">
@@ -2521,7 +2546,7 @@ export function FrameProductShell({
                   <label>
                     <span>{language === 'zh' ? '旋转' : 'Rotation'}</span>
                     <FramePropertyNumber
-                      aria-label="Rotation"
+                      aria-label={zh ? '旋转' : 'Rotation'}
                       value={Math.round(
                         ((cell.geometry.rotation ?? 0) * 180) / Math.PI,
                       )}
@@ -2559,7 +2584,7 @@ export function FrameProductShell({
           {appearanceCells(store, uiSelection.ids).length > 0 && (
             <FramePropertyGroup
               id="appearance"
-              label="Appearance"
+              label={zh ? '外观' : 'Appearance'}
               title={language === 'zh' ? '外观' : 'Appearance'}
             >
               <fieldset disabled={!inspectorEditable}>
@@ -2580,7 +2605,7 @@ export function FrameProductShell({
           {hasSelectionText(store, uiSelection.ids) && (
             <FramePropertyGroup
               id="text"
-              label="Text"
+              label={zh ? '文本' : 'Text'}
               title={language === 'zh' ? '文本' : 'Text'}
             >
               <fieldset disabled={!inspectorEditable}>
@@ -2622,7 +2647,7 @@ export function FrameProductShell({
                               key: 'Roughness',
                               editor: 'input',
                               props: {
-                                'aria-label': 'Roughness',
+                                'aria-label': zh ? '手绘程度' : 'Roughness',
                                 type: 'range',
                                 min: '0',
                                 max: '3',
@@ -2693,7 +2718,7 @@ export function FrameProductShell({
                           key: 'Vector line shape',
                           editor: 'select',
                           props: {
-                            'aria-label': 'Vector line shape',
+                            'aria-label': zh ? '路径形状' : 'Vector line shape',
                             children: (
                               <>
                                 <option value="straight">
@@ -2816,7 +2841,7 @@ export function FrameProductShell({
                                 existingTextDocument(label.richText) ??
                                 createInlineText(label.text)
                               }
-                              label={`Edge label ${index + 1}`}
+                              label={`${zh ? '连线标签' : 'Edge label'} ${index + 1}`}
                               readonly={!inspectorEditable}
                               onChange={(text) =>
                                 commitText(cell.id, text, index)
@@ -2830,7 +2855,7 @@ export function FrameProductShell({
                                 key: 'frame-product-shell.0',
                                 editor: 'input',
                                 props: {
-                                  'aria-label': `Edge label position ${index + 1}`,
+                                  'aria-label': `${zh ? '连线标签位置' : 'Edge label position'} ${index + 1}`,
                                   type: 'range',
                                   min: '0',
                                   max: '1',
@@ -2854,7 +2879,7 @@ export function FrameProductShell({
                           </label>
                           {!!cell.labels?.length && (
                             <button
-                              aria-label={`Remove edge label ${index + 1}`}
+                              aria-label={`${zh ? '移除连线标签' : 'Remove edge label'} ${index + 1}`}
                               onClick={() =>
                                 replace({
                                   ...cell,
@@ -2893,7 +2918,7 @@ export function FrameProductShell({
                                 key: 'Edge route',
                                 editor: 'select',
                                 props: {
-                                  'aria-label': 'Edge route',
+                                  'aria-label': zh ? '连线路由' : 'Edge route',
                                   children: (
                                     <>
                                       <option value="auto">
@@ -2969,7 +2994,14 @@ export function FrameProductShell({
                                       key: 'frame-product-shell.1',
                                       editor: 'select',
                                       props: {
-                                        'aria-label': end,
+                                        'aria-label':
+                                          end === 'sourceMarker'
+                                            ? zh
+                                              ? '起点箭头'
+                                              : 'Start marker'
+                                            : zh
+                                              ? '终点箭头'
+                                              : 'End marker',
                                         children: (
                                           <>
                                             {[
@@ -3075,11 +3107,7 @@ export function FrameProductShell({
               </FramePropertyGroup>
             )}
           {!selected.length && (
-            <FramePropertyGroup
-              id="canvas"
-              label="Canvas settings"
-              title={language === 'zh' ? '画布设置' : 'Canvas settings'}
-            >
+            <FramePropertyGroup id="canvas" title={zh ? '常规' : 'General'}>
               <fieldset disabled={inspectorDisabled}>
                 <label>
                   {language === 'zh' ? '主题' : 'Theme'}
@@ -3088,7 +3116,7 @@ export function FrameProductShell({
                       key: 'Theme',
                       editor: 'select',
                       props: {
-                        'aria-label': 'Theme',
+                        'aria-label': zh ? '主题' : 'Theme',
                         children: (
                           <>
                             {Object.values(ThemeColorMode).map((mode) => (
@@ -3149,10 +3177,10 @@ export function FrameProductShell({
                     }}
                   />
                 </label>
-                {isFrameCell(frame) && (
+                {isFrameCell(frame) && hasCustomBackground && (
                   <button
                     type="button"
-                    aria-label="Reset canvas background"
+                    aria-label={zh ? '恢复主题背景' : 'Reset canvas background'}
                     onClick={() =>
                       setTheme(
                         frame.view?.theme?.themeColorMode ??
@@ -3174,7 +3202,7 @@ export function FrameProductShell({
                           key: 'Canvas grid',
                           editor: 'input',
                           props: {
-                            'aria-label': 'Canvas grid',
+                            'aria-label': zh ? '画布网格' : 'Canvas grid',
                             type: 'checkbox',
                           },
                         }}
@@ -3200,7 +3228,7 @@ export function FrameProductShell({
                     <label>
                       {language === 'zh' ? '网格间距' : 'Grid spacing'}
                       <FramePropertyNumber
-                        aria-label="Canvas grid size"
+                        aria-label={zh ? '网格间距' : 'Canvas grid size'}
                         min={4}
                         max={200}
                         value={frame.view?.theme?.gridSize ?? 20}
@@ -3387,7 +3415,7 @@ export function FrameProductShell({
                         key: 'Move to frame',
                         editor: 'select',
                         props: {
-                          'aria-label': 'Move to frame',
+                          'aria-label': zh ? '移入容器' : 'Move to frame',
                           children: (
                             <>
                               <option value="">
@@ -3417,7 +3445,9 @@ export function FrameProductShell({
                       onCommit={(value) => setTransferTarget(value)}
                     />
                     <button
-                      aria-label="Move selection to frame"
+                      aria-label={
+                        zh ? '将选区移入容器' : 'Move selection to frame'
+                      }
                       disabled={
                         !transferTargets.some(
                           (target) => target.id === transferTarget,
@@ -3429,9 +3459,9 @@ export function FrameProductShell({
                             targetFrameId: transferTarget,
                           })
                           .then((result) =>
-                            setFailure(
+                            reportFailure(
                               result.status === 'rejected'
-                                ? (result.message ?? 'Edit rejected')
+                                ? (result.message ?? editRejected)
                                 : null,
                             ),
                           );
@@ -3583,12 +3613,6 @@ export function FrameProductShell({
             onClose={() => setTextImport(false)}
           />
         )}
-        {failure && (
-          <div className="frame-error" role="alert">
-            {failure}
-            <button onClick={() => setFailure(null)}>关闭</button>
-          </div>
-        )}
         <input
           hidden
           ref={imageInput}
@@ -3610,38 +3634,25 @@ export function FrameProductShell({
           accept="application/json,.verd,.verd.json,.md,.markdown,.mmd,.mermaid"
           onChange={(event) => void openFile(event)}
         />
-        {markdownPreview !== null && (
-          <div
-            className="frame-markdown-preview"
-            role="dialog"
-            aria-label="Markdown preview"
-          >
-            <textarea
-              readOnly
-              value={markdownPreview}
-              aria-label="Markdown result"
-            />
-            <button
-              onClick={() =>
-                void navigator.clipboard.writeText(markdownPreview)
-              }
-            >
-              {language === 'zh' ? '复制' : 'Copy'}
-            </button>
-            <button
-              onClick={() =>
-                download(
-                  new Blob([markdownPreview], { type: 'text/markdown' }),
-                  markdownName,
-                )
-              }
-            >
-              {language === 'zh' ? '下载' : 'Download'}
-            </button>
-            <button onClick={() => setMarkdownPreview(null)}>
-              {language === 'zh' ? '关闭' : 'Close'}
-            </button>
-          </div>
+        {markdownPreview && (
+          <FrameMarkdownPreview
+            markdown={markdownPreview.text}
+            onDownload={() =>
+              download(
+                new Blob([markdownPreview.text], { type: 'text/markdown' }),
+                markdownPreview.filename,
+              )
+            }
+            onClose={() => {
+              setMarkdownPreview(null);
+              requestAnimationFrame(() => {
+                if (!feedbackIsCurrent()) return;
+                const opener = markdownPreview.opener;
+                if (opener?.isConnected) opener.focus();
+                else menuButton.current?.focus();
+              });
+            }}
+          />
         )}
         {presenting && (
           <PresentationMode

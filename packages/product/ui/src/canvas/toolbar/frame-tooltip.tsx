@@ -103,6 +103,10 @@ export function frameDisabledReason(
       '当前对象或所属容器已锁定',
       'The object or its container is locked',
     ],
+    'empty-canvas': [
+      '画布中没有可演示的内容',
+      'This canvas has no content to present',
+    ],
     'scope-disposed': ['当前画布已关闭', 'This canvas has been closed'],
     'stale-context': [
       '操作目标已改变，请重新打开菜单',

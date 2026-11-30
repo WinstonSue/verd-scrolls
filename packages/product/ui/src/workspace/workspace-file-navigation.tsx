@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, FileText, Info, MapPin, PanelsTopLeft } from 'lucide-react';
+import { WorkspaceButton } from '../shared/workspace-design';
 import { FileTreeMenu, type FileTreeMenuItem } from './file-tree-menu';
 import type { WorkspaceActionBinding } from './workspace-action-bindings';
 
@@ -14,6 +15,7 @@ export interface WorkspaceFileNavigationProps {
   actions?: ReactNode;
   status?: ReactNode;
   title: string;
+  titleEditor?: ReactNode;
   path: string;
   active: boolean;
   locale: 'zh' | 'en';
@@ -26,6 +28,7 @@ export interface WorkspaceFileNavigationProps {
 /** File identity, latest entry and inbound embeds are intentionally separate. */
 export function WorkspaceFileNavigation({
   title,
+  titleEditor,
   actions,
   status,
   path,
@@ -78,8 +81,8 @@ export function WorkspaceFileNavigation({
       className="workspace-file-navigation"
       aria-label={zh ? '文件导航' : 'File navigation'}
     >
-      <span className="workspace-file-navigation-title" title={title}>
-        {title}
+      <span className="workspace-file-navigation-title">
+        {titleEditor ?? <span title={title}>{title}</span>}
       </span>
       {status && (
         <div className="workspace-file-navigation-status">{status}</div>
@@ -97,8 +100,9 @@ export function WorkspaceFileNavigation({
       <div className="workspace-file-navigation-actions">
         {actions}
         {source && source.action.getState().visible ? (
-          <button
+          <WorkspaceButton
             type="button"
+            intent="ghost"
             data-testid="navigation-return"
             data-action-id={source.action.id}
             className="workspace-file-navigation-return"
@@ -115,19 +119,20 @@ export function WorkspaceFileNavigation({
             <span>
               {zh ? '返回' : 'Back to'} {source.title}
             </span>
-          </button>
+          </WorkspaceButton>
         ) : null}
         {count > 0 ? (
-          <button
+          <WorkspaceButton
             ref={referencesRef}
             type="button"
+            intent="ghost"
             aria-haspopup="menu"
             aria-expanded={menu === 'references'}
             data-testid="reference-locations-trigger"
             onClick={() => setMenu(menu === 'references' ? null : 'references')}
           >
             {zh ? `被引用 ${count} 处` : `${count} references`}
-          </button>
+          </WorkspaceButton>
         ) : null}
       </div>
       {menu && (menu === 'info' ? infoRef.current : referencesRef.current) ? (

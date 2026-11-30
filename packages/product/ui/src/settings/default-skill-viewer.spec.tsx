@@ -51,9 +51,7 @@ it('reads inline through a readonly editor and preserves exact source while swit
   try {
     await act(async () => render());
     expect(container.querySelector('dialog')).toBeNull();
-    expect(document.activeElement).toBe(
-      container.querySelector('[data-testid="workspace-default-skill-back"]'),
-    );
+    expect(container.contains(document.activeElement)).toBe(false);
     const editor = container.querySelector<HTMLElement>('.tiptap')!;
     expect(editor.textContent).toBe('First document');
     expect(editor.getAttribute('contenteditable')).toBe('false');

@@ -26,12 +26,14 @@ import type {
 import {
   createLocalCodexRunner,
   withWorkspaceLock,
+  type NativeSnapshot,
 } from '@sue/verd-board-agent/node';
 import { realpath, stat } from 'node:fs/promises';
 import {
   normalizeWorkspacePath,
   isCanvasPath,
   quickDiagramKinds,
+  workspaceFileDisplayName,
 } from '@sue/verd-board-app/headless';
 import { createBuiltinWorkspaceUpdater } from './builtin-workspace-update';
 import {
@@ -93,11 +95,14 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | undefined;
 let pendingCreateWorkspace = false;
 type ExternalHost = Awaited<ReturnType<typeof createExternalFileHost>>;
+const quickTabSources: string[] = [];
+let activeQuickSource: string | null = null;
 interface WindowRecord {
+  id: number;
   window: BrowserWindow;
   external?: ExternalHost;
-  quickDocument?: ExternalHost;
-  fileSubscriptions: Map<string, () => void>;
+  quickFiles: Map<string, ExternalHost>;
+  fileSubscriptions: Map<string, { key: string; unsubscribe(): void }>;
   rendererGeneration: number;
   handles: Set<string>;
   activeHandle?: string;
@@ -105,13 +110,22 @@ interface WindowRecord {
     target: WorkspaceFileOpenTarget;
     finish(message?: string): void;
   };
+  pendingQuickFile?: {
+    id: string;
+    source: string;
+    finish(message?: string): void;
+  };
   closeAfterFlush?: boolean;
-  renaming?: boolean;
+  renaming?: Promise<string>;
   initialWorkspace?: Promise<void>;
   completeWorkspaceOpen?(): void;
   fullscreenReady(): Promise<void>;
   ready: boolean;
-  pendingQuit?: { id: number; complete(ok: boolean, message?: string): void };
+  pendingQuit?: {
+    id: number;
+    purpose: 'quit' | 'pause';
+    complete(ok: boolean, message?: string): void;
+  };
 }
 const windows = new Map<number, WindowRecord>();
 const agentHandoffs = new Map<number, { key: string; url: string }>();
@@ -137,28 +151,31 @@ app.on('before-quit', (event) => {
   if (allowQuit) return;
   const records = [...windows.values()];
   event.preventDefault();
-  if (
-    quitting ||
-    records.some((record) => record.pendingQuit || record.renaming)
-  )
-    return;
+  if (quitting || records.some((record) => record.pendingQuit)) return;
   quitting = true;
   void Promise.all(
-    records.map((record) =>
-      record.ready
-        ? new Promise<string | null>((resolve) => {
-            const id = quitSequence--;
-            record.pendingQuit = {
-              id,
-              complete(ok, message) {
-                record.pendingQuit = undefined;
-                resolve(ok ? null : message || '文件保存失败');
-              },
-            };
-            record.window.webContents.send('workspace:flush-request', id);
-          })
-        : Promise.resolve(null),
-    ),
+    records.map(async (record) => {
+      try {
+        await record.renaming;
+      } catch (cause) {
+        return String(cause);
+      }
+      if (record.ready && !record.window.isDestroyed()) {
+        return new Promise<string | null>((resolve) => {
+          const id = quitSequence--;
+          record.pendingQuit = {
+            id,
+            purpose: 'quit',
+            complete(ok, message) {
+              record.pendingQuit = undefined;
+              resolve(ok ? null : message || '文件保存失败');
+            },
+          };
+          record.window.webContents.send('workspace:flush-request', id);
+        });
+      }
+      return null;
+    }),
   ).then(async (results) => {
     const failures = results.filter((result) => result !== null);
     if (failures.length) {
@@ -495,15 +512,87 @@ function enqueueFileOperation<T>(task: () => T | Promise<T>): Promise<T> {
   return result;
 }
 
-function independentEditorWindow(source: string) {
-  return [...windows.values()].find(
-    (record) => (record.external ?? record.quickDocument)?.source === source,
-  );
+function independentEditor(source: string) {
+  for (const record of windows.values()) {
+    if (record.external?.source === source)
+      return { record, host: record.external, quick: false };
+    for (const host of record.quickFiles.values()) {
+      if (host.source === source) return { record, host, quick: true };
+    }
+  }
+  return undefined;
 }
 
-function releaseFileSubscriptions(record: WindowRecord) {
-  record.fileSubscriptions.forEach((unsubscribe) => unsubscribe());
-  record.fileSubscriptions.clear();
+function releaseFileSubscriptions(record: WindowRecord, key?: string) {
+  for (const [id, subscription] of record.fileSubscriptions) {
+    if (key !== undefined && subscription.key !== key) continue;
+    subscription.unsubscribe();
+    record.fileSubscriptions.delete(id);
+  }
+}
+
+function releaseQuickBinding(record: WindowRecord, key: string) {
+  record.quickFiles.delete(key);
+  releaseFileSubscriptions(record, key);
+  const id = record.id;
+  if (agentHandoffs.get(id)?.key === key) agentHandoffs.delete(id);
+  void codex.release(codexScope(id, key));
+}
+
+async function bindQuickFile(record: WindowRecord, source: string) {
+  const existing = independentEditor(source);
+  if (existing?.record === record && existing.quick) return existing.host;
+  if (existing) throw new Error('文件已在另一个编辑器中打开');
+  const generation = record.rendererGeneration;
+  const root = await realpath(quickEditRoot());
+  const relative = relativeChild(root, source);
+  if (!relative || (await resolveQuickPath(root, relative)) !== source)
+    throw new Error('文件不在快速创建目录内');
+  await builtinUpdater.assertWritableLocation(source);
+  const host = await createExternalFileHost(source, externalStateRoot(), root);
+  if (
+    quitting ||
+    record.window.isDestroyed() ||
+    record.rendererGeneration !== generation
+  )
+    throw new Error('主窗口暂时无法打开文件');
+  // Restoration and a native open can resolve the same source concurrently.
+  const current = independentEditor(source);
+  if (current?.record === record && current.quick) return current.host;
+  if (current) throw new Error('文件已在另一个编辑器中打开');
+  record.quickFiles.set(host.binding.handle.key, host);
+  return host;
+}
+
+async function openQuickFile(source: string) {
+  const main = openPrimaryWindow();
+  if (!main) throw new Error('应用正在退出');
+  const record = windows.get(main.webContents.id)!;
+  await new Promise<void>((resolve, reject) => {
+    const id = `quick-file-${--quitSequence}`;
+    const timeout = setTimeout(
+      () => record.pendingQuickFile?.finish('主窗口未能打开快速创建文件'),
+      60_000,
+    ).unref();
+    record.pendingQuickFile = {
+      id,
+      source,
+      finish(message) {
+        clearTimeout(timeout);
+        record.pendingQuickFile = undefined;
+        if (!message) return resolve();
+        const editor = independentEditor(source);
+        if (
+          editor?.quick &&
+          editor.record === record &&
+          !quickTabSources.includes(source)
+        )
+          releaseQuickBinding(record, editor.host.binding.handle.key);
+        reject(new Error(message));
+      },
+    };
+    main.webContents.send('files:quick-open');
+  });
 }
 
 async function openWorkspaceFile(target: Omit<WorkspaceFileOpenTarget, 'id'>) {
@@ -529,7 +618,7 @@ async function openWorkspaceFile(target: Omit<WorkspaceFileOpenTarget, 'id'>) {
   });
 }
 
-function openDesktopFiles(paths: string[], fallback = false) {
+function openDesktopFiles(paths: string[], fallback = false, report = true) {
   return enqueueFileOperation(async () => {
     const failures: string[] = [];
     for (const input of paths) {
@@ -537,6 +626,10 @@ function openDesktopFiles(paths: string[], fallback = false) {
         if (!supportedDesktopFile(input)) throw new Error('不支持的文件类型');
         const source = await realpath(input);
         await independentFileIdentity(source);
+        if (await isQuickFile(source)) {
+          await openQuickFile(source);
+          continue;
+        }
         const owner = await findCanvasWorkspace(source);
         if (owner) {
           await openWorkspaceFile({
@@ -546,15 +639,13 @@ function openDesktopFiles(paths: string[], fallback = false) {
           continue;
         }
         await builtinUpdater.assertWritableLocation(source);
-        const existing = independentEditorWindow(source);
-        if (existing) focusWindow(existing.window);
+        const existing = independentEditor(source);
+        if (existing) focusWindow(existing.record.window);
         else
           createWindow(
             await createExternalFileHost(source, externalStateRoot()),
           );
-        if (!(await isQuickFile(source))) {
-          await recentFiles.remember(source);
-        }
+        await recentFiles.remember(source);
         notifyIndependentFiles();
       } catch (error) {
         failures.push(`${path.basename(input)}: ${String(error)}`);
@@ -562,6 +653,7 @@ function openDesktopFiles(paths: string[], fallback = false) {
     }
     if (fallback && !windows.size) openPrimaryWindow();
     if (failures.length) {
+      if (!report) throw new Error(failures.join('\n'));
       void dialog
         .showMessageBox({
           type: 'error',
@@ -585,6 +677,7 @@ async function pauseExternalWindow(record: WindowRecord) {
     ).unref();
     record.pendingQuit = {
       id,
+      purpose: 'pause',
       complete(ok, message) {
         clearTimeout(timeout);
         record.pendingQuit = undefined;
@@ -652,7 +745,8 @@ async function resolveIndependentFile(ref: IndependentFileRef) {
 }
 
 function updateExternalWindowTitle(record: WindowRecord) {
-  const title = record.external?.binding.displayName;
+  const name = record.external?.binding.displayName;
+  const title = name && workspaceFileDisplayName(name);
   if (title) record.window.setTitle(app.isPackaged ? title : `[DEV] ${title}`);
 }
 
@@ -660,20 +754,33 @@ async function renameIndependentFile(
   source: string,
   stem: string,
   paused?: WindowRecord,
+  key?: string,
 ) {
-  const record = independentEditorWindow(source);
-  if (record?.quickDocument && record !== paused)
-    throw new Error('请在新建文档弹窗内重命名文件');
+  const editor = independentEditor(source);
+  const record = editor?.record;
+  if (
+    editor?.quick &&
+    (record !== paused || key !== editor.host.binding.handle.key)
+  )
+    throw new Error('请在已打开的文件标签内重命名文件');
   const external =
-    record?.external ??
-    record?.quickDocument ??
-    (await createExternalFileHost(source, externalStateRoot()));
-  if (record?.closeAfterFlush || record?.pendingQuit || quitting)
+    editor?.host ?? (await createExternalFileHost(source, externalStateRoot()));
+  const editorQuitFlush =
+    record && record === paused && record.pendingQuit?.purpose === 'quit';
+  if (
+    record?.closeAfterFlush ||
+    record?.renaming ||
+    ((record?.pendingQuit || quitting) && !editorQuitFlush)
+  )
     throw new Error('编辑器正在处理另一项操作，请稍后重试');
   if (record && record !== paused) await pauseExternalWindow(record);
-  if (record) record.renaming = true;
-  try {
+  const rename = (async () => {
+    if (external.source !== source)
+      throw new Error('文件位置已变化，请重新打开');
     const name = await external.rename(stem);
+    const tabIndex = quickTabSources.indexOf(source);
+    if (tabIndex >= 0) quickTabSources[tabIndex] = external.source;
+    if (activeQuickSource === source) activeQuickSource = external.source;
     if (record?.external) {
       updateExternalWindowTitle(record);
       record.window.webContents.send('files:renamed', name);
@@ -681,9 +788,13 @@ async function renameIndependentFile(
     await recentFiles.rename(source, external.source).catch(console.error);
     notifyIndependentFiles();
     return name;
+  })();
+  if (record) record.renaming = rename;
+  try {
+    return await rename;
   } finally {
     if (record) {
-      record.renaming = false;
+      record.renaming = undefined;
       if (record !== paused && !record.window.isDestroyed())
         record.window.webContents.send('files:resume');
     }
@@ -738,38 +849,9 @@ async function createDesktopFile(kind: unknown) {
     quickEditRoot(),
     kind as QuickFileKind,
   );
-  await openDesktopFiles([filename]);
+  notifyIndependentFiles();
+  await openDesktopFiles([filename], false, false);
   return path.basename(filename);
-}
-
-function createQuickDocument(record: WindowRecord) {
-  const generation = record.rendererGeneration;
-  const verifyEditor = () => {
-    if (
-      quitting ||
-      record.pendingQuit ||
-      record.window.isDestroyed() ||
-      record.window !== mainWindow ||
-      generation !== record.rendererGeneration
-    )
-      throw new Error('主窗口暂时无法新建文档');
-  };
-  return enqueueFileOperation(async () => {
-    verifyEditor();
-    if (record.quickDocument) throw new Error('请先关闭当前文档');
-    const root = quickEditRoot();
-    await builtinUpdater.assertWritableLocation(root);
-    const source = await createQuickEditFile(root, 'document');
-    notifyIndependentFiles();
-    const external = await createExternalFileHost(
-      source,
-      externalStateRoot(),
-      await realpath(root),
-    );
-    verifyEditor();
-    record.quickDocument = external;
-    return external.binding;
-  });
 }
 
 async function revealQuickEditDirectory(relative = '') {
@@ -806,9 +888,20 @@ function installTray() {
       });
   };
   try {
-    const image = nativeImage
-      .createFromPath(applicationIcon)
-      .resize({ width: 18, height: 18 });
+    const macOS = process.platform === 'darwin';
+    const image = macOS
+      ? nativeImage.createFromPath(
+          path.join(
+            __dirname,
+            app.isPackaged
+              ? '../build/trayTemplate.png'
+              : '../build/trayDev.png',
+          ),
+        )
+      : nativeImage
+          .createFromPath(applicationIcon)
+          .resize({ width: 18, height: 18 });
+    if (macOS && app.isPackaged) image.setTemplateImage(true);
     tray = new Tray(image);
     tray.setToolTip(interactiveDev ? 'VerdScrolls [DEV]' : 'VerdScrolls');
     tray.setContextMenu(
@@ -935,8 +1028,19 @@ app.on('second-instance', (_event, argv, workingDirectory) => {
 function registerExternalFileIpc() {
   const externalForKey = (record: WindowRecord, key?: string) => {
     if (key === undefined) return record.external;
-    const editor = record.external ?? record.quickDocument;
-    return editor?.binding.handle.key === key ? editor : undefined;
+    if (record.external?.binding.handle.key === key) return record.external;
+    return record.quickFiles.get(key);
+  };
+  const quickRecord = (event: Electron.IpcMainInvokeEvent) => {
+    const record = windows.get(event.sender.id)!;
+    if (record.window !== mainWindow || record.external)
+      throw new Error('Quick files require the primary window');
+    return record;
+  };
+  const quickFor = (record: WindowRecord, key: string) => {
+    const file = record.quickFiles.get(key);
+    if (!file) throw new Error('Unknown external file handle');
+    return file;
   };
   const externalFor = (event: Electron.IpcMainInvokeEvent, key?: string) => {
     const external = externalForKey(windows.get(event.sender.id)!, key);
@@ -953,21 +1057,158 @@ function registerExternalFileIpc() {
   handleTrusted('files:create', (_event, kind: unknown) =>
     createDesktopFile(kind),
   );
-  handleTrusted('files:create-quick-document', (event) =>
-    createQuickDocument(windows.get(event.sender.id)!),
-  );
-  handleTrusted('files:release-quick-document', (event, key: string) =>
-    enqueueFileOperation(() => {
-      const record = windows.get(event.sender.id);
-      if (
-        !record?.quickDocument ||
-        record.quickDocument.binding.handle.key !== key
-      )
+  handleTrusted('files:quick-tabs', async (event) => {
+    const record = quickRecord(event);
+    const generation = record.rendererGeneration;
+    const tabs = [];
+    for (const source of [...quickTabSources]) {
+      try {
+        tabs.push(await bindQuickFile(record, source));
+      } catch {
+        if (
+          record.window.isDestroyed() ||
+          record.rendererGeneration !== generation ||
+          quitting
+        )
+          throw new Error('主窗口暂时无法恢复文件标签');
+        const index = quickTabSources.indexOf(source);
+        if (index >= 0) quickTabSources.splice(index, 1);
+        if (activeQuickSource === source) activeQuickSource = null;
+      }
+    }
+    return {
+      tabs: tabs.map((host) => host.binding),
+      activeKey:
+        tabs.find((host) => host.source === activeQuickSource)?.binding.handle
+          .key ?? null,
+    };
+  });
+  handleTrusted('files:quick-pending', async (event) => {
+    const record = quickRecord(event);
+    const pending = record.pendingQuickFile;
+    if (!pending) return undefined;
+    try {
+      const host = await bindQuickFile(record, pending.source);
+      if (record.pendingQuickFile !== pending) {
+        if (!quickTabSources.includes(host.source))
+          releaseQuickBinding(record, host.binding.handle.key);
+        return undefined;
+      }
+      return { id: pending.id, binding: host.binding };
+    } catch (cause) {
+      if (record.pendingQuickFile === pending) pending.finish(String(cause));
+      return undefined;
+    }
+  });
+  handleTrusted('files:quick-result', (event, id: string, message?: string) => {
+    const pending = quickRecord(event).pendingQuickFile;
+    if (pending?.id === id) pending.finish(message);
+  });
+  handleTrusted('files:quick-select', (event, key: string | null) => {
+    const record = quickRecord(event);
+    if (key === null) {
+      activeQuickSource = null;
+      return;
+    }
+    const { source } = quickFor(record, key);
+    if (!quickTabSources.includes(source)) quickTabSources.push(source);
+    activeQuickSource = source;
+  });
+  handleTrusted('files:quick-close', (event, key: string) => {
+    const record = quickRecord(event);
+    const { source } = quickFor(record, key);
+    if (record.renaming || record.pendingQuit || quitting)
+      throw new Error('编辑器正在处理另一项操作，请稍后重试');
+    const index = quickTabSources.indexOf(source);
+    if (index >= 0) quickTabSources.splice(index, 1);
+    if (activeQuickSource === source)
+      activeQuickSource =
+        quickTabSources[index] ?? quickTabSources[index - 1] ?? null;
+    releaseQuickBinding(record, key);
+  });
+  handleTrusted(
+    'files:agent',
+    async (event, key: string, request: LocalAgentRequest) => {
+      const record = windows.get(event.sender.id)!;
+      if (typeof key !== 'string')
         throw new Error('Unknown external file handle');
-      record.quickDocument = undefined;
-      releaseFileSubscriptions(record);
-    }),
+      const external = externalFor(event, key);
+      const generation = record.rendererGeneration;
+      const isActive = () =>
+        record.external === external || activeQuickSource === external.source;
+      if (
+        quitting ||
+        ((request?.type === 'handoff' || request?.type === 'optimize') &&
+          !isActive())
+      )
+        throw new Error('WORKSPACE_CHANGED');
+      const source = external.source;
+      const readSnapshot = async (): Promise<NativeSnapshot> => {
+        const snapshot = await external.host.readSnapshot(
+          external.binding.handle,
+        );
+        if (
+          record.rendererGeneration !== generation ||
+          externalForKey(record, key) !== external ||
+          external.source !== source
+        )
+          throw new Error('TARGET_CHANGED');
+        const entries = [
+          ...snapshot.canvases,
+          ...(snapshot.documents ?? []),
+        ].map(({ path, version, file }) => ({
+          path,
+          version,
+          file,
+          source: JSON.stringify(file),
+        }));
+        return {
+          root: path.dirname(source),
+          version: JSON.stringify(
+            entries.map(({ path, version }) => [path, version]),
+          ),
+          entries,
+          diagnostics: [],
+        };
+      };
+      const result = await codex.request(
+        codexScope(record.id, key),
+        source,
+        request,
+        readSnapshot,
+      );
+      if (
+        request.type === 'handoff' &&
+        'prompt' in result &&
+        record.rendererGeneration === generation
+      ) {
+        agentHandoffs.delete(record.id);
+        if (
+          result.url &&
+          externalForKey(record, key) === external &&
+          external.source === source &&
+          isActive()
+        )
+          agentHandoffs.set(record.id, { key, url: result.url });
+      }
+      return result;
+    },
   );
+  handleTrusted('files:agent-open', async (event, key: string, url: string) => {
+    const record = windows.get(event.sender.id)!;
+    if (typeof key !== 'string')
+      throw new Error('Unknown external file handle');
+    const file = externalFor(event, key);
+    const handoff = agentHandoffs.get(record.id);
+    if (
+      !handoff ||
+      handoff.key !== key ||
+      handoff.url !== url ||
+      (record.external !== file && activeQuickSource !== file.source)
+    )
+      throw new Error('WORKSPACE_CHANGED');
+    await shell.openExternal(handoff.url);
+  });
   handleTrusted('files:list-quick-edit', (_event, directory: string) =>
     listQuickFiles(quickEditRoot(), directory),
   );
@@ -982,7 +1223,7 @@ function registerExternalFileIpc() {
   handleTrusted(
     'files:open-independent',
     async (_event, ref: IndependentFileRef) => {
-      await openDesktopFiles([await resolveIndependentFile(ref)]);
+      await openDesktopFiles([await resolveIndependentFile(ref)], false, false);
     },
   );
   handleTrusted(
@@ -1001,7 +1242,7 @@ function registerExternalFileIpc() {
     async (event, ref: IndependentFileRef) => {
       const source = await resolveIndependentFile(ref);
       const identity = await independentFileIdentity(source);
-      if (independentEditorWindow(source))
+      if (independentEditor(source))
         throw new Error('文件正在编辑，请先关闭编辑器');
       const result = await dialog.showMessageBox(
         windows.get(event.sender.id)!.window,
@@ -1019,7 +1260,7 @@ function registerExternalFileIpc() {
         if ((await resolveIndependentFile(ref)) !== source)
           throw new Error('文件位置已变化');
         await withWorkspaceLock(source, async () => {
-          if (independentEditorWindow(source))
+          if (independentEditor(source))
             throw new Error('文件正在编辑，请先关闭编辑器');
           if ((await independentFileIdentity(source)) !== identity)
             throw new Error('文件已变化，请重新确认');
@@ -1032,8 +1273,13 @@ function registerExternalFileIpc() {
   );
   handleTrusted('files:rename', (event, stem: string, key?: string) => {
     const record = windows.get(event.sender.id)!;
-    return enqueueFileOperation(() =>
-      renameIndependentFile(externalFor(event, key).source, stem, record),
+    // Native opens wait for the renderer to finish editing. The bound editor
+    // must be able to rename its file while acknowledging one of those opens.
+    return renameIndependentFile(
+      externalFor(event, key).source,
+      stem,
+      record,
+      key,
     );
   });
   handleTrusted('application:startup', async () => {
@@ -1175,14 +1421,15 @@ function registerExternalFileIpc() {
       if (!event.sender.isDestroyed())
         event.sender.send(`file-host:change:${subId}`, hint);
     });
-    record.fileSubscriptions.get(subId)?.();
-    record.fileSubscriptions.set(subId, unsubscribe);
+    record.fileSubscriptions.get(subId)?.unsubscribe();
+    record.fileSubscriptions.set(subId, { key: h.key, unsubscribe });
   });
   ipcMain.on('file-host:unsubscribe', (event, h, subId: string) => {
     if (!trustedSender(event) || typeof subId !== 'string' || !h?.key) return;
     const record = windows.get(event.sender.id)!;
-    if (!externalForKey(record, h.key)) return;
-    record.fileSubscriptions.get(subId)?.();
+    const subscription = record.fileSubscriptions.get(subId);
+    if (!subscription || subscription.key !== h.key) return;
+    subscription.unsubscribe();
     record.fileSubscriptions.delete(subId);
   });
 }
@@ -1486,8 +1733,10 @@ function createWindow(external?: ExternalHost) {
         completeWorkspaceOpen = resolve;
       });
   const record: WindowRecord = {
+    id: windowId,
     window,
     external,
+    quickFiles: new Map(),
     fileSubscriptions: new Map(),
     rendererGeneration: 0,
     handles: new Set(),
@@ -1499,7 +1748,14 @@ function createWindow(external?: ExternalHost) {
   windows.set(windowId, record);
   const releaseRendererFiles = () => {
     record.rendererGeneration++;
-    record.quickDocument = undefined;
+    for (const key of record.quickFiles.keys())
+      releaseQuickBinding(record, key);
+    if (record.external) {
+      const key = record.external.binding.handle.key;
+      if (agentHandoffs.get(windowId)?.key === key)
+        agentHandoffs.delete(windowId);
+      void codex.release(codexScope(windowId, key));
+    }
     releaseFileSubscriptions(record);
   };
   window.webContents.on('did-start-navigation', (details) => {
@@ -1704,13 +1960,21 @@ function createWindow(external?: ExternalHost) {
     shutdown.setReady(false);
     record.pendingQuit?.complete(false, '编辑器进程已退出，无法确认保存');
     record.pendingWorkspaceFile?.finish('主窗口编辑器进程已退出');
+    record.pendingQuickFile?.finish('主窗口编辑器进程已退出');
   });
   window.on('close', (event) => {
-    if (
-      !allowQuit &&
-      !record.closeAfterFlush &&
-      (record.renaming || record.pendingQuit || shutdown.shouldPreventClose())
-    )
+    if (allowQuit || record.closeAfterFlush) return;
+    if (record.renaming && !record.pendingQuit && !quitting) {
+      event.preventDefault();
+      void record.renaming.then(
+        () => {
+          if (!window.isDestroyed() && !quitting) window.close();
+        },
+        () => {},
+      );
+      return;
+    }
+    if (record.pendingQuit || shutdown.shouldPreventClose())
       event.preventDefault();
   });
   window.on('closed', () => {
@@ -1723,6 +1987,7 @@ function createWindow(external?: ExternalHost) {
     ipcMain.removeListener('workspace:flush-result', flushed);
     record.pendingQuit?.complete(false, '窗口已关闭');
     record.pendingWorkspaceFile?.finish('主窗口已关闭');
+    record.pendingQuickFile?.finish('主窗口已关闭');
     workspaceSubscriptions
       .get(windowId)
       ?.forEach((unsubscribe) => unsubscribe());

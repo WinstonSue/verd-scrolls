@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { useWorkspaceNativeDialog } from '../../shared/components/workspace-dialog-focus';
 
 export function FrameClearDialog({
   domain,
@@ -12,15 +13,16 @@ export function FrameClearDialog({
   onClear(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  useWorkspaceNativeDialog(ref);
   return (
     <dialog
       ref={ref}
       className="frame-clear-confirm"
       aria-label="Clear frame"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
     >
       <p>
         {language === 'zh'

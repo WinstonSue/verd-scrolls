@@ -1,5 +1,11 @@
 # @sue/board-markdown-to-text
 
+## 0.2.1
+
+### Patch Changes
+
+- Support Markdown paste, refine document and canvas text controls, and improve resource handling in the Markdown converter.
+
 ## 0.2.0
 
 ### Minor Changes

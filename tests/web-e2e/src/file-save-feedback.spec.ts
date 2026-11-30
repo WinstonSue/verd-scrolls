@@ -177,7 +177,9 @@ test('canvas and document keep save feedback next to truncated long titles', asy
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(row!.x + row!.width);
     }
     expect(
-      await titleNode.evaluate((node) => node.scrollWidth > node.clientWidth),
+      await titleNode
+        .getByTestId('inline-file-title')
+        .evaluate((node) => node.scrollWidth > node.clientWidth),
     ).toBe(true);
     await expect(
       navigation

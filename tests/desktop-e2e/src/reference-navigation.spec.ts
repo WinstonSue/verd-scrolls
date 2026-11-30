@@ -56,6 +56,21 @@ test('native project navigation includes both the canvas and document embeds wit
     await expect(trigger).toHaveText('被引用 2 处');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
+      const contentTools = navigation.getByRole('button', {
+        name: '内容管理',
+        exact: true,
+      });
+      const buttonStyle = (button: Element) => {
+        const style = getComputedStyle(button);
+        return {
+          fontSize: style.fontSize,
+          height: style.height,
+          borderRadius: style.borderRadius,
+        };
+      };
+      expect(await trigger.evaluate(buttonStyle)).toEqual(
+        await contentTools.evaluate(buttonStyle),
+      );
       await trigger.click();
       const locations = page.getByRole('menu', {
         name: '引用位置',

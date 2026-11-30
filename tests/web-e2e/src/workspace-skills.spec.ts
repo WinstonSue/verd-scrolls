@@ -140,10 +140,9 @@ test('independent custom Skills can be created, edited, reopened and deleted fro
   await page.getByTestId('workspace-skill-default').click();
   const viewer = page.getByTestId('workspace-default-skill-viewer');
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(
-    viewer.getByTestId('workspace-default-skill-back'),
-  ).toBeFocused();
-  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('workspace-skill-default')).toBeFocused();
+  await expect(page.getByTestId('workspace-skill-body')).toBeVisible();
+  await viewer.getByTestId('workspace-default-skill-back').press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(page.getByTestId('my-page')).toBeVisible();
   await expect(page.getByTestId('workspace-skill-default')).toBeFocused();

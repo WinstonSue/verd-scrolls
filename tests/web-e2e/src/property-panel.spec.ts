@@ -248,13 +248,23 @@ for (const viewport of [
         });
       await page.mouse.click(edgePoint.x, edgePoint.y);
       await expect(
-        panel(page).getByLabel('Edge route', { exact: true }),
+        panel(page).getByLabel(language === 'zh' ? '连线路由' : 'Edge route', {
+          exact: true,
+        }),
       ).toBeVisible();
       await canvas(page).click({ position: { x: 700, y: 500 } });
       await expect(panel(page).locator('.frame-inspector__header')).toHaveText(
         language === 'zh' ? '画布设置' : 'Canvas settings',
       );
-      await expect(panel(page).getByLabel('Canvas grid size')).toBeVisible();
+      const general = panel(page).locator('[data-property-group="canvas"]');
+      await expect(
+        general.getByText(language === 'zh' ? '常规' : 'General', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        general.getByLabel(language === 'zh' ? '网格间距' : 'Canvas grid size'),
+      ).toBeVisible();
     });
 
 async function selectDomain(
@@ -272,7 +282,12 @@ async function selectDomain(
     panel(page).locator('[data-property-group="geometry"]'),
   ).toBeVisible();
   await expectPropertyValue(
-    panel(page).getByLabel('Selection font size', { exact: true }),
+    panel(page).getByLabel(
+      language === 'zh' ? '选区字号' : 'Selection font size',
+      {
+        exact: true,
+      },
+    ),
     '16px',
   );
   await page.screenshot({
@@ -374,7 +389,7 @@ test('inspector dropdowns stay in the viewport, support keyboard dismissal and p
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page);
   await setAppLanguage(page, 'zh');
-  const theme = panel(page).getByLabel('Theme', { exact: true });
+  const theme = panel(page).getByLabel('主题', { exact: true });
   const combo = propertySelectRoot(theme).getByRole('combobox');
   await expect(panel(page).locator('select')).toHaveCount(0);
   let popup = await expectPropertyPopupAnchored(theme);

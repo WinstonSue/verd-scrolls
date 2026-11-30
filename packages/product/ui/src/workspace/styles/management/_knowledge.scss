@@ -1,12 +1,5 @@
 @use '../../../styles/surface' as *;
 
-// Modal cleanup restores focus to its opener. Pointer dismissal should not
-// inherit the input's focus ring; subsequent keyboard focus still has one.
-.workspace-content-tools-trigger[data-pointer-focus='true']:focus {
-  outline: none;
-  box-shadow: none;
-}
-
 .workspace-knowledge-dialog {
   @include surface;
   width: min(1000px, calc(100vw - 32px));

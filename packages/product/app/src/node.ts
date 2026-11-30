@@ -9,3 +9,4 @@ export {
   listQuickFiles,
   resolveQuickPath,
 } from './node/quick-files';
+export { readIndependentFileDiagram } from './node/independent-file-diagram';

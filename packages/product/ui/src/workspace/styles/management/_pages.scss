@@ -22,42 +22,31 @@
   font-size: var(--vm-text-lg);
   font-weight: 600;
 }
-.management-page input:not([type='checkbox']),
-.management-page select,
-.management-modal input,
-.management-modal select {
+.management-native-field {
   box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
-  height: var(--vm-control-height);
+  height: var(--workspace-control-height, 34px);
   border: 1px solid var(--vm-border-strong);
   border-radius: var(--vm-radius-sm);
   padding: 0 10px;
   font: inherit;
-  color: inherit;
+  color: var(--vm-foreground);
   background: var(--vm-background);
 }
-.management-page
-  button:not(.vm-btn):not(.vm-icon-btn):not(.management-result-open),
-.management-modal form button:not(.vm-btn) {
-  border: 0;
-  border-radius: var(--vm-radius-sm);
-  padding: 6px 8px;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  &:hover:not(:disabled) {
-    background: var(--vm-fill-hover);
-  }
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-}
-.management-page input[type='search'] {
+.management-query {
   width: 100%;
   margin-bottom: 12px;
+}
+.management-extra-filters:not([hidden]),
+.management-save-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  > :is(input, .sue-input-affix-wrapper) {
+    width: min(100%, 180px);
+  }
 }
 .management-toolbar {
   display: flex;
@@ -196,11 +185,8 @@
   }
 }
 
-.management-toolbar > input,
-.management-toolbar > select {
-  flex: 1 1 120px;
-  width: 120px;
-  height: var(--vm-control-sm);
+.management-toolbar > .management-native-field {
+  width: 144px;
 }
 .management-toolbar > label {
   display: inline-flex;

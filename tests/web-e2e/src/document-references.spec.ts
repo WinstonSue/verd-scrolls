@@ -296,16 +296,44 @@ test('inserts both directions through the UI, updates source previews and preser
   await editor.click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(' Updated source');
-  await openDocumentInsert(page);
-  await page
-    .getByRole('dialog', { name: '插入', exact: true })
-    .getByRole('button', { name: '图表', exact: true })
-    .click();
-  await page
-    .getByRole('dialog', { name: '插入图表', exact: true })
+  const openFramePicker = async () => {
+    const insert = await openDocumentInsert(page);
+    await insert.getByRole('button', { name: '图表', exact: true }).click();
+    return page.getByRole('dialog', { name: '插入图表', exact: true });
+  };
+  const picker = await openFramePicker();
+  const search = picker.getByRole('searchbox', { name: '搜索图表' });
+  await expect(search).toBeFocused();
+  await search.fill('not-a-matching-canvas');
+  await expect(
+    picker.getByText('没有匹配的图表', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    picker.getByRole('button', { name: /Insert reference canvas/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(
+    active(page).getByRole('button', { name: '文档', exact: true }),
+  ).toBeFocused();
+  await expect(editor.locator('[data-frame-reference]')).toHaveCount(0);
+
+  await openFramePicker();
+  await expect(search).toHaveValue('');
+  await page.mouse.click(8, 8);
+  await expect(picker).toBeHidden();
+  await expect(
+    active(page).getByRole('button', { name: '文档', exact: true }),
+  ).toBeFocused();
+
+  await (
+    await openFramePicker()
+  )
     .getByRole('button', { name: /Insert reference canvas/ })
     .click();
+  await expect(picker).toBeHidden();
   await expect(editor.locator('[data-frame-reference]')).toHaveCount(1);
+  await expect(active(page).locator('.tiptap')).toBeFocused();
   await openFrame(page, frame.frame.name);
   await expect(card).toContainText('Updated source');
   await expect(card.locator('.workspace-canvas-reference')).toContainText(

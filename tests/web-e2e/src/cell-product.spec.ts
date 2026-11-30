@@ -121,9 +121,9 @@ test('grid, Frame aspect ratio and automatic stylus protection retain their prod
 }) => {
   await page.goto('/');
   await openActiveFile(page);
-  await page.getByLabel('Canvas grid', { exact: true }).check();
-  await page.getByLabel('Canvas grid size', { exact: true }).fill('32');
-  await page.getByLabel('Canvas grid size', { exact: true }).press('Enter');
+  await page.getByLabel('画布网格', { exact: true }).check();
+  await page.getByLabel('网格间距', { exact: true }).fill('32');
+  await page.getByLabel('网格间距', { exact: true }).press('Enter');
   await expect(canvas(page)).toHaveCSS('background-image', /radial-gradient/);
   await createAt(page, '容器', 280, 180);
   await cells(page, 'frame').locator('[data-frame-title-id]').first().click();
@@ -163,13 +163,11 @@ test('grid, Frame aspect ratio and automatic stylus protection retain their prod
     clientY: box.y + 30,
   });
   await expect(
-    page.getByRole('button', { name: 'Exit stylus mode', exact: true }),
+    page.getByRole('button', { name: '退出手写模式', exact: true }),
   ).toBeVisible();
   await createAt(page, '形状', 600, 420);
   await expect(cells(page, 'geometry')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'Exit stylus mode', exact: true })
-    .click();
+  await page.getByRole('button', { name: '退出手写模式', exact: true }).click();
   await createAt(page, '形状', 600, 420);
   await expect(cells(page, 'geometry')).toHaveCount(1);
   await expect
@@ -181,10 +179,8 @@ test('grid, Frame aspect ratio and automatic stylus protection retain their prod
     })
     .toBe(1);
   await page.reload();
-  await expect(page.getByLabel('Canvas grid', { exact: true })).toBeChecked();
-  await expect(
-    page.getByLabel('Canvas grid size', { exact: true }),
-  ).toHaveValue('32');
+  await expect(page.getByLabel('画布网格', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('网格间距', { exact: true })).toHaveValue('32');
   await cells(page, 'frame').locator('[data-frame-title-id]').first().click();
   await expectPropertyValue(page.getByLabel('比例'), '16:9');
 });
@@ -194,11 +190,9 @@ test('new mind topics inherit typography and expand their layout without copying
 }) => {
   const { a } = await summaryFixture(page);
   await a.click();
-  await page
-    .getByRole('button', { name: 'Selection bold', exact: true })
-    .click();
+  await page.getByRole('button', { name: '选区粗体', exact: true }).click();
   await selectPropertyValue(
-    page.getByLabel('Selection font size', { exact: true }),
+    page.getByLabel('选区字号', { exact: true }),
     '32px',
   );
   await page.getByRole('button', { name: '编辑链接', exact: true }).click();
@@ -773,9 +767,34 @@ test('imports Markdown into a native embedded Frame, edits detail and exports th
   await page.getByRole('button', { name: '子主题', exact: true }).click();
   await expect(cells(page, 'mind-child')).toHaveCount(4);
   await canvas(page).press('Escape');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => Promise.reject(new Error('Denied')) },
+    });
+  });
   await selectAppAction(page, '导出为 Markdown');
-  // Markdown export previews first; the dialog's download button saves it.
-  const preview = page.getByRole('dialog', { name: 'Markdown preview' });
+  const preview = page.getByRole('dialog', { name: 'Markdown 预览' });
+  const output = preview.getByRole('textbox', { name: 'Markdown 内容' });
+  const copy = preview.getByRole('button', { name: '复制', exact: true });
+  await expect(output).toBeFocused();
+  await copy.click();
+  await expect(preview.getByRole('alert')).toContainText('无法复制 Markdown');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (markdown: string) => {
+        document.documentElement.setAttribute('data-copied-markdown', markdown);
+      },
+    });
+  });
+  await copy.click();
+  await expect(preview.getByRole('status')).toHaveText('已复制 Markdown');
+  await expect(preview.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-copied-markdown',
+    await output.inputValue(),
+  );
   const download = page.waitForEvent('download');
   await preview.getByRole('button', { name: '下载', exact: true }).click();
   const file = await download;
@@ -785,6 +804,11 @@ test('imports Markdown into a native embedded Frame, edits detail and exports th
   expect(text).toContain('# Center');
   expect(text).toContain('### Notes');
   expect(text).toContain('Topic');
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(
+    page.getByTestId('app-menu-trigger').locator('visible=true'),
+  ).toBeFocused();
   await backToPreviousCanvas(page);
   await expect
     .poll(async () => {
@@ -1030,11 +1054,11 @@ test('edits arrow bindings, route segments and multiple labels through native tr
     })
     .toBe(true);
   await page.getByRole('button', { name: '添加标签', exact: true }).click();
-  await page.getByLabel('Edge label 1', { exact: true }).fill('First');
+  await page.getByLabel('连线标签 1', { exact: true }).fill('First');
   await page.getByRole('button', { name: '添加标签', exact: true }).click();
-  await page.getByLabel('Edge label 2', { exact: true }).fill('Second');
+  await page.getByLabel('连线标签 2', { exact: true }).fill('Second');
   await selectPropertyValue(
-    page.getByLabel('Edge route', { exact: true }),
+    page.getByLabel('连线路由', { exact: true }),
     'orthogonal',
   );
   const segments = canvas(page).locator(
@@ -1459,7 +1483,7 @@ test('vector line multi-click creation, closure, curve editing and vertex transa
     page.getByRole('button', { name: '选择', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.click(box.x + 230, box.y + 120);
-  await selectPropertyValue(page.getByLabel('Vector line shape'), 'curve');
+  await selectPropertyValue(page.getByLabel('路径形状'), 'curve');
   await expect(line.locator('[data-vector-path]')).toHaveAttribute('d', /C/);
   const first = line.locator('[data-vector-point="0"]');
   const bounds = (await first.boundingBox())!;
@@ -1542,7 +1566,7 @@ test('vector line eraser hits a rendered curve and deletion can be undone', asyn
   await page.mouse.dblclick(box.x + 400, box.y + 100);
   const line = cells(page, 'vector-line');
   await page.mouse.click(box.x + 175, box.y + 175);
-  await selectPropertyValue(page.getByLabel('Vector line shape'), 'curve');
+  await selectPropertyValue(page.getByLabel('路径形状'), 'curve');
   const position = await line
     .locator('[data-vector-path]')
     .evaluate((element) => {
@@ -2406,26 +2430,24 @@ test('batch text formatting preserves labels through history, duplication, clear
   await cells(page, 'geometry').nth(1).click();
   await editBody(page, 'Beta');
   await canvas(page).press('ControlOrMeta+a');
-  await page
-    .getByRole('button', { name: 'Selection bold', exact: true })
-    .click();
+  await page.getByRole('button', { name: '选区粗体', exact: true }).click();
   await selectPropertyValue(
-    page.getByLabel('Selection font size', { exact: true }),
+    page.getByLabel('选区字号', { exact: true }),
     '24px',
   );
   await selectPropertyValue(
-    page.getByLabel('Selection text alignment', { exact: true }),
+    page.getByLabel('选区文字对齐', { exact: true }),
     'left',
   );
   await expect(cells(page, 'geometry').locator('strong')).toHaveCount(2);
   await selectHistoryAction(page, '撤销');
   await expectPropertyValue(
-    page.getByLabel('Selection text alignment', { exact: true }),
+    page.getByLabel('选区文字对齐', { exact: true }),
     'center',
   );
   await selectHistoryAction(page, '重做');
   await expectPropertyValue(
-    page.getByLabel('Selection text alignment', { exact: true }),
+    page.getByLabel('选区文字对齐', { exact: true }),
     'left',
   );
   await canvas(page).press('ControlOrMeta+d');
@@ -2539,7 +2561,7 @@ test('moving a shape into a native frame frees boundary arrows and persists owne
   await source.click();
   await expandPropertyGroup(page);
   const moveToFrame = page
-    .getByLabel('Move to frame', { exact: true })
+    .getByLabel('移入容器', { exact: true })
     .locator('visible=true');
   // The shell on the board is a reference; the option value is the target file.
   const targetId = (await propertyOptions(moveToFrame)).find(
@@ -2564,7 +2586,7 @@ test('moving a shape into a native frame frees boundary arrows and persists owne
     .toMatchObject({ source: { cellId: sourceId } });
   await selectPropertyValue(moveToFrame, targetId);
   await page
-    .getByRole('button', { name: 'Move selection to frame', exact: true })
+    .getByRole('button', { name: '将选区移入容器', exact: true })
     .locator('visible=true')
     .click();
   await expect
@@ -2604,11 +2626,11 @@ test('moving a shape into a native frame frees boundary arrows and persists owne
   await expandPropertyGroup(page);
   const rootId = (await persisted(page))!.manifest.rootId;
   await selectPropertyValue(
-    page.getByLabel('Move to frame', { exact: true }).locator('visible=true'),
+    page.getByLabel('移入容器', { exact: true }).locator('visible=true'),
     rootId,
   );
   await page
-    .getByRole('button', { name: 'Move selection to frame', exact: true })
+    .getByRole('button', { name: '将选区移入容器', exact: true })
     .locator('visible=true')
     .click();
   await expect(cells(page, 'geometry')).toHaveCount(0);
