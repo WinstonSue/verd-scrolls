@@ -184,10 +184,12 @@ test('a copied folder link reveals the folder after rename and reload', async ({
     .getByRole('link', { name: 'Open linked element' })
     .click({ modifiers: ['ControlOrMeta'] });
   await expect(parent).toHaveAttribute('aria-expanded', 'true');
-  await expect(directoryRow(page, 'Empty Target')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  const target = directoryRow(page, 'Empty Target').getByRole('button', {
+    name: 'Empty Target',
+    exact: true,
+  });
+  await expect(target).toHaveAccessibleDescription('已选择');
+  await expect(target).toBeFocused();
   await expect(activeTabTitle(page)).toHaveText('Folder Links');
 });
 

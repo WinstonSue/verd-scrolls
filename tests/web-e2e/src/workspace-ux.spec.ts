@@ -53,14 +53,20 @@ test('workspace navigation, drafts, quick open and bounded settings', async ({
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('search.png') });
   await page.keyboard.press('Escape');
+  const openSettingsAt = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    if (width === 390)
+      await page.getByRole('button', { name: '展开侧栏', exact: true }).click();
+    await page.getByTestId('workspace-my').click();
+    await expect(dialog).toBeVisible();
+  };
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
     [800, 600],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
-    await page.getByTestId('workspace-my').click();
+    await openSettingsAt(width, height);
     await page.screenshot({ path: info.outputPath(`settings-${width}.png`) });
     if (width === 390) {
       await page.getByTestId('settings-nav-workspace.project').click();
@@ -80,8 +86,7 @@ test('workspace navigation, drafts, quick open and bounded settings', async ({
     [800, 600],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
-    await page.getByTestId('workspace-my').click();
+    await openSettingsAt(width, height);
     await page.screenshot({
       path: info.outputPath(`settings-dark-${width}.png`),
     });

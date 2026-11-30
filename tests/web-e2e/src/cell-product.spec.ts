@@ -1127,7 +1127,10 @@ test('mind fold buttons toggle children and preserve nested folding after reload
   await createAt(page, '思维导图');
   await cells(page, 'frame').locator('[data-frame-title-id]').first().click();
   await page.getByTestId('frame-open').locator('visible=true').click();
-  const root = cells(page, 'mind-root');
+  const root = canvas(page).locator(
+    '[data-cell-kind="mind-root"]:not([data-reference-preview] *)',
+  );
+  await expect(root).toBeVisible();
   const rootId = (await root.getAttribute('data-cell-id'))!;
   const fold = (id: string) => canvas(page).locator(`[data-mind-fold="${id}"]`);
   await root.click();

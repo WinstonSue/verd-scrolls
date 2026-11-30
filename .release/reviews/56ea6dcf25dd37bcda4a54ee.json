@@ -65,7 +65,7 @@
   ],
   "previous": "1639827e2cbec0e31695f367.json",
   "previousDigest": "97137ee93c8adbf948b9b3ff6a8b0fd5d5eb6503815d7c360a948517ddabe307",
-  "sourceDigest": "2b6d38ed7f6af2f4270836782c2552b9898480e368f49ed2d61c733efba2e485",
+  "sourceDigest": "0a5aabdeb4cf40d88c23588d21f4fea6a8ec64041f09a8115a7a4f0ac325917a",
   "versions": {
     "@sue/board-architecture": "0.2.1",
     "@sue/board-common": "0.2.0",
