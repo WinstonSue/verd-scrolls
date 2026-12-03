@@ -7,10 +7,17 @@
   --verd-actions-title-size: var(--vm-text-lg);
   --verd-actions-kbd-size: var(--vm-text-2xs);
   --verd-actions-background: var(--vm-background);
+  --verd-actions-surface-subtle: var(--vm-surface-inset);
   --verd-actions-text: var(--vm-foreground);
-  --verd-actions-border: var(--vm-border-strong);
+  --verd-actions-muted: var(--vm-foreground-secondary);
+  --verd-actions-border: var(--vm-border);
+  --verd-actions-hover: var(--vm-fill-hover);
   --verd-actions-selection: var(--vm-fill-active);
-  --verd-actions-selection-text: var(--vm-foreground);
+  --verd-actions-selection-text: var(--vm-primary);
+  --verd-actions-focus: var(--vm-focus);
+  --verd-actions-kbd-bg: var(--vm-kbd-bg);
+  --verd-actions-kbd-border: var(--vm-kbd-border);
+  --verd-actions-shadow: var(--vm-shadow-dialog);
   --verd-actions-backdrop: var(--vm-backdrop);
 }
 
@@ -81,7 +88,8 @@ svg[data-surface][aria-label='Frame canvas']:not([data-board-appearance]) {
 }
 
 .verd-board-tutorial .tutorial-content {
-  background: var(--vm-background);
+  background: color-mix(in srgb, var(--vm-background) 86%, transparent);
+  backdrop-filter: blur(4px);
 }
 
 .workspace-document-picker {

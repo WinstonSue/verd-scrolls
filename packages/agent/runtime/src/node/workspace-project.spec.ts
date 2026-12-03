@@ -6,7 +6,7 @@ import { digest, readNativeSnapshot } from './workspace-lock';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import { deployAgentResources } from './agent-resources';
 import { discoverWorkspace } from './workspace-metadata';
-import { initializeWorkspaceProject } from './workspace-init';
+import { initializeWorkspaceProject } from './test-workspace-init';
 import {
   inspectWorkspaceAgent,
   readWorkspaceProjectContext,
@@ -14,6 +14,7 @@ import {
 import { prepareAuthoringBatch } from '../authoring';
 import { applyPreparedBatch } from '../apply';
 import { runCli } from '../cli';
+import { editWorkspaceLease } from './authoring-lease';
 
 const roots: string[] = [];
 const hosts: {
@@ -231,6 +232,10 @@ describe('automatic project context and resources', () => {
     const base = await directory(),
       root = path.join(base, 'project');
     await initializeWorkspaceProject(root, { resources: await provider(base) });
+    const { credential } = await editWorkspaceLease(root, {
+      type: 'acquire',
+      ownerId: 'upgrade-test',
+    });
     const plan = await prepareAuthoringBatch(await readNativeSnapshot(root), [
       {
         type: 'file.create',
@@ -240,7 +245,7 @@ describe('automatic project context and resources', () => {
         path: 'doc.verd-doc.json',
       },
     ]);
-    await applyPreparedBatch(root, plan);
+    await applyPreparedBatch(root, plan, credential);
     const pending = await prepareAuthoringBatch(
       await readNativeSnapshot(root),
       [
@@ -254,11 +259,14 @@ describe('automatic project context and resources', () => {
     );
     await initializeWorkspaceProject(root, {
       resources: await provider(base, 'test-v2'),
+      editCredential: credential,
     });
     expect((await applyPreparedBatch(root, plan)).outcome).toBe('applied');
-    await expect(applyPreparedBatch(root, pending)).rejects.toThrow(
+    await expect(applyPreparedBatch(root, pending, credential)).rejects.toThrow(
       'VERSION_CONFLICT',
     );
+    if (credential)
+      await editWorkspaceLease(root, { type: 'release', credential });
   });
 });
 

@@ -1,5 +1,14 @@
 # @sue/board-workflow
 
+## 0.2.2
+
+### Patch Changes
+
+- Refine diagram arrangement, edge routing, theme colors, and the canvas editing controls used across diagram types.
+- Updated dependencies
+  - @sue/board-core@0.2.2
+  - @sue/board-layouts@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

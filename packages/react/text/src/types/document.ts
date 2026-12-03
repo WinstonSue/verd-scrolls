@@ -7,6 +7,8 @@ import type {
   BoardTextDocument,
   BoardTextMarks,
   BoardTextSelection,
+  CommentThread,
+  TextCommentAnchor,
 } from '@sue/board-common';
 
 export type DocumentSelection = BoardTextSelection;
@@ -33,6 +35,7 @@ export type DocumentChangeSource =
   | 'flush';
 
 export interface DocumentEditorChange {
+  comments?: readonly CommentThread[];
   value: BoardTextDocument;
   changeId: string;
   source: DocumentChangeSource;
@@ -64,6 +67,8 @@ export interface DocumentReferenceChoice {
 }
 
 export interface DocumentEditorProps {
+  comments?: readonly CommentThread[];
+  onCommentSelection?(anchor: TextCommentAnchor): void;
   selectionAction?: {
     label: string;
     icon?: 'sparkles';
@@ -163,6 +168,8 @@ export interface DocumentSearchOptions {
  * types so the workspace layer stays schema-agnostic.
  */
 export interface DocumentEditorController {
+  captureCommentAnchor(): TextCommentAnchor | null;
+  revealComment(anchor: TextCommentAnchor): boolean;
   getSelectedText?(): string;
   captureMarkdownPaste?(): ((source: string) => void) | null;
   clearReveal?(): void;

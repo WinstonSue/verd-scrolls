@@ -154,7 +154,7 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
       [0.32, 0.8],
       [0.32, 1],
     ],
-    textArea(0.32, 0.2, 0.36, 0.6),
+    textArea(0.22, 0.2, 0.56, 0.6),
   ),
   cross: polygon(
     [
@@ -220,24 +220,30 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
       [71.7764129 / 96, 57.7254249 / 91],
       [77.3892626 / 96, 1],
     ],
-    textArea(0.3, 0.35, 0.4, 0.4),
+    textArea(0.24, 0.3, 0.52, 0.44),
   ),
   roundRectangle: pathGeometry((b, p) =>
-    roundRect(p, b, Math.min(b.width, b.height) * 0.1),
+    roundRect(
+      p,
+      b,
+      Math.max(4, Math.min(12, Math.min(b.width, b.height) * 0.14)),
+    ),
   ),
   terminal: pathGeometry(
     (b, p) => roundRect(p, b, b.height / 2),
     textArea(0.15, 0, 0.7, 1),
   ),
   store: pathGeometry(
-    (b, p) => {
-      roundRect(p, b, 6);
-      p.move(b.x, b.y + b.height - Math.min(12, b.height / 4), false).line(
-        b.x + b.width,
-        b.y + b.height - Math.min(12, b.height / 4),
-      );
+    ({ x, y, width: w, height: h }, p) => {
+      const r = Math.min(14, h * 0.16);
+      p.move(x, y + r)
+        .arc(w / 2, r, false, true, x + w, y + r)
+        .line(x + w, y + h - r)
+        .arc(w / 2, r, false, true, x, y + h - r)
+        .close();
+      p.move(x, y + r, false).arc(w / 2, r, false, false, x + w, y + r);
     },
-    textArea(0, 0, 1, 0.8),
+    textArea(0, 0.28, 1, 0.58),
   ),
   pentagonArrow: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
@@ -278,46 +284,71 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
   ),
   roundComment: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
-      const r = Math.min(w, h) * 0.1,
-        bottom = y + 0.75 * h;
+      const r = Math.max(4, Math.min(12, Math.min(w, h) * 0.14)),
+        bottom = y + 0.76 * h;
       p.move(x + r, y)
         .line(x + w - r, y)
         .arc(r, r, false, true, x + w, y + r)
         .line(x + w, bottom - r)
         .arc(r, r, false, true, x + w - r, bottom)
-        .line(x + w / 2, bottom)
-        .line(x + w / 4, y + h)
-        .line(x + w / 4, bottom)
+        .line(x + w * 0.42, bottom)
+        .line(x + w * 0.22, y + h)
+        .line(x + w * 0.28, bottom)
         .line(x + r, bottom)
         .arc(r, r, false, true, x, bottom - r)
         .line(x, y + r)
         .arc(r, r, false, true, x + r, y)
         .close();
     },
-    textArea(0, 0, 1, 0.75),
+    textArea(0, 0, 1, 0.76),
   ),
   cloud: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
-      const dw = w / 7,
-        dh = h / 3.2,
-        rx = dw / 8.5,
-        ry = dh / 20;
-      p.move(x + dw, y + dh);
-      [
-        [2, 0.5, 1.2],
-        [4.2, 1 / 2.2, 1],
-        [5.8, 1, 1],
-        [6, 2.2, 1.3],
-        [5, 2.8, 1.2],
-        [2.8, 2.8, 1 / 1.2],
-        [1, 2.2, 1],
-        [1, 1, 1.42],
-      ].forEach(([a, b, ratio]) =>
-        p.arc(rx, ry * ratio, true, true, x + dw * a, y + dh * b),
-      );
-      p.close();
+      p.move(x + w * 0.24, y + h * 0.84)
+        .cubic(
+          x + w * 0.04,
+          y + h * 0.84,
+          x,
+          y + h * 0.62,
+          x + w * 0.1,
+          y + h * 0.48,
+        )
+        .cubic(
+          x + w * 0.06,
+          y + h * 0.26,
+          x + w * 0.22,
+          y + h * 0.12,
+          x + w * 0.36,
+          y + h * 0.16,
+        )
+        .cubic(x + w * 0.44, y, x + w * 0.68, y, x + w * 0.74, y + h * 0.2)
+        .cubic(
+          x + w * 0.92,
+          y + h * 0.18,
+          x + w,
+          y + h * 0.36,
+          x + w * 0.94,
+          y + h * 0.56,
+        )
+        .cubic(
+          x + w,
+          y + h * 0.74,
+          x + w * 0.88,
+          y + h * 0.88,
+          x + w * 0.72,
+          y + h * 0.86,
+        )
+        .cubic(
+          x + w * 0.6,
+          y + h,
+          x + w * 0.38,
+          y + h,
+          x + w * 0.24,
+          y + h * 0.84,
+        )
+        .close();
     },
-    textArea(0.2, 0.25, 0.6, 0.5),
+    textArea(0.16, 0.22, 0.68, 0.56),
   ),
   manualInput: polygon(
     [
@@ -434,8 +465,9 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
   ),
   multiDocument: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
-      const gap = Math.min(5, w / 8, h / 8),
-        bottom = y + (h * 8) / 9;
+      const gap = Math.min(6, w * 0.08, h * 0.08),
+        bottom = y + (h * 8) / 9,
+        backDrop = gap * 0.6;
       p.move(x, bottom)
         .line(x, y + gap * 2)
         .line(x + gap, y + gap * 2)
@@ -443,10 +475,10 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
         .line(x + gap * 2, y + gap)
         .line(x + gap * 2, y)
         .line(x + w, y)
-        .line(x + w, bottom - gap * 2 - 3)
-        .line(x + w - gap, bottom - gap * 2 - 7)
-        .line(x + w - gap, bottom - gap - 3)
-        .line(x + w - gap * 2, bottom - gap - 7)
+        .line(x + w, bottom - gap * 2)
+        .line(x + w - gap, bottom - gap * 2)
+        .line(x + w - gap, bottom - gap)
+        .line(x + w - gap * 2, bottom - gap)
         .line(x + w - gap * 2, bottom)
         .quad(
           x + (w - gap * 2) * 0.75,
@@ -454,16 +486,16 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
           x + (w - gap * 2) / 2,
           bottom,
         )
-        .quad(x + (w - gap * 2) / 4, y + (h * 10) / 9, x, bottom)
+        .quad(x + (w - gap * 2) / 4, y + (h * 10) / 9 - backDrop, x, bottom)
         .close();
       p.move(x + gap, y + gap * 2, false)
         .line(x + w - gap * 2, y + gap * 2)
         .line(x + w - gap * 2, bottom);
       p.move(x + gap * 2, y + gap, false)
         .line(x + w - gap, y + gap)
-        .line(x + w - gap, bottom - gap * 2 - 3);
+        .line(x + w - gap, bottom - gap * 2);
     },
-    textArea(0.05, 0.15, 0.85, 0.65),
+    textArea(0.05, 0.16, 0.82, 0.64),
   ),
   database: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
@@ -528,12 +560,15 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
   ),
   actor: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
-      p.ellipse(x + w / 2, y + h / 8, w / 6, h / 8, false);
-      p.move(x + w / 2, y + h / 4, false).line(x + w / 2, y + h * 0.75);
-      p.move(x, y + h / 2, false).line(x + w, y + h / 2);
-      p.move(x + w / 12, y + h, false)
-        .line(x + w / 2, y + h * 0.75)
-        .line(x + (w * 11) / 12, y + h);
+      p.ellipse(x + w / 2, y + h / 8, Math.min(w / 5, h / 8), h / 8, true);
+      p.move(x + w / 2, y + h / 4, false).line(x + w / 2, y + h * 0.72);
+      p.move(x + w * 0.08, y + h * 0.46, false).line(
+        x + w * 0.92,
+        y + h * 0.46,
+      );
+      p.move(x + w * 0.14, y + h, false)
+        .line(x + w / 2, y + h * 0.72)
+        .line(x + w * 0.86, y + h);
     },
     (b) => ({
       x: b.x - 20,
@@ -563,7 +598,7 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
       const fold = Math.min(16, w / 3, h / 3);
       p.move(x, y)
         .line(x + w - fold, y)
-        .arc(fold, fold, false, true, x + w, y + fold)
+        .line(x + w, y + fold)
         .line(x + w, y + h)
         .line(x, y + h)
         .close();
@@ -571,7 +606,7 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
         .line(x + w - fold, y + fold)
         .line(x + w, y + fold);
     },
-    textArea(0, 0.15, 1, 0.85),
+    textArea(0, 0.16, 1, 0.84),
   ),
   activityClass: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
@@ -667,7 +702,7 @@ export const builtinShapeGeometries: Record<string, ShapeGeometry> = {
   requiredInterface: pathGeometry(
     ({ x, y, width: w, height: h }, p) => {
       p.move(x, y, false).arc(w * 0.39, h / 2, false, true, x, y + h);
-      p.move(x + w * 0.41, y + h / 2, false).line(x + w, y + h / 2);
+      p.move(x + w * 0.39, y + h / 2, false).line(x + w, y + h / 2);
     },
     (b) => ({ ...b, y: b.y + b.height + 4, height: 40 }),
   ),

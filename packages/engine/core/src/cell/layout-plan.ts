@@ -1,4 +1,3 @@
-import { resolveTerminal } from '../terminal/resolve';
 import {
   arrangeCells,
   collectArrangementBlocks,
@@ -10,7 +9,6 @@ import {
   edgePolyline,
   edgeRoutingContextFor,
 } from '../geometry/edge';
-import { anchorFromPoint } from '../anchor';
 import { isClearOrthogonalRoute } from '../geometry/obstacle-route';
 import {
   frameGeometryScene,
@@ -304,43 +302,10 @@ export function planOptimizeEdges(
   for (const frame of Object.values(store.cells).filter(isFrameCell)) {
     const members = frame.children.filter((id) => targets.has(id));
     if (!members.length) continue;
-    const current = createEdgeRoutingContext(
-      store,
-      frame.id,
-      undefined,
-      undefined,
-      registry,
-    );
     for (const id of members) {
       const edge = store.cells[id] as import('./types').EdgeCell;
-      const points = edgePolyline(store, edge, undefined, current);
-      const freeze = (end: 'source' | 'target') => {
-        const terminal = edge[end];
-        if (!('cellId' in terminal) || terminal.portId || terminal.anchor)
-          return terminal;
-        const actual = end === 'source' ? points[0] : points.at(-1)!;
-        const raw = resolveTerminal(
-          store,
-          terminal,
-          end === 'source' ? edge.target : edge.source,
-          { geometry: current.geometry },
-        );
-        if (!raw) throw new Error('Missing edge endpoint');
-        if (
-          Math.hypot(actual[0] - raw.point[0], actual[1] - raw.point[1]) < 1e-6
-        )
-          return terminal;
-        const n = store.cells[terminal.cellId] as import('./types').NodeCell;
-        const g = current.geometry?.get(n.id) ?? n.geometry;
-        return {
-          ...terminal,
-          anchor: anchorFromPoint(g, actual),
-        };
-      };
       candidate.cells[id] = {
         ...edge,
-        source: freeze('source'),
-        target: freeze('target'),
         route: { mode: 'auto' },
       };
     }
@@ -355,7 +320,7 @@ export function planOptimizeEdges(
       undefined,
       undefined,
       registry,
-      { optimizeIds: new Set(members), fixedTerminalIds: new Set(members) },
+      { optimizeIds: new Set(members) },
     );
     for (const id of members) {
       const edge = candidate.cells[id] as import('./types').EdgeCell;
@@ -498,11 +463,12 @@ export function planGeometryLayout(
     (Math.max(0, ...degree.values()) * baseSpacing.laneGap) /
       baseSpacing.nodeGap,
   );
+  const expansionSteps = [1, 1.25, 1.5, 1.85, 2.3, 3.0, 4.0, 5.5];
   const attempts = supplied
     ? 1
     : Math.max(1, Math.min(8, options.maxAttempts ?? 6));
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const expansion = demand * 2 ** attempt;
+    const expansion = demand * (expansionSteps[attempt] ?? 2 ** attempt);
     const context = {
       store,
       frameId: scope.frameId,

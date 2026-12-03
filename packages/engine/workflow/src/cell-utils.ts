@@ -1,5 +1,6 @@
 import {
   availablePorts,
+  facingSides,
   findPort,
   EdgeUtil,
   groupLeafMembers,
@@ -35,17 +36,10 @@ const preferredWorkflowPortSide = (
   node: NodeGeometry,
   other: NodeGeometry,
   end: 'source' | 'target',
-) => {
-  const dx = Math.abs(node.x + node.width / 2 - other.x - other.width / 2);
-  const dy = Math.abs(node.y + node.height / 2 - other.y - other.height / 2);
-  return dx >= dy
-    ? end === 'source'
-      ? 'right'
-      : 'left'
-    : end === 'source'
-      ? 'bottom'
-      : 'top';
-};
+) =>
+  end === 'source'
+    ? facingSides(node, other).sourceSide
+    : facingSides(other, node).targetSide;
 
 export function defaultWorkflowPort(
   store: CellStore,

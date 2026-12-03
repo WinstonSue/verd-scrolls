@@ -235,6 +235,50 @@ describe('externalizeOwnedFrames', () => {
 });
 
 describe('partitionCellStore', () => {
+  it('preserves file comments across canvas edits and remaps copied element targets', () => {
+    const initial = partitionCellStore(legacyStore()).files;
+    const board = initial.find((file) => file.frame.id === 'board')!;
+    board.comments = [
+      {
+        id: 'review',
+        anchor: { kind: 'cells', cellIds: ['r1'] },
+        status: 'open',
+        messages: [
+          {
+            id: 'message',
+            role: 'user',
+            body: 'Review shape',
+            createdAt: '2026-12-03T00:00:00Z',
+          },
+        ],
+      },
+    ];
+    const { store } = assembleWorkspaceStore(initial);
+    const again = partitionCellStore(store, {
+      existing: new Map(initial.map((file) => [file.frame.id, file])),
+    });
+    expect(
+      again.files.find((file) => file.frame.id === 'board')?.comments,
+    ).toEqual(board.comments);
+    let seq = 0;
+    const copied = duplicateFrameClosure(
+      initial,
+      'board',
+      () => `copy-${++seq}`,
+    );
+    const copiedBoard = copied.files.find(
+      (file) => file.frame.id === copied.rootId,
+    )!;
+    const anchor = copiedBoard.comments?.[0].anchor;
+    expect(anchor?.kind).toBe('cells');
+    if (anchor?.kind === 'cells') {
+      expect(anchor.cellIds).not.toContain('r1');
+      expect(copiedBoard.cells[anchor.cellIds[0]]).toBeDefined();
+    }
+    expect(copiedBoard.comments?.[0].id).not.toBe('review');
+    expect(copiedBoard.comments?.[0].messages[0].body).toBe('Review shape');
+  });
+
   it('emits one valid v2 file per frame', () => {
     const { files } = partitionCellStore(legacyStore());
     expect(files.map((file) => file.frame.id).sort()).toEqual([

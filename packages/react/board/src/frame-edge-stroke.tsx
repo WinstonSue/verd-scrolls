@@ -9,6 +9,7 @@ import {
 import { memo, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { FrameScaleContent, type FrameCameraStore } from './frame-camera-store';
 import { FrameInteractionStroke } from './frame-interaction-stroke';
+import { frameInteractiveColors, useFrameTheme } from './frame-theme';
 
 /** No event closures or store dependencies in the expensive native path body. */
 export const FrameEdgeStroke = memo(function FrameEdgeStroke({
@@ -42,6 +43,10 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
   stroke: string;
   preview: boolean;
 }) {
+  const theme = useFrameTheme();
+  const markerBackground = theme.adaptive
+    ? 'none'
+    : frameInteractiveColors(theme).canvas;
   const dash =
     appearance?.strokeStyle === 'dashed'
       ? '8 4'
@@ -64,6 +69,8 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
               {(paint) => (
                 <g
                   {...paint}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                   data-relation-highlight={selected ? undefined : 'edge'}
                 >
                   <path d={path} />
@@ -73,13 +80,14 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
                         <path
                           key={at}
                           d={marker.path}
+                          strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeDasharray="none"
                           fill={
                             marker.fill === 'stroke'
                               ? paint.stroke
                               : marker.fill === 'background'
-                                ? '#fff'
+                                ? markerBackground
                                 : 'none'
                           }
                         />
@@ -104,6 +112,8 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
             fill="none"
             stroke={stroke}
             strokeWidth={appearance?.strokeWidth ?? 2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
             strokeDasharray={dash}
           />
           {markers.map(
@@ -113,6 +123,7 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
                   key={at}
                   data-arrow-marker={at === 0 ? 'source' : 'target'}
                   d={marker.path}
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                   stroke={stroke}
                   strokeWidth={appearance?.strokeWidth ?? 2}
@@ -120,14 +131,13 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
                     marker.fill === 'stroke'
                       ? stroke
                       : marker.fill === 'background'
-                        ? '#fff'
+                        ? markerBackground
                         : 'none'
                   }
                 />
               ),
           )}
         </g>
-        {children}
       </g>
       {!preview && (
         <path
@@ -139,6 +149,11 @@ export const FrameEdgeStroke = memo(function FrameEdgeStroke({
           data-edge-hit={id}
         />
       )}
+      {children ? (
+        <g filter={filter} opacity={appearance?.opacity}>
+          {children}
+        </g>
+      ) : null}
     </>
   );
 });
@@ -192,7 +207,8 @@ export function FrameInteractiveEdge({
           camera.isHovered(targetId)),
     );
   const visible = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const geometry = useMemo(
+  const [sourceMarker, targetMarker] = markerKinds;
+  const fullGeometry = useMemo(
     () =>
       edgeDisplayGeometry(
         points,
@@ -200,19 +216,33 @@ export function FrameInteractiveEdge({
         0,
         0,
         rounded || jumps?.length
-          ? { jumps, cornerRadius: rounded ? 6 : 0, safetyBounds }
+          ? { jumps, cornerRadius: rounded ? 10 : 0, safetyBounds }
           : undefined,
       ),
     [points, curve, jumps, rounded, safetyBounds],
   );
-  const [sourceMarker, targetMarker] = markerKinds;
   const markers = useMemo(
     () => [
-      arrowMarkerGeometry(geometry.markerPoints, sourceMarker, true),
-      arrowMarkerGeometry(geometry.markerPoints, targetMarker),
+      arrowMarkerGeometry(fullGeometry.markerPoints, sourceMarker, true),
+      arrowMarkerGeometry(fullGeometry.markerPoints, targetMarker),
     ],
-    [geometry, sourceMarker, targetMarker],
+    [fullGeometry, sourceMarker, targetMarker],
   );
+  const geometry = useMemo(() => {
+    const sourceRetract = markers[0]?.retract ?? 0;
+    const targetRetract = markers[1]?.retract ?? 0;
+    if (!sourceRetract && !targetRetract) return fullGeometry;
+    const clipped = edgeDisplayGeometry(
+      points,
+      curve,
+      sourceRetract,
+      targetRetract,
+      rounded || jumps?.length
+        ? { jumps, cornerRadius: rounded ? 10 : 0, safetyBounds }
+        : undefined,
+    );
+    return clipped.path ? clipped : fullGeometry;
+  }, [fullGeometry, markers, points, curve, jumps, rounded, safetyBounds]);
   const hitGeometry = useMemo(
     () => edgeDisplayGeometry(points, curve),
     [points, curve],
@@ -239,7 +269,8 @@ export function FrameStaticEdge({
   markerKinds,
   ...props
 }: Parameters<typeof FrameInteractiveEdge>[0]) {
-  const geometry = useMemo(
+  const [sourceMarker, targetMarker] = markerKinds;
+  const fullGeometry = useMemo(
     () =>
       edgeDisplayGeometry(
         points,
@@ -247,19 +278,33 @@ export function FrameStaticEdge({
         0,
         0,
         rounded || jumps?.length
-          ? { jumps, cornerRadius: rounded ? 6 : 0, safetyBounds }
+          ? { jumps, cornerRadius: rounded ? 10 : 0, safetyBounds }
           : undefined,
       ),
     [points, curve, jumps, rounded, safetyBounds],
   );
-  const [sourceMarker, targetMarker] = markerKinds;
   const markers = useMemo(
     () => [
-      arrowMarkerGeometry(geometry.markerPoints, sourceMarker, true),
-      arrowMarkerGeometry(geometry.markerPoints, targetMarker),
+      arrowMarkerGeometry(fullGeometry.markerPoints, sourceMarker, true),
+      arrowMarkerGeometry(fullGeometry.markerPoints, targetMarker),
     ],
-    [geometry, sourceMarker, targetMarker],
+    [fullGeometry, sourceMarker, targetMarker],
   );
+  const geometry = useMemo(() => {
+    const sourceRetract = markers[0]?.retract ?? 0;
+    const targetRetract = markers[1]?.retract ?? 0;
+    if (!sourceRetract && !targetRetract) return fullGeometry;
+    const clipped = edgeDisplayGeometry(
+      points,
+      curve,
+      sourceRetract,
+      targetRetract,
+      rounded || jumps?.length
+        ? { jumps, cornerRadius: rounded ? 10 : 0, safetyBounds }
+        : undefined,
+    );
+    return clipped.path ? clipped : fullGeometry;
+  }, [fullGeometry, markers, points, curve, jumps, rounded, safetyBounds]);
   return (
     <FrameEdgeStroke
       {...props}

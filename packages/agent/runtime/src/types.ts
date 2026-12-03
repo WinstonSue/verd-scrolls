@@ -1,4 +1,4 @@
-import type { BoardTextNode } from '@sue/board-common';
+import type { BoardTextNode, CommentAnchor } from '@sue/board-common';
 import type { Cell, NodeGeometry, CellLayoutStyle } from '@sue/board-core';
 import type {
   WorkspaceFile,
@@ -14,6 +14,20 @@ export type ContentKind =
   | 'uml-class'
   | 'uml-sequence';
 export type AuthoringOperation =
+  | {
+      type: 'comment.create';
+      fileId: string;
+      id?: string;
+      anchor: CommentAnchor;
+      body: string;
+    }
+  | { type: 'comment.reply'; fileId: string; commentId: string; body: string }
+  | {
+      type: 'comment.setStatus';
+      fileId: string;
+      commentId: string;
+      status: 'open' | 'resolved';
+    }
   | {
       type: 'pattern.instantiate';
       patternId: string;
@@ -148,7 +162,14 @@ export interface AuthoringEntry {
 }
 export interface PreparedBatch {
   format: 'verd-authoring-plan';
-  version: 1;
+  version: 1 | 2;
+  /** No capability secret is serialized in a prepared plan. */
+  editLease?: {
+    leaseId: string;
+    epoch: number;
+    coordinationGeneration?: string;
+    workspaceGeneration?: string | null;
+  };
   transactionId: string;
   workspaceVersion: string;
   /** Binds pending plans to the shared tool/specification build. Receipts remain confirmable. */

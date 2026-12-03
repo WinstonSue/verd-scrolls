@@ -1,5 +1,15 @@
 # @sue/board-react-text
 
+## 0.2.3
+
+### Patch Changes
+
+- Support file-level and anchored comments in documents and canvases. Review replies, resolve or reopen threads, and preserve comments through workspace saves and history. Coordinate external editing with a workspace-wide lease.
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-react-actions@0.2.1
+  - @sue/board-common@0.2.1
+
 ## 0.2.2
 
 ### Patch Changes

@@ -81,21 +81,23 @@ export function drawThemeSeriesIndex(
 export function drawThemeAppearance(
   context: FrameThemeAppearanceContext,
 ): FrameThemeAppearance | undefined {
-  const { cell, store, theme } = context;
+  const { cell, theme } = context;
   if (cell.kind === 'card')
     return frameThemeAppearance(context, 'series-1', 'container', 'opaque');
   if (!theme.adaptive || cell.kind === 'image') return undefined;
   if (isEdgeCell(cell)) {
-    const source =
-      'cellId' in cell.source ? store.cells[cell.source.cellId] : undefined;
-    const index = drawThemeSeriesIndex(source);
-    const tone = frameThemeAppearance(
-      { ...context, cell: source ?? cell },
-      `series-${((index ?? 0) % 6) + 1}` as BoardStyleColor,
-    );
-    return { ...tone, fill: 'none' };
+    return {
+      fill: 'none',
+      strokeColor: theme.stroke,
+    };
   }
   if (!isNodeCell(cell)) return undefined;
+  if (cell.kind === 'text')
+    return {
+      fill: 'none',
+      strokeColor: 'none',
+      textColor: frameThemeAppearance(context, 'neutral').textColor,
+    };
   if (cell.kind === 'freehand' || cell.kind === 'vector-line')
     return {
       fill: 'none',

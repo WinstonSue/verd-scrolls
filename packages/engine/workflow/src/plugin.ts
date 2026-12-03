@@ -1,4 +1,5 @@
 import {
+  availablePorts,
   isNodeCell,
   isEdgeCell,
   resolveCellArrangementScope,
@@ -11,7 +12,7 @@ import {
   type CellPlugin,
 } from '@sue/board-core';
 import { flowRows } from './arrangement';
-import { registerWorkflowCells } from './cell-utils';
+import { defaultWorkflowPort, registerWorkflowCells } from './cell-utils';
 import { WorkflowKind } from './kinds';
 export const createWorkflowPlugin = (): CellPlugin => ({
   id: 'workflow',
@@ -80,8 +81,11 @@ export const createWorkflowPlugin = (): CellPlugin => ({
               ),
           );
           const edges = Object.values(context.store.cells).filter(isEdgeCell);
+          const horizontal = !['vertical', 'flow-vertical'].includes(
+            context.style,
+          );
           const units = roots.length ? roots : [undefined];
-          return units.flatMap((root) => {
+          const nodeOps = units.flatMap((root) => {
             const members = root
               ? (root.data as { memberIds: string[] }).memberIds
               : [...selected];
@@ -92,9 +96,7 @@ export const createWorkflowPlugin = (): CellPlugin => ({
               .map((block) => block.id);
             return planDomainGraphLayout(context, {
               ids,
-              horizontal: !['vertical', 'flow-vertical'].includes(
-                context.style,
-              ),
+              horizontal,
               anchorId: root?.id,
               links: edges.flatMap((e) =>
                 e.kind === 'workflow-edge' &&
@@ -105,6 +107,81 @@ export const createWorkflowPlugin = (): CellPlugin => ({
               ),
             });
           });
+          if (!nodeOps.length) return nodeOps;
+          const projectedCells = { ...context.store.cells };
+          for (const op of nodeOps)
+            if (op.type === 'replace_cell')
+              projectedCells[op.cell.id] = op.cell;
+          const projectedStore = { ...context.store, cells: projectedCells };
+          const pickPort = (
+            node: import('@sue/board-core').NodeCell,
+            other: import('@sue/board-core').NodeCell,
+            end: 'source' | 'target',
+            edgeId: string,
+          ) => {
+            const src = end === 'source' ? node.geometry : other.geometry;
+            const tgt = end === 'source' ? other.geometry : node.geometry;
+            const preferredSide =
+              horizontal && tgt.x >= src.x + src.width - 1
+                ? end === 'source'
+                  ? 'right'
+                  : 'left'
+                : !horizontal && tgt.y >= src.y + src.height - 1
+                  ? end === 'source'
+                    ? 'bottom'
+                    : 'top'
+                  : undefined;
+            if (preferredSide) {
+              const ports = availablePorts(projectedStore, node, end, edgeId);
+              const match = ports.find((port) => port.side === preferredSide);
+              if (match) return match.id;
+            }
+            return defaultWorkflowPort(
+              projectedStore,
+              node,
+              other,
+              end,
+              edgeId,
+            );
+          };
+          const portOps: import('@sue/board-core').CellOperation[] = [];
+          for (const edge of edges) {
+            if (
+              edge.kind !== 'workflow-edge' ||
+              edge.locked ||
+              !('cellId' in edge.source) ||
+              !('cellId' in edge.target) ||
+              !selected.has(edge.source.cellId) ||
+              !selected.has(edge.target.cellId) ||
+              edge.source.anchor ||
+              edge.target.anchor ||
+              edge.route.origin === 'manual'
+            )
+              continue;
+            const src = projectedCells[edge.source.cellId];
+            const tgt = projectedCells[edge.target.cellId];
+            if (!isNodeCell(src) || !isNodeCell(tgt)) continue;
+            const nextSourcePort = pickPort(src, tgt, 'source', edge.id);
+            const nextTargetPort = pickPort(tgt, src, 'target', edge.id);
+            if (
+              (nextSourcePort && nextSourcePort !== edge.source.portId) ||
+              (nextTargetPort && nextTargetPort !== edge.target.portId)
+            ) {
+              portOps.push({
+                type: 'replace_cell',
+                cell: {
+                  ...edge,
+                  source: nextSourcePort
+                    ? { ...edge.source, portId: nextSourcePort }
+                    : edge.source,
+                  target: nextTargetPort
+                    ? { ...edge.target, portId: nextTargetPort }
+                    : edge.target,
+                },
+              });
+            }
+          }
+          return [...nodeOps, ...portOps];
         },
       },
       layouts: [{ id: 'flow', edgeKind: 'workflow-edge', rows: flowRows }],

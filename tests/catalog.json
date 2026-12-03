@@ -27,6 +27,7 @@
       "tests": [
         "packages/engine/common/src/actions.spec.ts",
         "packages/engine/common/src/asset-links.spec.ts",
+        "packages/engine/common/src/comments.spec.ts",
         "packages/engine/common/src/text/format-state.spec.ts",
         "packages/engine/common/src/text/inherit-formatting.spec.ts",
         "packages/engine/common/src/text/revise-document.spec.ts",
@@ -271,7 +272,9 @@
       "packages": ["@sue/board-react-text"],
       "runner": "vitest",
       "tests": [
+        "packages/react/text/src/comment-anchors.spec.ts",
         "packages/react/text/src/components/document/document-actions.spec.tsx",
+        "packages/react/text/src/components/document/document-comments.spec.ts",
         "packages/react/text/src/components/document/document-controls.spec.ts",
         "packages/react/text/src/components/document/document-editor-bubble.spec.tsx",
         "packages/react/text/src/components/document/document-editor.spec.ts",
@@ -363,7 +366,10 @@
       "directory": "packages/workspace/file-workspace",
       "packages": ["@sue/verd-board-file-workspace"],
       "runner": "vitest",
-      "tests": ["packages/workspace/file-workspace/src/file-workspace.spec.ts"]
+      "tests": [
+        "packages/workspace/file-workspace/src/edit-lease.spec.ts",
+        "packages/workspace/file-workspace/src/file-workspace.spec.ts"
+      ]
     },
     {
       "id": "package:@sue/verd-board-workspace",
@@ -380,6 +386,7 @@
         "packages/workspace/core/src/host/workspace-git.spec.ts",
         "packages/workspace/core/src/session/file-persistence.spec.ts",
         "packages/workspace/core/src/session/target-navigation.spec.ts",
+        "packages/workspace/core/src/session/workspace-edit-lease.spec.ts",
         "packages/workspace/core/src/session/workspace-file-failures.spec.ts",
         "packages/workspace/core/src/session/workspace-git-validation.spec.ts",
         "packages/workspace/core/src/session/workspace-git.spec.ts",
@@ -412,15 +419,19 @@
       "packages": ["@sue/verd-board-agent"],
       "inputs": [
         "scripts/test-agent-consumer.mjs",
-        "tests/fixtures/local-codex.mjs"
+        "tests/fixtures/local-codex.mjs",
+        "packages/agent/runtime/src/node/test-workspace-init.ts"
       ],
       "runner": "vitest",
       "tests": [
         "packages/agent/runtime/src/apply.spec.ts",
         "packages/agent/runtime/src/architecture-authoring.spec.ts",
         "packages/agent/runtime/src/authoring.spec.ts",
+        "packages/agent/runtime/src/comment-authoring.spec.ts",
         "packages/agent/runtime/src/node/agent-resources.spec.ts",
         "packages/agent/runtime/src/node/local-codex.spec.ts",
+        "packages/agent/runtime/src/node/workspace-edit-clients.spec.ts",
+        "packages/agent/runtime/src/node/workspace-edit-lease.spec.ts",
         "packages/agent/runtime/src/node/workspace-git.spec.ts",
         "packages/agent/runtime/src/node/workspace-project.spec.ts",
         "packages/agent/runtime/src/node/workspace-resource-storage.spec.ts",
@@ -525,6 +536,7 @@
         "packages/product/ui/src/settings/settings-design-editors.spec.tsx",
         "packages/product/ui/src/settings/workspace-settings.spec.tsx",
         "packages/product/ui/src/settings/workspace-skills-settings.spec.tsx",
+        "packages/product/ui/src/shared/comments-panel.spec.tsx",
         "packages/product/ui/src/shared/components/primitives.spec.tsx",
         "packages/product/ui/src/shared/find-bar.spec.tsx",
         "packages/product/ui/src/shared/preferences/appearance-preferences.spec.tsx",
@@ -2848,6 +2860,43 @@
       "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/external-files.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
+    },
+    {
+      "id": "e2e:web:comments",
+      "layer": "host",
+      "responsibility": "shared-product-browser",
+      "feature": "comments",
+      "runner": "playwright",
+      "host": "web",
+      "runtime": "production",
+      "packages": [
+        "@sue/verd-board-app",
+        "@sue/verd-board-ui",
+        "service",
+        "web"
+      ],
+      "tests": ["tests/web-e2e/src/comments.spec.ts"],
+      "inputs": [
+        "scripts/test-agent-resources.mjs",
+        "tests/web-e2e/src/comments-actions.ts"
+      ]
+    },
+    {
+      "id": "e2e:desktop:comments",
+      "layer": "host",
+      "responsibility": "host-contract",
+      "feature": "comments",
+      "runner": "playwright",
+      "host": "desktop",
+      "runtime": "production",
+      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "tests": ["tests/desktop-e2e/src/comments.spec.ts"],
+      "inputs": [
+        "scripts/test-agent-resources.mjs",
+        "tests/fixtures/codex-test-cli.ts",
+        "tests/fixtures/local-codex.mjs",
+        "tests/web-e2e/src/comments-actions.ts"
+      ]
     }
   ]
 }

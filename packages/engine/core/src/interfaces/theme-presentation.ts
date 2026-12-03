@@ -61,8 +61,24 @@ export interface ResolvedBoardTheme extends BoardThemePalette {
   /** Omitted appearance preserves the pre-adaptive public renderer contract. */
   adaptive: boolean;
 }
+const mutedThemeText = (
+  text: string,
+  background: string,
+  surface: string,
+): string => {
+  for (const amount of [0.28, 0.22, 0.16, 0.1]) {
+    const candidate = mixThemeColors(text, background, amount);
+    if (
+      colorContrast(candidate, background) >= 4.55 &&
+      colorContrast(candidate, surface) >= 4.55
+    )
+      return candidate;
+  }
+  return text;
+};
+
 const palette = (
-  { background, surface, header, text, stroke, accent }: ThemeBaseConfig,
+  { background, surface, header, text, stroke, accent, grid }: ThemeBaseConfig,
   appearance: BoardAppearance,
 ): BoardThemePalette => ({
   background,
@@ -72,8 +88,8 @@ const palette = (
   text,
   stroke,
   accent,
-  secondaryText: text,
-  grid: themeConfig.appearance[appearance].grid,
+  secondaryText: mutedThemeText(text, background, surface),
+  grid: grid ?? themeConfig.appearance[appearance].grid,
   note: themeConfig.appearance[appearance].note,
 });
 
@@ -111,7 +127,68 @@ const mixThemeColors = (from: string, to: string, amount: number): string => {
   );
 };
 
-/** Keep a border visible on both sides, including an explicitly fixed canvas. */
+const hexToRgb = (hex: string): [number, number, number] | undefined => {
+  const color = normalize(hex);
+  if (!/^#[\da-f]{6}$/.test(color)) return undefined;
+  return [
+    parseInt(color.slice(1, 3), 16),
+    parseInt(color.slice(3, 5), 16),
+    parseInt(color.slice(5, 7), 16),
+  ];
+};
+
+const rgbToHex = (r: number, g: number, b: number): string =>
+  '#' +
+  [r, g, b]
+    .map((v) =>
+      Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
+
+const rgbToHsl = (
+  r: number,
+  g: number,
+  b: number,
+): [number, number, number] => {
+  const rn = r / 255,
+    gn = g / 255,
+    bn = b / 255;
+  const max = Math.max(rn, gn, bn),
+    min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h =
+    (max === rn
+      ? (gn - bn) / d + (gn < bn ? 6 : 0)
+      : max === gn
+        ? (bn - rn) / d + 2
+        : (rn - gn) / d + 4) / 6;
+  return [h, s, l];
+};
+
+const hslToRgb = (
+  h: number,
+  s: number,
+  l: number,
+): [number, number, number] => {
+  if (s === 0) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t: number) => {
+    const u = t < 0 ? t + 1 : t > 1 ? t - 1 : t;
+    if (u < 1 / 6) return p + (q - p) * 6 * u;
+    if (u < 1 / 2) return q;
+    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
+    return p;
+  };
+  return [channel(h + 1 / 3) * 255, channel(h) * 255, channel(h - 1 / 3) * 255];
+};
+
+/** Keep a border visible on both sides while preserving chromatic hue in HSL. */
 export const readableThemeStroke = (
   fill: string,
   background: string,
@@ -122,7 +199,25 @@ export const readableThemeStroke = (
   let best = preferred,
     bestScore = score(preferred);
   if (bestScore >= 3) return preferred;
-  // Search both directions, nearest first, retaining the hue wherever possible.
+  const rgb = hexToRgb(preferred);
+  if (rgb) {
+    const [h, s, l] = rgbToHsl(...rgb);
+    for (let step = 1; step <= 100; step++) {
+      const delta = step / 100;
+      for (const nextL of [l - delta, l + delta]) {
+        if (nextL < 0.02 || nextL > 0.98) continue;
+        const sat = s > 0.05 ? Math.min(1, s * (1 + delta * 0.15)) : s;
+        const color = rgbToHex(...hslToRgb(h, sat, nextL));
+        const contrast = score(color);
+        if (contrast >= 3) return color;
+        if (contrast > bestScore) {
+          best = color;
+          bestScore = contrast;
+        }
+      }
+    }
+  }
+  // Fallback search toward dark/light endpoints for extreme custom canvas combinations.
   for (let step = 1; step <= 100; step++) {
     for (const target of [
       themeConfig.readability.dark,
@@ -386,11 +481,11 @@ export function compositeThemeFill(fill: string, background: string): string {
   return fill === 'none' || fill === 'transparent' ? background : fill;
 }
 
-/** Nodes float over the canvas; containers retain their opaque surface ramps. */
+/** Nodes default to opaque pre-composited fills so edges and grids never bleed through. */
 export function resolveThemeNodeTone(
   theme: BoardThemePalette,
   tone: BoardThemeTone,
-  mode: 'overlay' | 'opaque' = 'overlay',
+  mode: 'overlay' | 'opaque' = 'opaque',
 ): BoardThemeTone {
   const paint = nodeTonePaint.get(tone);
   if (!paint) return presentThemeTone(theme, tone);
@@ -451,9 +546,10 @@ export function resolveBoardTheme(
         ? raw!
         : colors.background;
   const resolved = { ...colors, background: canvas, canvas };
+  const hexCanvas = /^#[\da-f]{6}$/i.test(normalize(canvas));
   return {
     ...resolved,
-    ...(appearance !== undefined && canvas !== colors.background
+    ...(appearance !== undefined && canvas !== colors.background && hexCanvas
       ? createThemeRoles(
           resolved,
           themeConfig.themes[id][appearance ?? 'light'].seriesSeeds,
@@ -483,7 +579,7 @@ export function resolveThemeColor(
 export function resolveCellAppearance(
   cell: Cell,
   theme: ResolvedBoardTheme,
-  defaults?: Pick<NodeAppearance, 'fill' | 'strokeColor'>,
+  defaults?: Pick<NodeAppearance, 'fill' | 'strokeColor' | 'shadow'>,
   background = theme.canvas ?? theme.background,
 ): NodeAppearance {
   const raw = ('appearance' in cell ? cell.appearance : undefined) as
@@ -523,7 +619,14 @@ export function resolveCellAppearance(
         : themeConfig.legacy.nodeStroke,
     theme,
   );
-  return { ...raw, fill, strokeColor };
+  return {
+    ...raw,
+    ...(defaults?.shadow && raw?.shadow === undefined
+      ? { shadow: defaults.shadow }
+      : {}),
+    fill,
+    strokeColor,
+  };
 }
 
 export function colorContrast(a: string, b: string): number {
@@ -547,6 +650,7 @@ export function readableThemeText(
   backdrop: string = themeConfig.readability.light,
 ): string {
   background = compositeThemeFill(background, backdrop);
+  if (!/^#[\da-f]{6}$/i.test(normalize(background))) return preferred;
   // Leave room for channel/alpha rounding in browser compositing.
   const readableContrast = 4.55;
   if (colorContrast(background, preferred) >= readableContrast)

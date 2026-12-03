@@ -1,0 +1,211 @@
+{
+  "format": "verd-release-review",
+  "version": 1,
+  "targets": [
+    {
+      "name": "@sue/board-architecture",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-common",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/board-core",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-draw",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-layouts",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/board-markdown-to-board",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-markdown-to-text",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-mermaid-to-board",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-mind",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-react",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-actions",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/board-react-architecture",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-draw",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-mind",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-text",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-uml",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-react-workflow",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/board-text",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/board-uml",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/board-workflow",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@sue/verd-board-agent",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/verd-board-agent-patterns",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/verd-board-app",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/verd-board-file-workspace",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@sue/verd-board-ui",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@sue/verd-board-workspace",
+      "version": "0.2.3"
+    },
+    {
+      "name": "desktop",
+      "version": "0.2.3"
+    },
+    {
+      "name": "service",
+      "version": "0.2.3"
+    }
+  ],
+  "previous": "56ea6dcf25dd37bcda4a54ee.json",
+  "previousDigest": "a428aa5380b5faf81691dff4453e17316b6a6d5e873e2fde16a8dd45fa20532a",
+  "sourceDigest": "22aa6f87c3792dba2b1e1f455f95df4083a78a1d6ad0871653b29661ec2b3591",
+  "versions": {
+    "@sue/board-architecture": "0.2.2",
+    "@sue/board-common": "0.2.1",
+    "@sue/board-core": "0.2.2",
+    "@sue/board-draw": "0.2.2",
+    "@sue/board-layouts": "0.2.1",
+    "@sue/board-markdown-to-board": "0.2.2",
+    "@sue/board-markdown-to-text": "0.2.2",
+    "@sue/board-mermaid-to-board": "0.2.2",
+    "@sue/board-mind": "0.2.2",
+    "@sue/board-react": "0.2.3",
+    "@sue/board-react-actions": "0.2.1",
+    "@sue/board-react-architecture": "0.2.3",
+    "@sue/board-react-draw": "0.2.3",
+    "@sue/board-react-mind": "0.2.3",
+    "@sue/board-react-text": "0.2.3",
+    "@sue/board-react-uml": "0.2.3",
+    "@sue/board-react-workflow": "0.2.3",
+    "@sue/board-text": "0.2.1",
+    "@sue/board-uml": "0.2.2",
+    "@sue/board-workflow": "0.2.2",
+    "@sue/verd-board-agent": "0.2.3",
+    "@sue/verd-board-agent-patterns": "0.2.3",
+    "@sue/verd-board-app": "0.2.3",
+    "@sue/verd-board-file-workspace": "0.2.1",
+    "@sue/verd-board-source": "0.1.0",
+    "@sue/verd-board-ui": "0.2.3",
+    "@sue/verd-board-workspace": "0.2.3",
+    "consumer-vite": "0.1.0",
+    "desktop": "0.2.3",
+    "service": "0.2.3",
+    "web": "0.1.0",
+    "web-e2e": "0.1.0"
+  },
+  "introduction": {
+    "project-doc:architecture/ARCHITECTURE": "3aef3c4c82f70e9535bb6c93b64aa80253777fddf1ec3a169e409f95bd534cca",
+    "project-doc:development/README": "ec93b382692b5a16fb448e6116bfca5a4d5ecb823923467170887a2a6f4ae755",
+    "project-doc:DOCUMENTATION_GUIDE": "d9fa1b9dd57b16941dc191d3bf88de1fe3ccff80bb5b5df672e9947b314e97fb",
+    "project-doc:guides/ai-canvas-data-spec": "83ed2832e3aa021ee7d2d12ea82ad2c917a18fc37ab24650a8438eaa8599e3b6",
+    "project-doc:guides/SETUP": "4238546dee13a5c8b4fb1629ffbb3fcd81502553bbeeb67adc7de5ffe38f7794",
+    "project-doc:guides/体验回归验收": "4eb8e5c5eb9b3d90e4386436af9e7fa97640e7c4c6cd97e9c79ea2a6b5b6f4f2",
+    "project-doc:guides/配置与源码索引": "a28775324f1c4ea7c2ac9d4c0644e585c54f0d3108d95a10e1cdc472dd8a7fd0",
+    "project-doc:packages/board/arrangement": "c2cf271f6e5d2123ff24ffac63f233fe0bf46b845a315298c07b2c6e36e9d1f5",
+    "project-doc:packages/board/canvas-modes": "456330d0c9db4168ad7947e49b8adf9ead7166ac8851f0c1e90828827efa3c31",
+    "project-doc:packages/board/CHANGELOG": "667de424eceb440d44771974283be20a554c345b7126a758fa9e34eed18d70e5",
+    "project-doc:packages/board/frame-converters": "0d2338a8c98632db21f47334d1331c83d64f8fa05a14c5d9aa1f228a9b9c5ec5",
+    "project-doc:packages/board/mind-features": "459c1c62a752387ff8264079048ef90b36dc47a69523f7974931965c8df80cfb",
+    "project-doc:packages/board/NODE_WIDTH_SPECIFICATION": "a2ad80a9948531eac2ac4e57d4b03c18e15022e76136253f5ea011497da4674b",
+    "project-doc:packages/board/README": "ac14b19d8821f62bb2dded9d4ef47e2f2cd2cf84a36e14fc56563a93c9bb026f",
+    "project-doc:packages/board/README.zh-CN": "a3d7c5250c6a021bf0c463ce5b1f75ce73333c8a6cf71ac404022bdb7d695e0a",
+    "project-doc:packages/react/README": "5ca4cedb2702d6fd59addf18bcef36e026a2dd1ba93ccaad946523311e9d0f77",
+    "project-doc:packages/README": "ed715870d44ced4d8c34dbf7534716b93226bf05013638f887450844b6c6df67",
+    "project-doc:packages/release-2": "be260e4071157b33435b07c8f161f63ed4809ec9bea593fd506e7dff0455e0c4",
+    "project-doc:product/产品概览": "dafac3b734c8a2e0d654af56f7ae77b58c6c2f0eedcf87064f4b0e02e473eb0b",
+    "project-doc:README": "eccc48d274c033536862249f0580ee6848bfe2714c1fabf881ee98e676c4eb1e",
+    "project-doc:README_en": "a6c9a5a795d988df514e7ca6c42b9f01e93fed61c6a7bf641140650d0487b7a0"
+  },
+  "reviews": {
+    "agent": {
+      "status": "updated",
+      "reason": "默认编写 Skill 与运行时同步工作区编辑租约、按注释生成修改与逐条回复、同一事务应用及确认回执。相应用例覆盖租约失效与注释处理。",
+      "files": [
+        "packages/agent/patterns/agent/skills/verd-authoring/SKILL.md",
+        "packages/agent/runtime/src/comment-task.ts",
+        "packages/agent/runtime/src/comment-authoring.spec.ts",
+        "packages/agent/runtime/src/node/authoring-lease.ts",
+        "packages/agent/runtime/src/node/workspace-edit-lease.spec.ts"
+      ]
+    },
+    "recommendations": {
+      "status": "updated",
+      "reason": "范式导航与富文本文档规则补充创建可编辑推荐副本、导入资源及执行内容修改时的编辑租约要求。",
+      "files": [
+        "packages/agent/patterns/workspace/范式导航.verd-doc.json",
+        "packages/agent/patterns/workspace/rich-document/规则说明.verd-doc.json"
+      ]
+    },
+    "introduction": {
+      "status": "updated",
+      "reason": "中英文导航、产品概览与开发和桌面指南同步文档和画布注释、Agent 逐条回复及编辑租约。产品概览补充流程图自动走线端口、画布属性与主题。",
+      "files": [
+        "workspace/Documentation.verd-doc.json",
+        "workspace/文档导航.verd-doc.json",
+        "workspace/文档/产品/产品概览.verd-doc.json",
+        "workspace/文档/开发/开发指南.verd-doc.json",
+        "workspace/文档/指南/桌面安装与使用.verd-doc.json",
+        "workspace/文档/架构/系统架构.verd-doc.json"
+      ]
+    }
+  }
+}

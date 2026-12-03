@@ -124,6 +124,7 @@ export function WorkspaceDocumentPage({
   const hasRename = !!preview.rename;
   const hasEditorReady = !!preview.onEditorReady;
   const hasEditorViewReady = !!preview.onEditorViewReady;
+  const hasCommentSelection = !!preview.onCommentSelection;
   const previewCallbacks = useMemo<
     Pick<
       PreviewOptions,
@@ -134,6 +135,7 @@ export function WorkspaceDocumentPage({
       | 'rename'
       | 'onEditorReady'
       | 'onEditorViewReady'
+      | 'onCommentSelection'
     >
   >(
     () => ({
@@ -154,8 +156,18 @@ export function WorkspaceDocumentPage({
       onEditorViewReady: hasEditorViewReady
         ? (...args) => latest.current.preview.onEditorViewReady?.(...args)
         : undefined,
+      onCommentSelection: hasCommentSelection
+        ? (...args) => latest.current.preview.onCommentSelection?.(...args)
+        : undefined,
     }),
-    [hasRetry, hasEdit, hasRename, hasEditorReady, hasEditorViewReady],
+    [
+      hasRetry,
+      hasEdit,
+      hasRename,
+      hasEditorReady,
+      hasEditorViewReady,
+      hasCommentSelection,
+    ],
   );
   // Restore maps are intentionally updated in place by WorkspaceApp. Failed
   // file maps can acquire a fresh identity on a save notification. Compare the

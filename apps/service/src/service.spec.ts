@@ -116,6 +116,81 @@ async function context(emptyDefault = false) {
 describeWorkspaceHostContract('HTTP filesystem host', context);
 
 describe('local service lifecycle and security', () => {
+  it('binds edit identities to the HTTP client and its issued wire handle', async () => {
+    const ctx = await context();
+    const first = await ctx.open();
+    const peer = ctx.makeHost();
+    const second = (await peer.openWorkspace({
+      path: ctx.options.defaultRoot,
+    }))!;
+    await ctx.host.editLock!(first, {
+      type: 'register',
+      clientId: 'first-window',
+    });
+    await peer.editLock!(second, {
+      type: 'register',
+      clientId: 'second-window',
+    });
+    await expect(
+      peer.editLock!(second, { type: 'register', clientId: 'first-window' }),
+    ).rejects.toThrow('EDIT_UI_ID_IN_USE');
+    for (const type of ['heartbeat', 'unregister', 'takeover'] as const)
+      await expect(
+        peer.editLock!(second, { type, clientId: 'first-window' }),
+      ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+    await expect(
+      peer.editLock!(second, {
+        type: 'ack',
+        clientId: 'first-window',
+        requestId: 'forged',
+        outcome: 'ready',
+      }),
+    ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+    await expect(
+      peer.commit(second, {
+        transactionId: 'forged-client',
+        editLease: { clientId: 'first-window' },
+      }),
+    ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+    await expect(
+      peer.commit(second, {
+        transactionId: 'forged-bearer',
+        editLease: {
+          credential: { leaseId: 'lease', token: 'secret', fence: 1 },
+        },
+      }),
+    ).rejects.toThrow('EDIT_UI_CREDENTIAL_OPERATION_FORBIDDEN');
+    await expect(
+      ctx.host.editLock!(first, { type: 'acquire', ownerId: 'renderer' }),
+    ).rejects.toThrow('EDIT_UI_CREDENTIAL_OPERATION_FORBIDDEN');
+    const extraHandle = (await ctx.host.openWorkspace({
+      path: ctx.options.defaultRoot,
+    }))!;
+    await expect(
+      ctx.host.editLock!(extraHandle, {
+        type: 'heartbeat',
+        clientId: 'first-window',
+      }),
+    ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+    await expect(
+      ctx.host.editLock!(first, {
+        type: 'heartbeat',
+        clientId: 'first-window',
+      }),
+    ).resolves.toMatchObject({ state: { phase: 'idle' } });
+    await ctx.host.editLock!(first, {
+      type: 'unregister',
+      clientId: 'first-window',
+    });
+    await peer.editLock!(second, {
+      type: 'unregister',
+      clientId: 'second-window',
+    });
+    await ctx.host.closeWorkspace(extraHandle);
+    await peer.closeWorkspace(second);
+    await ctx.host.closeWorkspace(first);
+  });
+
   it('does not expose independent-file operations over local Web RPC', async () => {
     const ctx = await context();
     const origin = `http://127.0.0.1:${ctx.port}`;

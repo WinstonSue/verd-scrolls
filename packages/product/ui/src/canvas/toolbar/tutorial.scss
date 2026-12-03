@@ -80,39 +80,40 @@
 
   .top-left {
     position: absolute;
-    top: 100px;
-    left: 60px;
+    top: 96px;
+    left: 68px;
     .pointer-content {
       position: absolute;
-      top: 100px;
-      width: 100%;
-      text-align: center;
-      left: 20px;
+      top: 48px;
+      left: 112px;
+      width: 180px;
+      text-align: left;
     }
   }
 
-  .top-center {
-    top: 100px;
-    left: 50%;
-    width: 200px;
-    transform: translateX(-50%);
+  .top-right {
+    position: absolute;
+    top: 56px;
+    right: 68px;
     .pointer-content {
       position: absolute;
-      width: 100%;
-      top: 50px;
-      left: 60px;
+      top: 86px;
+      right: 12px;
+      width: 180px;
+      text-align: right;
     }
   }
 
   .bottom-right {
-    bottom: 70px;
+    bottom: 68px;
     right: 40px;
     .pointer-content {
       position: absolute;
       top: 0;
       transform: translateY(-100%);
-      right: 80px;
-      width: 100%;
+      right: 96px;
+      width: 190px;
+      text-align: right;
     }
   }
 }

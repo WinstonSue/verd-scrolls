@@ -10,7 +10,7 @@ import {
   selectHistoryAction,
   setAppLanguage,
 } from '../web-e2e/src/app-actions';
-import { roleTone } from '../web-e2e/src/theme-role-values';
+import { roleTone, themeEdgeStroke } from '../web-e2e/src/theme-role-values';
 import { selectPropertyValue } from './property-select';
 import { selectSetting } from './settings-controls';
 
@@ -31,9 +31,7 @@ export async function exerciseStyleColorWorkspace(
   const pane = page.locator('.workspace-pane.is-active');
   const canvas = pane.locator('svg[data-surface="root"]').first();
   const source = canvas.locator('[data-cell-id="style-source"]').first();
-  const stroke = canvas
-    .locator('[data-cell-id="style-edge"] path[stroke]')
-    .first();
+  const stroke = canvas.locator('[data-edge-display="style-edge"]');
   const styles = () => pane.getByRole('group', { name: '风格色', exact: true });
   const family = () =>
     styles().getByRole('button', { name: '风格色 5', exact: true });
@@ -93,7 +91,10 @@ export async function exerciseStyleColorWorkspace(
       await expect(canvas).toHaveAttribute('data-board-appearance', appearance);
       const tone = await roleTone(page, theme, appearance, 4);
       await expect(source).toHaveAttribute('fill', tone.fill);
-      await expect(stroke).toHaveAttribute('stroke', tone.strokeColor);
+      await expect(stroke).toHaveAttribute(
+        'stroke',
+        await themeEdgeStroke(theme, appearance),
+      );
       await selectNode(source);
       await expect(family()).toHaveAttribute('aria-pressed', 'true');
       await saved('series-5', theme);

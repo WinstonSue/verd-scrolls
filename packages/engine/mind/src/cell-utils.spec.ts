@@ -802,9 +802,9 @@ describe('native mind rules', () => {
     expect(
       mindPresentation(r.store, r.store.cells.root as NodeCell, 'frame'),
     ).toEqual({
-      fill: '#dbd0ec',
-      stroke: '#8070a0',
-      color: '#1e293b',
+      fill: '#d2d9fa',
+      stroke: '#5b6ef5',
+      color: '#0f172a',
       styleFamily: 'series-1',
       styleLevel: 'emphasis',
     });

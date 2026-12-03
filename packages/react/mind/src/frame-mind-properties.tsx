@@ -108,64 +108,78 @@ export function MindSchemeField({
   const appearance = useFrameAppearance();
   const resolved = mindTheme(mindFrameColorScheme(frame), appearance);
   return (
-    <label>
-      {language === 'zh' ? 'Mind 配色' : 'Mind color scheme'}
-      <FrameSettingsControl
-        field={{
-          key: 'Mind color scheme',
-          editor: 'select',
-          props: {
-            'aria-label': 'Mind color scheme',
-            disabled: readonly,
-            children: (
-              <>
-                <option value="inherit">
-                  {language === 'zh' ? '继承画布' : 'Inherit canvas'}
-                </option>
-                {(Object.keys(SCHEME_LABELS) as MindColorScheme[]).map(
-                  (scheme) => (
-                    <option key={scheme} value={scheme}>
-                      {localize(SCHEME_LABELS[scheme], language)}
-                    </option>
-                  ),
-                )}
-              </>
-            ),
-          },
+    <div className="frame-stack-field">
+      <span
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
         }}
-        value={value}
-        onCommit={(value) => {
-          if (!frame) return;
-          const selected = value;
-          const mind = { ...frame.view?.mind };
-          if (selected === 'inherit') delete mind.colorScheme;
-          else mind.colorScheme = selected as MindColorScheme;
-          const view = { ...frame.view };
-          if (Object.keys(mind).length) view.mind = mind;
-          else delete view.mind;
-          apply({ ...frame, view });
-        }}
-      />
-      <span aria-hidden style={{ letterSpacing: 2 }}>
-        {(value === 'inherit'
-          ? resolved
-          : mindTheme(value, appearance)
-        ).branches
-          .slice(0, 6)
-          .map((color) => (
-            <i
-              key={color}
-              style={{
-                display: 'inline-block',
-                width: 10,
-                height: 10,
-                borderRadius: 2,
-                background: color,
-              }}
-            />
-          ))}
+      >
+        <span>{language === 'zh' ? 'Mind 配色' : 'Mind color scheme'}</span>
+        <span
+          aria-hidden
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+        >
+          {(value === 'inherit'
+            ? resolved
+            : mindTheme(value, appearance)
+          ).branches
+            .slice(0, 6)
+            .map((color) => (
+              <i
+                key={color}
+                style={{
+                  display: 'inline-block',
+                  width: 10,
+                  height: 10,
+                  borderRadius: 999,
+                  background: color,
+                }}
+              />
+            ))}
+        </span>
       </span>
-    </label>
+      <span className="frame-stack-field__controls">
+        <FrameSettingsControl
+          field={{
+            key: 'Mind color scheme',
+            editor: 'select',
+            props: {
+              'aria-label': 'Mind color scheme',
+              disabled: readonly,
+              children: (
+                <>
+                  <option value="inherit">
+                    {language === 'zh' ? '继承画布' : 'Inherit canvas'}
+                  </option>
+                  {(Object.keys(SCHEME_LABELS) as MindColorScheme[]).map(
+                    (scheme) => (
+                      <option key={scheme} value={scheme}>
+                        {localize(SCHEME_LABELS[scheme], language)}
+                      </option>
+                    ),
+                  )}
+                </>
+              ),
+            },
+          }}
+          value={value}
+          onCommit={(value) => {
+            if (!frame) return;
+            const selected = value;
+            const mind = { ...frame.view?.mind };
+            if (selected === 'inherit') delete mind.colorScheme;
+            else mind.colorScheme = selected as MindColorScheme;
+            const view = { ...frame.view };
+            if (Object.keys(mind).length) view.mind = mind;
+            else delete view.mind;
+            apply({ ...frame, view });
+          }}
+        />
+      </span>
+    </div>
   );
 }
 
@@ -364,52 +378,55 @@ export function FrameMindProperties({
               }
             />
           </label>
-          <label>
-            {language === 'zh' ? '分支颜色' : 'Branch color'}
-            <input
-              aria-label="Mind branch color"
-              type="color"
-              disabled={disabled}
-              value={
-                mindBranchColor(store, cell.id, frame?.id, appearance) ??
-                '#64748b'
-              }
-              onChange={(event) =>
-                update({
-                  branchAppearance: {
-                    ...data?.branchAppearance,
-                    colorSources: {
-                      ...data?.branchAppearance?.colorSources,
-                      strokeColor: 'custom',
+          <label className="frame-color-row">
+            <span>{language === 'zh' ? '分支颜色' : 'Branch color'}</span>
+            <span className="frame-color-row__controls">
+              <input
+                aria-label="Mind branch color"
+                type="color"
+                disabled={disabled}
+                value={
+                  mindBranchColor(store, cell.id, frame?.id, appearance) ??
+                  '#64748b'
+                }
+                onChange={(event) =>
+                  update({
+                    branchAppearance: {
+                      ...data?.branchAppearance,
+                      colorSources: {
+                        ...data?.branchAppearance?.colorSources,
+                        strokeColor: 'custom',
+                      },
+                      strokeColor: event.target.value,
                     },
-                    strokeColor: event.target.value,
-                  },
-                })
-              }
-            />
-            <button
-              type="button"
-              aria-label="Reset Mind branch to theme"
-              disabled={disabled}
-              onClick={() => {
-                const latest = getCell();
-                if (!latest) return;
-                const branch = (latest.data as MindNodeData | undefined)
-                  ?.branchAppearance;
-                update({
-                  branchAppearance: {
-                    ...branch,
-                    strokeColor: undefined,
-                    colorSources: {
-                      ...branch?.colorSources,
-                      strokeColor: 'theme',
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="frame-color-row__chip"
+                aria-label="Reset Mind branch to theme"
+                disabled={disabled}
+                onClick={() => {
+                  const latest = getCell();
+                  if (!latest) return;
+                  const branch = (latest.data as MindNodeData | undefined)
+                    ?.branchAppearance;
+                  update({
+                    branchAppearance: {
+                      ...branch,
+                      strokeColor: undefined,
+                      colorSources: {
+                        ...branch?.colorSources,
+                        strokeColor: 'theme',
+                      },
                     },
-                  },
-                });
-              }}
-            >
-              {language === 'zh' ? '主题颜色' : 'Theme color'}
-            </button>
+                  });
+                }}
+              >
+                {language === 'zh' ? '主题' : 'Theme'}
+              </button>
+            </span>
           </label>
           <label>
             {language === 'zh' ? '分支宽度' : 'Branch width'}
@@ -635,34 +652,40 @@ export function FrameMindProperties({
             </button>
           )}
           {treeLayout === MindLayoutType.standard && (
-            <label>
-              {language === 'zh'
-                ? `右侧主题数（0～${rightTopicTotal}）`
-                : `Right topics (0–${rightTopicTotal})`}
-              <FramePropertyNumber
-                aria-label="Mind right node count"
-                min={0}
-                max={rightTopicTotal}
-                step={1}
-                disabled={readonly || disabled}
-                value={rightNodeCount}
-                placeholder={language === 'zh' ? '自动' : 'Automatic'}
-                validate={(value) => Number.isInteger(value)}
-                onCommit={(value) =>
-                  dispatch(setMindTreeRightNodeCount(store, cell.id, value))
-                }
-              />
-              <button
-                type="button"
-                disabled={readonly || disabled || rightNodeCount === undefined}
-                onClick={() =>
-                  dispatch(setMindTreeRightNodeCount(store, cell.id, undefined))
-                }
-              >
+            <label className="frame-stack-field">
+              <span>
                 {language === 'zh'
-                  ? '恢复自动分配'
-                  : 'Restore automatic distribution'}
-              </button>
+                  ? `右侧主题数（0～${rightTopicTotal}）`
+                  : `Right topics (0–${rightTopicTotal})`}
+              </span>
+              <span className="frame-stack-field__controls">
+                <FramePropertyNumber
+                  aria-label="Mind right node count"
+                  min={0}
+                  max={rightTopicTotal}
+                  step={1}
+                  disabled={readonly || disabled}
+                  value={rightNodeCount}
+                  placeholder={language === 'zh' ? '自动' : 'Automatic'}
+                  validate={(value) => Number.isInteger(value)}
+                  onCommit={(value) =>
+                    dispatch(setMindTreeRightNodeCount(store, cell.id, value))
+                  }
+                />
+                <button
+                  type="button"
+                  disabled={
+                    readonly || disabled || rightNodeCount === undefined
+                  }
+                  onClick={() =>
+                    dispatch(
+                      setMindTreeRightNodeCount(store, cell.id, undefined),
+                    )
+                  }
+                >
+                  {language === 'zh' ? '自动分配' : 'Auto'}
+                </button>
+              </span>
             </label>
           )}
         </fieldset>

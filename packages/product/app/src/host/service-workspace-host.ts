@@ -328,6 +328,7 @@ export function createServiceWorkspaceHost(options: ServiceHostOptions = {}) {
       return adopt(remote, item.request);
     },
     readSnapshot: (h) => withHandle('readSnapshot', h),
+    editLock: (h, request) => withHandle('editLock', h, [request]),
     initializeAgent: (h) => withHandle('initializeAgent', h),
     readFile: (h, path) => withHandle('readFile', h, [path]),
     readResource: (h, key) => withHandle('readResource', h, [key]),

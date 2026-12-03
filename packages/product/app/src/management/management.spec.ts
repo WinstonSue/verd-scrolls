@@ -105,9 +105,14 @@ describe('workspace organization', () => {
     }
   });
   it('reports only confirmed trash entries from each queued operation', async () => {
-    const { host, handle, session } = await setup();
-    const report = vi.fn();
+    // The host captures its clock at creation; keep real IndexedDB timers.
+    const timestamp = Date.now();
+    vi.setSystemTime(timestamp);
+    let fixture: Awaited<ReturnType<typeof setup>> | undefined;
     try {
+      fixture = await setup();
+      const { host, handle, session } = fixture;
+      const report = vi.fn();
       const first = captureTrashMove(
         session,
         ['a'],
@@ -132,7 +137,8 @@ describe('workspace organization', () => {
         ],
       ]);
     } finally {
-      session.dispose();
+      fixture?.session.dispose();
+      vi.useRealTimers();
     }
   });
 

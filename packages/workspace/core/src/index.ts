@@ -33,3 +33,4 @@ export * from './session/save-status';
 
 export * from './host/service-protocol';
 export * from './host/local-agent';
+export * from './host/edit-lease';

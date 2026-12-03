@@ -739,7 +739,11 @@ describe('memory-only canvas camera', () => {
       const normal = display.parentElement!.parentElement!;
       const normalFilter = normal.getAttribute('filter');
       expect(normal.getAttribute('opacity')).toBe(String(opacity));
-      expect(normal.querySelector('[data-edge-label]')).not.toBeNull();
+      const label = edge.querySelector('[data-edge-label]');
+      expect(label).not.toBeNull();
+      const labelPaint = label!.closest('[opacity]')!;
+      expect(labelPaint.getAttribute('opacity')).toBe(String(opacity));
+      expect(labelPaint.getAttribute('filter')).toBe(normalFilter);
       await act(async () =>
         edge.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })),
       );
@@ -4694,4 +4698,40 @@ describe('temporary frame paint order', () => {
       expect(test.onChange).not.toHaveBeenCalled();
     },
   );
+
+  it('raises edges incident to a selected node above unselected nodes while keeping the selected node on top', async () => {
+    const value = sample();
+    value.store.cells.b = { ...value.store.cells.a, id: 'b' };
+    value.store.cells.c = { ...value.store.cells.a, id: 'c' };
+    value.store.cells.e = {
+      id: 'e',
+      kind: 'arrow',
+      cellType: 'edge',
+      source: { cellId: 'a' },
+      target: { cellId: 'b' },
+      route: { mode: 'straight' },
+    };
+    const frame = value.store.cells.root as Core.FrameCell;
+    frame.children = ['a', 'b', 'c', 'e'];
+    const test = await mount(value);
+    const runtime = test.controller.current!.runtime;
+    const order = () =>
+      [
+        ...test.svg.querySelectorAll(
+          '[data-frame-content-id="root"] > [data-frame-paint-item]',
+        ),
+      ].map((item) => item.getAttribute('data-frame-paint-item'));
+    expect(order()).toEqual(['e', 'a', 'b', 'c']);
+    await act(async () => runtime.select({ focus: ['root'], ids: ['a'] }));
+    expect(order()).toEqual(['b', 'c', 'e', 'a']);
+    const { cloneFrameImageSvg } = await import('./frame-export');
+    const clone = cloneFrameImageSvg(test.svg);
+    expect(
+      [...clone.querySelectorAll('[data-frame-content-id="root"] > g')].flatMap(
+        (item) =>
+          item.querySelector('[data-cell-id]')?.getAttribute('data-cell-id') ??
+          [],
+      ),
+    ).toEqual(['e', 'a', 'b', 'c']);
+  });
 });

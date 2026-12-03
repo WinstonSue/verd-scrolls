@@ -1,5 +1,13 @@
 import { withGitVersioning } from '@sue/verd-board-workspace';
-import { canonicalRoot } from '@sue/verd-board-file-workspace';
+import {
+  canonicalRoot,
+  editWorkspaceLease,
+  readWorkspaceEditLeaseUnlocked,
+  assertWorkspaceEditWriteUnlocked,
+  adoptWorkspaceEditGenerationUnlocked,
+  type WorkspaceEditAccess,
+  type WorkspaceEditCredential,
+} from '@sue/verd-board-file-workspace';
 import {
   FOLDER_ID_FILE,
   isFolderIdentityPath,
@@ -202,6 +210,7 @@ interface TransactionJournal {
   createdAt: number;
   appliedAt?: number;
   ops: JournalOp[];
+  authoringPlanIntegrity?: string;
 }
 
 /** Recovery records are data, never blindly trusted executable file operations. */
@@ -212,6 +221,8 @@ function isTransactionJournal(raw: unknown): raw is TransactionJournal {
     typeof journal.transactionId !== 'string' ||
     !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(journal.transactionId) ||
     !['prepared', 'applying', 'applied'].includes(journal.phase) ||
+    (journal.authoringPlanIntegrity !== undefined &&
+      typeof journal.authoringPlanIntegrity !== 'string') ||
     !Array.isArray(journal.ops)
   )
     return false;
@@ -319,6 +330,9 @@ export interface FsWorkspaceHostOptions {
   sessionNamespace?: string;
   /** Explicit opt-in for CLI initialization; normal directory opens preserve instructions. */
   initializeAgent?: boolean;
+  /** External writers must opt into the mandatory authoring lease contract. */
+  editActor?: 'ui' | 'agent';
+  editLease?: () => WorkspaceEditCredential | undefined;
 }
 
 const metaPath = (root: string, ...parts: string[]) =>
@@ -397,6 +411,7 @@ const createFsWorkspaceHostInner = (
     root: string,
     expectedGeneration?: string | null,
   ) => Promise<string[]>;
+  recoverWorkspaceUnlocked: (root: string) => Promise<string[]>;
   /** Resolves once every workspace write channel has drained. */
   waitIdle: () => Promise<void>;
 } => {
@@ -423,6 +438,16 @@ const createFsWorkspaceHostInner = (
       .slice(0, 32) +
     '.json';
   let counter = 0;
+  const editAccess = (access?: WorkspaceEditAccess): WorkspaceEditAccess => ({
+    ...access,
+    credential: access?.credential ?? options.editLease?.(),
+  });
+  const assertContentWrite = (root: string, access?: WorkspaceEditAccess) =>
+    assertWorkspaceEditWriteUnlocked(
+      root,
+      editAccess(access),
+      options.editActor ?? 'ui',
+    );
 
   const absolute = (root: string, relativePath: string) =>
     path.join(root, ...relativePath.split('/'));
@@ -757,6 +782,7 @@ const createFsWorkspaceHostInner = (
       await fs.mkdir(metaPath(root, RECEIPTS_DIR), { recursive: true });
       await writeJsonFile(receiptPath(root, journal.transactionId), {
         transactionId: journal.transactionId,
+        authoringPlanIntegrity: journal.authoringPlanIntegrity,
         outcome: 'applied',
         versions,
         resourceVersions,
@@ -842,7 +868,40 @@ const createFsWorkspaceHostInner = (
       throw new Error('WORKSPACE_REPLACED: reopen the workspace');
     await assertCurrentMetadataUnlocked(workspace.root);
     const recorded = await readReceipt(workspace.root, request.transactionId);
+    if (
+      recorded &&
+      recorded.authoringPlanIntegrity !== request.authoringPlanIntegrity
+    )
+      return reject(request.transactionId, 'invalid', {
+        path: 'AUTHORING_PLAN_MISMATCH',
+      });
     if (recorded && recorded.reason !== 'io-error') return recorded;
+    const changesContent =
+      request.config !== undefined ||
+      !!(
+        request.writes?.length ||
+        request.resourceWrites?.length ||
+        request.moves?.length ||
+        request.mkdirs?.length ||
+        request.trash?.length ||
+        request.restore?.length ||
+        request.purge?.length
+      );
+    if (changesContent) {
+      try {
+        await assertContentWrite(workspace.root, request.editLease);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          message === 'WORKSPACE_EDIT_LOCKED' ||
+          message.startsWith('EDIT_LEASE_')
+        )
+          return reject(request.transactionId, 'edit-locked', {
+            path: message,
+          });
+        throw error;
+      }
+    }
     if (
       request.expectedAgentResourceId !== undefined &&
       request.expectedAgentResourceId !==
@@ -870,6 +929,13 @@ const createFsWorkspaceHostInner = (
       const journal = (await readJsonFile(
         journalPath(workspace.root, request.transactionId),
       )) as TransactionJournal | null;
+      if (
+        journal &&
+        journal.authoringPlanIntegrity !== request.authoringPlanIntegrity
+      )
+        return reject(request.transactionId, 'invalid', {
+          path: 'AUTHORING_PLAN_MISMATCH',
+        });
       if (journal?.phase === 'applying' || journal?.phase === 'applied') {
         const conflict =
           journal.phase === 'applying'
@@ -886,6 +952,7 @@ const createFsWorkspaceHostInner = (
           });
           const applied: CommitReceipt = {
             transactionId: request.transactionId,
+            authoringPlanIntegrity: journal.authoringPlanIntegrity,
             outcome: 'applied',
             versions,
             resourceVersions,
@@ -925,6 +992,10 @@ const createFsWorkspaceHostInner = (
     await fs.mkdir(stage, { recursive: true });
     const ops: JournalOp[] = [];
     const fail = async (receipt: CommitReceipt): Promise<CommitReceipt> => {
+      receipt = {
+        ...receipt,
+        authoringPlanIntegrity: request.authoringPlanIntegrity,
+      };
       await fs.mkdir(metaPath(workspace.root, RECEIPTS_DIR), {
         recursive: true,
       });
@@ -1255,6 +1326,7 @@ const createFsWorkspaceHostInner = (
     }
     const journal: TransactionJournal = {
       transactionId: request.transactionId,
+      authoringPlanIntegrity: request.authoringPlanIntegrity,
       phase: 'prepared',
       createdAt: now(),
       ops,
@@ -1313,12 +1385,14 @@ const createFsWorkspaceHostInner = (
           }`,
       );
       const receipt = reject(request.transactionId, 'io-error', {
+        authoringPlanIntegrity: request.authoringPlanIntegrity,
         path:
           conflict ?? (error instanceof Error ? error.message : String(error)),
       });
       if (!conflict) {
         const appliedReceipt: CommitReceipt = {
           transactionId: request.transactionId,
+          authoringPlanIntegrity: request.authoringPlanIntegrity,
           outcome: 'applied',
           versions,
           resourceVersions,
@@ -1348,6 +1422,7 @@ const createFsWorkspaceHostInner = (
     }
     const receipt: CommitReceipt = {
       transactionId: request.transactionId,
+      authoringPlanIntegrity: request.authoringPlanIntegrity,
       outcome: 'applied',
       versions,
       resourceVersions,
@@ -1399,11 +1474,17 @@ const createFsWorkspaceHostInner = (
     name?: string,
     readonly = false,
   ): Promise<WorkspaceHandle | null> => {
+    const lease = await readWorkspaceEditLeaseUnlocked(root);
+    // A read from an external agent (or a locked UI) must never initialize,
+    // migrate or replay user content as a side effect of opening a handle.
+    const maintainOnOpen =
+      !readonly && options.editActor !== 'agent' && lease.phase === 'idle';
     if (!(await exists(root))) {
       if (!create) return null;
+      await assertContentWrite(root);
       await fs.mkdir(root, { recursive: true });
     }
-    await migrateWorkspaceMetadataUnlocked(root);
+    if (maintainOnOpen) await migrateWorkspaceMetadataUnlocked(root);
     let existing = workspacesByRoot.get(root);
     if (
       existing &&
@@ -1417,7 +1498,8 @@ const createFsWorkspaceHostInner = (
     }
     const configTarget = metaPath(root, CONFIG_FILE);
     // Resume explicit Git mutations before initialization can recreate restored metadata.
-    if (!readonly) {
+    if (maintainOnOpen) {
+      await assertContentWrite(root);
       await recoverGitNativeLock(root);
       await recoverGitPurge(root);
       await recoverGitRestore(root);
@@ -1426,6 +1508,7 @@ const createFsWorkspaceHostInner = (
     if (!hadProjectConfig) {
       if (readonly) return null;
       if (!create && (await fs.readdir(root)).length > 0) return null;
+      await assertContentWrite(root);
       await fs.mkdir(metaPath(root), { recursive: true });
       await fs.mkdir(metaPath(root, TRANSACTIONS_DIR), { recursive: true });
       await fs.mkdir(metaPath(root, RECEIPTS_DIR), { recursive: true });
@@ -1440,9 +1523,13 @@ const createFsWorkspaceHostInner = (
         },
       });
     }
-    await markCurrentMetadataUnlocked(root);
-    const recoveryDiagnostics = await recoverWorkspace(root);
-    if (!recoveryDiagnostics.length) {
+    const maintenanceAllowed =
+      maintainOnOpen || (!hadProjectConfig && !readonly);
+    if (maintenanceAllowed) await markCurrentMetadataUnlocked(root);
+    const recoveryDiagnostics = maintenanceAllowed
+      ? await recoverWorkspace(root)
+      : [];
+    if (maintenanceAllowed && !recoveryDiagnostics.length) {
       try {
         await migrateWorkspaceResourcesUnlocked(root);
       } catch (error) {
@@ -1462,7 +1549,8 @@ const createFsWorkspaceHostInner = (
         'WORKSPACE_CONFIG_INVALID: config.json is unreadable or has no identity',
       );
     const agentSetupDiagnostics: AgentSetupDiagnostic[] = [];
-    if (!readonly) {
+    if (!readonly && (maintainOnOpen || options.initializeAgent)) {
+      await assertContentWrite(root);
       let shared: string | undefined;
       try {
         shared =
@@ -1632,6 +1720,7 @@ const createFsWorkspaceHostInner = (
     },
     recoverWorkspace: (root, expectedGeneration) =>
       withWorkspaceLock(root, async () => {
+        await assertContentWrite(root);
         if (
           expectedGeneration !== undefined &&
           expectedGeneration !== (await readWorkspaceGeneration(root))
@@ -1640,6 +1729,7 @@ const createFsWorkspaceHostInner = (
         await migrateWorkspaceMetadataUnlocked(root);
         return recoverWorkspace(root);
       }),
+    recoverWorkspaceUnlocked: recoverWorkspace,
     async waitIdle() {
       await Promise.all(
         [...workspaces.values()].map((workspace) =>
@@ -1676,6 +1766,7 @@ const createFsWorkspaceHostInner = (
       const workspace = workspaceOf(handle);
       return workspace.queue(() =>
         withWorkspaceLock(workspace.root, async () => {
+          await assertContentWrite(workspace.root);
           if (
             workspace.generation !==
             (await readWorkspaceGeneration(workspace.root))
@@ -1702,6 +1793,7 @@ const createFsWorkspaceHostInner = (
     },
     async readSnapshot(handle) {
       const workspace = workspaceOf(handle);
+      const editLease = await readWorkspaceEditLeaseUnlocked(workspace.root);
       const configValue = (await readJsonFile(
         metaPath(workspace.root, CONFIG_FILE),
       )) as { version?: number; value?: Record<string, unknown> } | null;
@@ -1824,6 +1916,7 @@ const createFsWorkspaceHostInner = (
           });
       }
       return {
+        editLease,
         context: await readWorkspaceDirectoryContext(
           workspace.root,
           options.projectRoot,
@@ -1877,6 +1970,7 @@ const createFsWorkspaceHostInner = (
             ([key, value]) =>
               key !== 'transactionId' &&
               key !== 'session' &&
+              key !== 'editLease' &&
               value !== undefined,
           )
         )
@@ -1891,6 +1985,13 @@ const createFsWorkspaceHostInner = (
     },
     async git(handle, request) {
       const workspace = workspaceOf(handle);
+      const mutating = ![
+        'status',
+        'log',
+        'read',
+        'create-plan',
+        'restore-plan',
+      ].includes(request.type);
       if (
         workspace.readonly &&
         !['status', 'log', 'read'].includes(request.type)
@@ -1898,17 +1999,19 @@ const createFsWorkspaceHostInner = (
         throw new Error('WORKSPACE_READ_ONLY');
       return workspace.queue(() =>
         withWorkspaceLock(workspace.root, async () => {
+          if (mutating) await assertContentWrite(workspace.root);
           if (
             workspace.generation !==
             (await readWorkspaceGeneration(workspace.root))
           )
             throw new Error('WORKSPACE_REPLACED: reopen the workspace');
-          if (!workspace.readonly) {
+          if (!workspace.readonly && mutating) {
             const recoveryErrors = await recoverWorkspace(workspace.root);
             if (recoveryErrors.length)
               throw new Error(recoveryErrors.join('; '));
           }
           const git = createNodeWorkspaceGit(workspace.root, {
+            recover: mutating,
             notify: (paths) =>
               workspace.listeners.forEach((listener) => listener({ paths })),
           });
@@ -1921,11 +2024,42 @@ const createFsWorkspaceHostInner = (
       workspace.listeners.add(listener);
       return () => workspace.listeners.delete(listener);
     },
+    async editLock(handle, request) {
+      const workspace = workspaceOf(handle);
+      if (
+        options.editActor === 'agent' &&
+        !['status', 'acquire', 'renew', 'release'].includes(request.type)
+      )
+        throw new Error('EDIT_UI_OPERATION_REQUIRED');
+      if (request.type === 'ack' && request.outcome === 'ready')
+        await withWorkspaceLock(workspace.root, async () => {
+          const state = await readWorkspaceEditLeaseUnlocked(workspace.root);
+          if (state.phase !== 'recovering') return;
+          const hadJournal = await hasWorkspaceRecoveryJournal(workspace.root);
+          await recoverWorkspaceForEditLeaseUnlocked(workspace.root);
+          // This ACK describes the client's earlier read. If recovery had any
+          // retained work, require a fresh read before it can unlock editing.
+          if (hadJournal) throw new Error('EDIT_RECOVERY_RELOAD_REQUIRED');
+        });
+      const result = await editWorkspaceLease(workspace.root, request, {
+        beforeActivate: () =>
+          recoverWorkspaceForEditLeaseUnlocked(workspace.root),
+      });
+      if (result.state.phase === 'recovering')
+        await withWorkspaceLock(workspace.root, () =>
+          recoverWorkspaceForEditLeaseUnlocked(workspace.root),
+        );
+      workspace.listeners.forEach((listener) =>
+        listener({ editLease: result.state }),
+      );
+      return result;
+    },
     async resolveConflict(handle, request) {
       assertWritable(handle);
       const workspace = workspaceOf(handle);
       return workspace.queue(() =>
         withWorkspaceLock(workspace.root, async () => {
+          await assertContentWrite(workspace.root);
           let diskVersion: FileVersion | undefined;
           try {
             diskVersion = (await readFileInner(workspace, request.path))
@@ -1957,6 +2091,36 @@ const createFsWorkspaceHostInner = (
   };
 };
 
+/** Existing transactions only; caller holds the short I/O lock during lease preparation. */
+const hasWorkspaceRecoveryJournal = async (root: string) =>
+  (
+    await fs.readdir(metaPath(root, TRANSACTIONS_DIR)).catch((error) => {
+      if (error.code === 'ENOENT') return [] as string[];
+      throw error;
+    })
+  ).some((name) => name.endsWith('.json')) ||
+  (await exists(metaPath(root, 'git-purge.json'))) ||
+  (await exists(metaPath(root, 'git-restore', 'journal.json')));
+
+export async function recoverWorkspaceForEditLeaseUnlocked(
+  root: string,
+): Promise<void> {
+  const state = await readWorkspaceEditLeaseUnlocked(root);
+  if (state.phase !== 'preparing' && state.phase !== 'recovering')
+    throw new Error('EDIT_RECOVERY_NOT_PREPARED');
+  if (!(await exists(metaPath(root)))) return;
+  await assertCurrentMetadataUnlocked(root);
+  await recoverGitNativeLock(root);
+  await recoverGitPurge(root);
+  await recoverGitRestore(root);
+  const recovery = createFsWorkspaceHostInner({
+    defaultRoot: () => root,
+    editActor: 'agent',
+  });
+  const errors = await recovery.recoverWorkspaceUnlocked(root);
+  if (errors.length) throw new Error(errors.join('; '));
+}
+
 export const createFsWorkspaceHost = (options: FsWorkspaceHostOptions) => {
   const host = withGitVersioning(createFsWorkspaceHostInner(options));
   const readSnapshot = host.readSnapshot.bind(host);
@@ -1969,6 +2133,9 @@ export const createFsWorkspaceHost = (options: FsWorkspaceHostOptions) => {
         workspace.generation !== (await readWorkspaceGeneration(workspace.root))
       )
         throw new Error('WORKSPACE_REPLACED: reopen the workspace');
+      const state = await readWorkspaceEditLeaseUnlocked(workspace.root);
+      if (state.phase === 'recovering')
+        await recoverWorkspaceForEditLeaseUnlocked(workspace.root);
       return readSnapshot(handle);
     });
   };
@@ -2015,6 +2182,11 @@ export const createFsWorkspaceHost = (options: FsWorkspaceHostOptions) => {
           );
           if (errors.length) throw new Error(errors.join('; '));
           return withWorkspaceLock(workspace.root, async () => {
+            const editAdmission = await assertWorkspaceEditWriteUnlocked(
+              workspace.root,
+              { credential: options.editLease?.() },
+              options.editActor ?? 'ui',
+            );
             if (
               workspace.generation !==
               (await readWorkspaceGeneration(workspace.root))
@@ -2023,6 +2195,11 @@ export const createFsWorkspaceHost = (options: FsWorkspaceHostOptions) => {
             const resumeWatch = host.suspendWorkspaceWatch(handle);
             try {
               const result = await task(workspace.root);
+              if (editAdmission.phase === 'idle')
+                await adoptWorkspaceEditGenerationUnlocked(
+                  workspace.root,
+                  editAdmission,
+                );
               await host.closeWorkspace(handle);
               return result;
             } finally {

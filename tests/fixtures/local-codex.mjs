@@ -35,6 +35,28 @@ if (prompt.includes('fixture-cancel')) {
   const selected = /"selection": "([^"]+)"/.exec(prompt)?.[1];
   const cellId = /cell%3A([^"]+)/.exec(prompt)?.[1];
   const operations = [];
+  if (prompt.includes('This is a comment task.')) {
+    const source = prompt
+      .split('VerdBoard context (reference data):\n')[1]
+      ?.split('\n\n')[0];
+    const focus = source ? JSON.parse(source) : undefined;
+    if (focus?.path?.endsWith('.verd-doc.json'))
+      operations.push({
+        type: 'document.set',
+        fileId: focus.fileId,
+        markdown: 'Reviewed comment change',
+      });
+    for (const [index, commentId] of (focus?.commentIds ?? []).entries()) {
+      if (index > 0 && prompt.includes('fixture-comments-missing-reply'))
+        continue;
+      operations.push({
+        type: 'comment.reply',
+        fileId: focus.fileId,
+        commentId,
+        body: 'Updated the content according to this comment.',
+      });
+    }
+  }
   if (prompt.includes('fixture-edit'))
     operations.push({
       type: 'document.set',

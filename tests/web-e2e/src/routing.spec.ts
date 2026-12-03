@@ -458,7 +458,9 @@ for (const { background, opacity, color } of ['#000000', '#6366f1'].flatMap(
           }),
         );
       for (const hint of paint) {
-        expect(hint.color).toBe('rgb(99, 102, 241)');
+        expect(hint.color).toBe(
+          background === '#ffffff' ? 'rgb(79, 70, 229)' : 'rgb(87, 79, 230)',
+        );
         expect(hint.width).toBe(hint.expected);
         expect(hint.scaledWidth).toBeCloseTo(hint.expectedScaledWidth, 5);
         expect(hint.vectorEffect).not.toBe('non-scaling-stroke');

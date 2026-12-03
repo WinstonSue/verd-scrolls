@@ -60,4 +60,27 @@ describe('shared node geometry', () => {
     expect(shortenPolyline(short, 8, 'clamp')[1][0]).toBe(0);
     expect(arrowHeadPoints(short, { size: 8, wing: 4 })).toContain('4,0');
   });
+
+  it('routes backward facing edges around a clean bypass channel without folding back', () => {
+    const loopback = routeOrthogonal(
+      [300, 100],
+      'right',
+      [100, 100],
+      'left',
+      24,
+    );
+    expect(loopback[0]).toEqual([300, 100]);
+    expect(loopback[1]).toEqual([324, 100]);
+    expect(loopback.at(-2)).toEqual([76, 100]);
+    expect(loopback.at(-1)).toEqual([100, 100]);
+    expect(loopback.length).toBe(6);
+    expect(loopback[2][1]).toBeLessThan(100);
+    expect(loopback[2][1]).toBe(loopback[3][1]);
+    for (let i = 1; i < loopback.length; i++) {
+      expect(
+        (loopback[i][0] === loopback[i - 1][0]) !==
+          (loopback[i][1] === loopback[i - 1][1]),
+      ).toBe(true);
+    }
+  });
 });

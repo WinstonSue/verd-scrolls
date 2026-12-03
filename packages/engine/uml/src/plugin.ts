@@ -85,17 +85,20 @@ export const createUmlPlugin = (): CellPlugin => ({
           );
           return planDomainGraphLayout(context, {
             ids: scope.ids,
-            links: Object.values(context.store.cells).flatMap((e) =>
-              isEdgeCell(e) &&
-              e.kind === 'uml-relation' &&
-              ['generalization', 'realization'].includes(
-                (e.data as { relation?: string })?.relation ?? '',
-              ) &&
-              'cellId' in e.source &&
-              'cellId' in e.target
+            links: Object.values(context.store.cells).flatMap((e) => {
+              if (
+                !isEdgeCell(e) ||
+                e.kind !== 'uml-relation' ||
+                !('cellId' in e.source) ||
+                !('cellId' in e.target)
+              )
+                return [];
+              const relation =
+                (e.data as { relation?: string })?.relation ?? 'association';
+              return ['generalization', 'realization'].includes(relation)
                 ? [{ source: e.target.cellId, target: e.source.cellId }]
-                : [],
-            ),
+                : [{ source: e.source.cellId, target: e.target.cellId }];
+            }),
           });
         },
       },

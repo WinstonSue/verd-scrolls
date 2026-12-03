@@ -96,6 +96,8 @@ interface TreeEntry {
 }
 interface GitOptions {
   notify?: (paths: string[]) => void;
+  /** Read-only callers must not replay interrupted content mutations. */
+  recover?: boolean;
 }
 const plans = new Map<string, Map<string, StoredPlan>>();
 export async function recoverGitNativeLock(
@@ -1061,9 +1063,11 @@ export function createNodeWorkspaceGit(root: string, options: GitOptions = {}) {
   return async (request: WorkspaceGitRequest): Promise<WorkspaceGitResult> => {
     executable = (await readJson<Settings>(settingsPath))?.executable || 'git';
     await rootRepository();
-    await recoverGitNativeLock(root, rootGitdir);
-    await recoverGitPurge(root);
-    await recoverGitRestore(root);
+    if (options.recover !== false) {
+      await recoverGitNativeLock(root, rootGitdir);
+      await recoverGitPurge(root);
+      await recoverGitRestore(root);
+    }
     let state = await status();
     if (request.type === 'status') return { status: state };
     if (

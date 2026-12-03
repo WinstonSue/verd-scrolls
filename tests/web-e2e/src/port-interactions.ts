@@ -278,7 +278,7 @@ export async function exerciseWorkflowEndpoints(
     ).toBeVisible();
     await expect(
       endpoint.locator('..').locator('[data-control-mark]'),
-    ).toHaveAttribute('fill', '#fff');
+    ).toHaveAttribute('fill', '#ffffff');
     expect((await endpoint.boundingBox())!.width).toBeCloseTo(36, 1);
   }
   expect(await geometry()).toEqual(before);
@@ -496,7 +496,7 @@ export async function exercisePortInteractions(
   await expect(mark('a', 'right')).toBeVisible();
   await checkMoveCursor({ x: initial.x + 16, y: initial.y });
   await checkMoveCursor(initial);
-  await expect(mark('a', 'right')).toHaveAttribute('fill', '#fff');
+  await expect(mark('a', 'right')).toHaveAttribute('fill', /^#fff(?:fff)?$/i);
   const hoverSize = await mark('a', 'right')
     .locator('circle')
     .evaluate((element) => {
@@ -513,7 +513,7 @@ export async function exercisePortInteractions(
   await move(await world(650, 500));
   await expect(canvas).toHaveAttribute('data-frame-cursor', 'default');
   await body('a').click();
-  await expect(mark('a', 'right')).toHaveAttribute('fill', '#fff');
+  await expect(mark('a', 'right')).toHaveAttribute('fill', /^#fff(?:fff)?$/i);
   await move(await onEdge('e1'));
   await expect(port('a', 'right')).toHaveAttribute('data-port-owner', 'node');
   expect(await geometry()).toEqual(original);
@@ -523,7 +523,7 @@ export async function exercisePortInteractions(
   await page.mouse.click(pendingStart.x, pendingStart.y);
   await clickEdge('e1');
   await expect(port('a', 'right')).toHaveAttribute('data-port-edge-id', 'e1');
-  await expect(mark('a', 'right')).toHaveAttribute('fill', '#fff');
+  await expect(mark('a', 'right')).toHaveAttribute('fill', /^#fff(?:fff)?$/i);
   await body('c').hover();
   await expect(port('c', 'left')).toHaveAttribute('data-port-edge-id', 'e1');
   await expect(port('a', 'right')).toHaveAttribute('data-port-edge-id', 'e1');
@@ -556,10 +556,31 @@ export async function exercisePortInteractions(
   await expect.poll(async () => (await saved()).e1.target.cellId).toBe('c');
 
   await body('a').click();
+  const beforeResize = (await saved()).a.geometry;
+  const resizeCenter = await center(port('a', 'right'));
+  await move({ x: resizeCenter.x + 12, y: resizeCenter.y });
+  await expect(canvas).toHaveAttribute('data-frame-cursor', 'e-resize');
+  await page.mouse.down();
+  await page.mouse.move(resizeCenter.x + 36, resizeCenter.y, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await saved()).a.geometry.width)
+    .toBeGreaterThan(beforeResize.width);
+  await selectHistoryAction(page, '撤销');
+  await expect
+    .poll(async () => (await saved()).a.geometry)
+    .toEqual(beforeResize);
+
+  await body('a').click();
   await move(await onEdge('e1'));
   await expect(port('a', 'right')).toHaveAttribute('data-port-owner', 'node');
   const startNew = await center(port('a', 'right'));
-  await drag({ x: startNew.x + 16, y: startNew.y }, await world(420, 435), 'd');
+  // Stay in the port's outer hit area while clearing the east resize handle.
+  await drag(
+    { x: startNew.x + 11, y: startNew.y + 11 },
+    await world(420, 435),
+    'd',
+  );
   await expect
     .poll(
       async () =>
@@ -626,7 +647,7 @@ export async function exercisePortInteractions(
   );
   await expect(
     segment.locator('..').locator('[data-control-mark]'),
-  ).toHaveAttribute('fill', '#fff');
+  ).toHaveAttribute('fill', /^#fff(?:fff)?$/i);
   await drag(
     { x: segmentStart.x, y: segmentStart.y + 16 },
     { x: segmentStart.x, y: segmentStart.y + 56 },
@@ -663,7 +684,7 @@ export async function exercisePortInteractions(
   );
   await expect(
     freeEndpoint.locator('..').locator('[data-control-mark]'),
-  ).toHaveAttribute('fill', '#fff');
+  ).toHaveAttribute('fill', /^#fff(?:fff)?$/i);
   await selectHistoryAction(page, '撤销');
   await expect
     .poll(async () => (await saved()).e3.source)

@@ -1,5 +1,19 @@
 # @sue/board-react-mind
 
+## 0.2.3
+
+### Patch Changes
+
+- Refine diagram arrangement, edge routing, theme colors, and the canvas editing controls used across diagram types.
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-core@0.2.2
+  - @sue/board-layouts@0.2.1
+  - @sue/board-mind@0.2.2
+  - @sue/board-react@0.2.3
+  - @sue/board-common@0.2.1
+  - @sue/board-react-text@0.2.3
+
 ## 0.2.2
 
 ### Patch Changes

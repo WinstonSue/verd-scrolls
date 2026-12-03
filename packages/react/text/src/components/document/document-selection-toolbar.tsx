@@ -35,6 +35,7 @@ import {
   Highlighter,
   Italic,
   Link2,
+  MessageSquare,
   Sigma,
   Strikethrough,
   Subscript,
@@ -63,6 +64,7 @@ export function DocumentSelectionToolbar({
   zh,
   onEditLink,
   selectionAction,
+  onCommentSelection,
   onNotice,
   close,
 }: {
@@ -71,6 +73,7 @@ export function DocumentSelectionToolbar({
   zh: boolean;
   onEditLink?: () => void;
   selectionAction?: import('../../types/document').DocumentEditorProps['selectionAction'];
+  onCommentSelection?: import('../../types/document').DocumentEditorProps['onCommentSelection'];
   onNotice(message: string): void;
   close(): void;
 }) {
@@ -771,6 +774,29 @@ export function DocumentSelectionToolbar({
               )}
             </button>
           )}
+        {onCommentSelection && (
+          <button
+            type="button"
+            aria-label={text('添加注释', 'Add comment')}
+            title={text('添加注释', 'Add comment')}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const anchor = controller.captureCommentAnchor();
+              if (anchor) {
+                onCommentSelection(anchor);
+                close();
+              } else
+                onNotice(
+                  text(
+                    '无法定位选中文字，请重新选择',
+                    'Select the text again to add a comment',
+                  ),
+                );
+            }}
+          >
+            <MessageSquare strokeWidth={1.75} size={16} aria-hidden />
+          </button>
+        )}
         {divider}
         {dropdown(
           'more',

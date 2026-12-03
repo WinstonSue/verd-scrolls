@@ -317,4 +317,8 @@ it('aligns activation boundaries with call/return and keeps message labels clear
   expect(edgeLabelLayout(edge, 0, points).bounds.y).toBeGreaterThan(
     note.y + note.height,
   );
+  // Call message meets the left edge of participant b's active bar cleanly.
+  const callEdge = after.edges.get('call')!;
+  const callPoints = 'points' in callEdge.route ? callEdge.route.points! : [];
+  expect(callPoints.at(-1)![0]).toBe(after.activations[0].x);
 });

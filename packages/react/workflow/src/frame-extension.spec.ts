@@ -65,21 +65,17 @@ it('uses role defaults in cyclic workflows and keeps edge colors independent of 
           extensions,
         );
       expect(visual('start')).toMatchObject(
-        resolveThemeRole(theme, 'secondary', 'strong', 'overlay'),
+        resolveThemeRole(theme, 'secondary', 'strong', 'opaque'),
       );
       expect(visual('task')).toMatchObject(
-        resolveThemeSeries(theme, 0, 'node', 'overlay'),
+        resolveThemeSeries(theme, 0, 'node', 'opaque'),
       );
       expect(visual('decision')).toMatchObject({
         fill: '#ffffff',
         strokeColor: '#aabbcc',
       });
-      expect(visual('edge').strokeColor).toBe(
-        resolveThemeRole(theme, 'tertiary', 'emphasis', 'overlay').strokeColor,
-      );
-      expect(visual('loop').strokeColor).toBe(
-        resolveThemeSeries(theme, 0, 'node', 'overlay').strokeColor,
-      );
+      expect(visual('edge').strokeColor).toBe(theme.stroke);
+      expect(visual('loop').strokeColor).toBe(theme.stroke);
       expect(visual('task').fill).not.toBe(visual('start').fill);
       const automatic = visual('task');
       task.appearance = { styleColor: 'series-1' };
@@ -129,14 +125,14 @@ it('keeps a task-only chain in the first family and permits an explicit family',
   expect(new Set(tasks.map((cell) => visual(cell).fill)).size).toBe(1);
   tasks[1].appearance = { styleColor: 'series-4' };
   expect(visual(tasks[1]).fill).toBe(
-    resolveThemeSeries(theme, 3, 'node', 'overlay').fill,
+    resolveThemeSeries(theme, 3, 'node', 'opaque').fill,
   );
   expect(visual(tasks[0]).fill).toBe(
-    resolveThemeSeries(theme, 0, 'node', 'overlay').fill,
+    resolveThemeSeries(theme, 0, 'node', 'opaque').fill,
   );
   const edge = resolveFrameCellAppearance(
     { cell: edges[1], store, frameId: frame.id, theme },
     extensions,
   );
-  expect(edge.styleFamily).toBe('series-4');
+  expect(edge.strokeColor).toBe(theme.stroke);
 });

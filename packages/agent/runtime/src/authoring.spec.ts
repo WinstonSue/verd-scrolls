@@ -17,10 +17,13 @@ import {
   type DocumentFileV1,
 } from '@sue/verd-board-workspace';
 import { readNativeSnapshot } from './node/workspace-lock';
-import { initializePatternWorkspace } from './node/pattern-workspace';
+import { initializePatternWorkspace } from './node/test-workspace-init';
 import { runCli } from './cli';
 import { prepareAuthoringBatch, describeAuthoring } from './authoring';
-import { applyPreparedBatch } from './apply';
+import { applyPreparedBatch as applyBatch } from './apply';
+import { editWorkspaceLease } from './node/authoring-lease';
+import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import type { PreparedBatch } from './types';
 import { runOperations } from './operations';
 import type { AuthoringOperation } from './types';
 import { parseOperations } from './schema';
@@ -39,17 +42,159 @@ function expectDirectionWarnings(
   ).toBe(true);
 }
 const temporary: string[] = [];
+const leases = new Map<string, WorkspaceEditCredential>();
+const applyPreparedBatch = (root: string, plan: PreparedBatch) =>
+  applyBatch(root, plan, leases.get(root));
 async function workspace() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'verd-agent-test-'));
   temporary.push(root);
+  const { credential } = await editWorkspaceLease(root, {
+    type: 'acquire',
+    ownerId: 'authoring-test',
+  });
+  if (!credential) throw new Error('Missing test lease');
+  leases.set(root, credential);
   return root;
 }
 afterEach(async () => {
+  await Promise.all(
+    [...leases].map(([root, credential]) =>
+      editWorkspaceLease(root, { type: 'release', credential }),
+    ),
+  );
+  leases.clear();
   await Promise.all(
     temporary.splice(0).map((p) => fs.rm(p, { recursive: true, force: true })),
   );
 });
 describe('agent patterns and real authoring contracts', () => {
+  it('keeps an acquired credential out of CLI output when a private output file is requested', async () => {
+    const parent = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'verd-cli-credential-'),
+    );
+    temporary.push(parent);
+    const root = path.join(parent, 'workspace');
+    const credentialFile = path.join(parent, 'credential.json');
+    await fs.mkdir(root);
+    const acquired = await runCli([
+      'edit-lock',
+      'acquire',
+      '--workspace',
+      root,
+      '--owner',
+      'cli-test',
+      '--out',
+      credentialFile,
+    ]);
+    try {
+      const saved = JSON.parse(await fs.readFile(credentialFile, 'utf8')) as {
+        credential: WorkspaceEditCredential;
+      };
+      expect(saved.credential.token).toEqual(expect.any(String));
+      expect(acquired.result).toMatchObject({
+        state: { phase: 'active' },
+        credentialFile,
+      });
+      expect(acquired.result).not.toHaveProperty('credential');
+      expect(JSON.stringify(acquired.result)).not.toContain(
+        saved.credential.token,
+      );
+      const expiry = (await editWorkspaceLease(root, { type: 'status' })).state
+        .expiresAt;
+      if (typeof expiry !== 'number') throw new Error('Missing lease deadline');
+      // Advance beyond the acquisition timestamp so an implicit renewal cannot
+      // accidentally have the same millisecond deadline as the original lease.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const operationsPath = path.join(parent, 'operations.json');
+      const planPath = path.join(parent, 'plan.json');
+      await fs.writeFile(
+        operationsPath,
+        JSON.stringify([
+          {
+            type: 'file.create',
+            kind: 'document',
+            id: 'lease-deadline',
+            title: 'Lease deadline',
+            path: 'deadline.verd-doc.json',
+          },
+        ]),
+      );
+      await runCli([
+        'plan',
+        '--workspace',
+        root,
+        '--input',
+        operationsPath,
+        '--out',
+        planPath,
+        '--lease',
+        credentialFile,
+      ]);
+      expect(
+        (await editWorkspaceLease(root, { type: 'status' })).state.expiresAt,
+      ).toBe(expiry);
+      await runCli([
+        'apply',
+        '--workspace',
+        root,
+        '--plan',
+        planPath,
+        '--lease',
+        credentialFile,
+      ]);
+      expect(
+        (await editWorkspaceLease(root, { type: 'status' })).state.expiresAt,
+      ).toBe(expiry);
+      const renewed = await runCli([
+        'edit-lock',
+        'renew',
+        '--workspace',
+        root,
+        '--lease',
+        credentialFile,
+      ]);
+      expect(renewed.result).toMatchObject({ state: { phase: 'active' } });
+      expect(
+        (await editWorkspaceLease(root, { type: 'status' })).state.expiresAt,
+      ).toBeGreaterThan(expiry);
+      expect(
+        (
+          await runCli([
+            'edit-lock',
+            'renew',
+            '--workspace',
+            root,
+            '--lease',
+            credentialFile,
+          ])
+        ).result,
+      ).toMatchObject({ state: { phase: 'active' } });
+    } finally {
+      await runCli([
+        'edit-lock',
+        'release',
+        '--workspace',
+        root,
+        '--lease',
+        credentialFile,
+      ]);
+    }
+    const raw = await runCli([
+      'edit-lock',
+      'acquire',
+      '--workspace',
+      root,
+      '--owner',
+      'machine-caller',
+    ]);
+    const credential = (raw.result as { credential: WorkspaceEditCredential })
+      .credential;
+    try {
+      expect(credential.token).toEqual(expect.any(String));
+    } finally {
+      await editWorkspaceLease(root, { type: 'release', credential });
+    }
+  });
   it('edits legacy canvas files without changing their suffix', async () => {
     const root = await workspace();
     const original = runOperations(

@@ -53,7 +53,7 @@ const seriesTone = (
   context: FrameThemeAppearanceContext,
   level: 'container' | 'node' | 'emphasis' = 'node',
   id = context.cell.id,
-  fillMode: 'overlay' | 'opaque' = 'overlay',
+  fillMode: 'overlay' | 'opaque' = 'opaque',
 ) =>
   frameThemeAppearance(
     { ...context, cell: context.store.cells[id] ?? context.cell },
@@ -63,22 +63,20 @@ const seriesTone = (
   );
 
 export const umlThemeAppearance = (context: FrameThemeAppearanceContext) => {
-  const { cell } = context;
+  const { cell, theme } = context;
   if (cell.kind === 'uml-fragment')
     return {
       ...seriesTone(context, 'container', cell.id, 'opaque'),
       fill: 'none',
     };
   if (cell.cellType === 'edge') {
-    const id = 'cellId' in cell.source ? cell.source.cellId : undefined;
     return {
-      ...(id === undefined
-        ? frameThemeAppearance(context, 'series-1')
-        : seriesTone(context, 'node', id)),
       fill: 'none',
+      strokeColor: theme.stroke,
     };
   }
   const tone = seriesTone(context);
+  if (cell.kind === 'uml-class') return { ...tone, shadow: 'sm' as const };
   return cell.kind === 'uml-participant' &&
     isNodeCell(cell) &&
     (cell.data as UmlParticipantData).actorType === 'actor'

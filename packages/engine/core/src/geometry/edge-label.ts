@@ -34,6 +34,28 @@ const crosses = (a: Point, b: Point, box: RectangleClient) => {
   return false;
 };
 
+const measureEdgeLabel = (text: string): { width: number; height: number } => {
+  const lines = text.split('\n');
+  const maxLineWidth = Math.max(
+    0,
+    ...lines.map((line) =>
+      [...line].reduce(
+        (sum, char) => sum + (char.charCodeAt(0) > 255 ? 14 : 7.8),
+        0,
+      ),
+    ),
+  );
+  const width = Math.max(28, Math.min(220, Math.ceil(maxLineWidth) + 16));
+  const wrappedLines = lines.reduce((sum, line) => {
+    const lineWidth = [...line].reduce(
+      (acc, char) => acc + (char.charCodeAt(0) > 255 ? 14 : 7.8),
+      0,
+    );
+    return sum + Math.max(1, Math.ceil(lineWidth / Math.max(1, width - 16)));
+  }, 0);
+  return { width, height: Math.max(24, wrappedLines * 18 + 8) };
+};
+
 const place = (
   edge: EdgeCell,
   index: number,
@@ -46,33 +68,26 @@ const place = (
   if (custom) return custom;
   const label = edge.labels?.[index];
   const midpoint = polylinePointAt(points, label?.position ?? 0.5);
+  const { width, height } = measureEdgeLabel(label?.text ?? '');
+  const hasManualPoints =
+    'points' in edge.route &&
+    !!edge.route.points?.length &&
+    edge.route.origin !== 'generated';
   if (
     label?.position !== undefined ||
     points.length < 2 ||
     !['auto', 'orthogonal'].includes(edge.route.mode) ||
-    ('points' in edge.route && edge.route.points?.length)
+    hasManualPoints
   )
     return {
       point: midpoint,
       bounds: {
-        x: midpoint[0] - 100,
-        y: midpoint[1] - 26,
-        width: 200,
-        height: 36,
+        x: midpoint[0] - width / 2,
+        y: midpoint[1] - height / 2,
+        width,
+        height,
       },
     };
-  const width = Math.max(
-    48,
-    Math.min(
-      200,
-      16 +
-        [...(label?.text ?? '')].reduce(
-          (sum, char) => sum + (char.charCodeAt(0) > 255 ? 16 : 8),
-          0,
-        ),
-    ),
-  );
-  const height = 36;
   let best: { layout: EdgeLabelLayout; score: number } | undefined;
   for (let at = 1; at < points.length; at++) {
     const start = points[at - 1],

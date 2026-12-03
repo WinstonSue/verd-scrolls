@@ -3,12 +3,13 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { serializeWorkspaceSkill } from '@sue/verd-board-workspace';
-import { initializeWorkspaceProject } from './workspace-init';
+import { initializeWorkspaceProject } from './test-workspace-init';
 import { readWorkspaceProjectContext } from './workspace-project';
 import { readNativeSnapshot } from './workspace-lock';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import { prepareAuthoringBatch } from '../authoring';
 import { applyPreparedBatch } from '../apply';
+import { editWorkspaceLease } from './authoring-lease';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -64,6 +65,10 @@ describe('workspace Skill context and plans', () => {
   });
   it('invalidates old plans on creation, edit and removal, including independent custom Skills', async () => {
     const { root, write } = await setup();
+    const { credential } = await editWorkspaceLease(root, {
+      type: 'acquire',
+      ownerId: 'skill-test',
+    });
     const initial = await readNativeSnapshot(root);
     const operations = [
       {
@@ -78,7 +83,11 @@ describe('workspace Skill context and plans', () => {
     await write(relative, 'First');
     const created = await readNativeSnapshot(root);
     expect(created.version).not.toBe(initial.version);
-    await expect(applyPreparedBatch(root, plan)).rejects.toThrow();
+    await expect(applyPreparedBatch(root, plan, credential)).rejects.toThrow(
+      'VERSION_CONFLICT',
+    );
+    if (credential)
+      await editWorkspaceLease(root, { type: 'release', credential });
     await write(relative, 'Second');
     const edited = await readNativeSnapshot(root);
     expect(edited.version).not.toBe(created.version);

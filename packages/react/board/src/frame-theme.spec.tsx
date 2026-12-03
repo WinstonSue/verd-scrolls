@@ -13,7 +13,7 @@ import {
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import { createTestFramePluginSet } from '../../../../tests/fixtures/plugins/ui';
 import { FrameCanvas, type FrameCanvasController } from './frame-canvas';
-import { frameThemeStyle } from './frame-theme';
+import { frameInteractiveColors, frameThemeStyle } from './frame-theme';
 import { frameTitleStyle } from './frame-title-editor';
 
 (
@@ -195,4 +195,25 @@ it('keeps active and inactive frame titles readable without changing the theme a
   expect(frameThemeStyle(resolveBoardTheme())).toEqual({
     '--board-unmarked-text-color': 'initial',
   });
+});
+
+it('coordinates interactive colors with adaptive themes while preserving legacy defaults', () => {
+  const legacy = frameInteractiveColors(resolveBoardTheme());
+  expect(legacy.stroke).toBe('#6366f1');
+  expect(legacy.controlFill).toBe('#fff');
+  expect(legacy.canvas).toBe('#fff');
+  for (const id of Object.values(ThemeColorMode)) {
+    for (const appearance of ['light', 'dark'] as const) {
+      const theme = resolveBoardTheme({ themeColorMode: id }, appearance);
+      const colors = frameInteractiveColors(theme);
+      expect(colors.controlFill).toBe(theme.surface);
+      expect(colors.canvas).toBe(theme.canvas);
+      expect(
+        colorContrast(colors.stroke, theme.surface),
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        colorContrast(colors.stroke, theme.background),
+      ).toBeGreaterThanOrEqual(3);
+    }
+  }
 });

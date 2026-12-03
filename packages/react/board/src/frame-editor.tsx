@@ -36,7 +36,7 @@ import {
 import { FramePropertyContext } from './frame-property-panel';
 import { FrameEditorProperties } from './frame-editor-properties';
 import { FrameI18nProvider } from './frame-i18n';
-import { FrameThemeContext } from './frame-theme';
+import { FrameThemeContext, frameThemeStyle } from './frame-theme';
 import { FrameMenu } from './frame-menu';
 import {
   createFramePluginSet,
@@ -207,7 +207,11 @@ function Editor<T>(
           <div
             className="frame-editor"
             data-frame-editor
+            data-board-appearance={
+              theme.adaptive ? theme.appearance : undefined
+            }
             data-language={language}
+            style={frameThemeStyle(theme)}
           >
             <div
               role="toolbar"

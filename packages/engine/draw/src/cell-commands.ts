@@ -86,10 +86,31 @@ export const createCardCell = (
   },
   appearance: {
     strokeWidth: 1,
+    shadow: 'sm',
     colorSources: { fill: 'theme', strokeColor: 'theme' },
   },
   content: { label: text, text: createCardText(text) },
 });
+const defaultGeometrySize = (shape: string): [number, number] => {
+  if (shape === 'text') return [180, 48];
+  if (shape === 'actor') return [72, 116];
+  if (
+    [
+      'connector',
+      'or',
+      'summingJunction',
+      'star',
+      'cross',
+      'octagon',
+      'pentagon',
+      'deletion',
+    ].includes(shape)
+  )
+    return [96, 96];
+  if (['diamond', 'decision', 'branchMerge'].includes(shape)) return [160, 96];
+  if (['database', 'store', 'storedData'].includes(shape)) return [132, 92];
+  return [160, 100];
+};
 export const createGeometryCell = (
   id: string,
   shape: string,
@@ -99,7 +120,7 @@ export const createGeometryCell = (
   kind: 'geometry',
   cellType: 'node',
   geometry: {
-    ...gestureBounds(points, shape === 'text' ? [180, 48] : [160, 100]),
+    ...gestureBounds(points, defaultGeometrySize(shape)),
     outline: shape,
   },
   ports: drawCellPorts(),
@@ -107,7 +128,7 @@ export const createGeometryCell = (
     colorSources: { fill: 'theme', strokeColor: 'theme' },
     fill: shape === 'text' ? 'none' : '#fff',
     strokeColor: shape === 'text' ? 'none' : '#64748b',
-    strokeWidth: 2,
+    strokeWidth: 1.5,
   },
   content:
     shape === 'text'

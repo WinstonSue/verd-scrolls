@@ -208,8 +208,11 @@ class UmlNodeUtil extends NodeUtil {
     }
     if (this.kind === 'uml-participant') {
       const b = cell.geometry;
+      const actor =
+        (cell.data as { actorType?: string } | undefined)?.actorType ===
+        'actor';
       return (
-        (point[1] <= b.y + 65 &&
+        (point[1] <= b.y + (actor ? 84 : 65) &&
           super.hitTest(store, cell, point, tolerance)) ||
         (point[1] >= b.y &&
           point[1] <= b.y + b.height &&

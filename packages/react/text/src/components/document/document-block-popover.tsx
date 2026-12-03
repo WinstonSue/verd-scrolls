@@ -163,6 +163,7 @@ export function DocumentBlockPopover({
   onNotice,
   onEditLink,
   selectionAction,
+  onCommentSelection,
   blockAction,
   suspended,
 }: {
@@ -173,6 +174,7 @@ export function DocumentBlockPopover({
   onNotice(message: string): void;
   onEditLink?: () => void;
   selectionAction?: import('../../types/document').DocumentEditorProps['selectionAction'];
+  onCommentSelection?: import('../../types/document').DocumentEditorProps['onCommentSelection'];
   blockAction?: import('../../types/document').DocumentEditorProps['blockAction'];
   suspended?: boolean;
 }) {
@@ -436,8 +438,11 @@ export function DocumentBlockPopover({
     dom.addEventListener('compositionend', compositionEnd);
     shell?.addEventListener('focusout', focusOut);
     document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('pointerup', up);
-    document.addEventListener('pointercancel', up);
+    // Embedded editors stop bubbling pointer events at their canvas boundary.
+    // Observe the gesture ending before that boundary so text selection can
+    // reveal its toolbar without leaking the event to the outer canvas.
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
     document.addEventListener('keydown', escape, true);
     editor.on('selectionUpdate', fromSelection);
     editor.on('update', fromSelection);
@@ -454,8 +459,8 @@ export function DocumentBlockPopover({
       shell?.removeEventListener('focusout', focusOut);
       cancelAnimationFrame(compositionFrame);
       document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('pointerup', up);
-      document.removeEventListener('pointercancel', up);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
       document.removeEventListener('keydown', escape, true);
       editor.off('selectionUpdate', fromSelection);
       editor.off('update', fromSelection);
@@ -833,6 +838,7 @@ export function DocumentBlockPopover({
             zh={zh}
             onEditLink={onEditLink}
             selectionAction={selectionAction}
+            onCommentSelection={onCommentSelection}
             onNotice={onNotice}
             close={closeText}
           />

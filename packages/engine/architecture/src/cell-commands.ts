@@ -30,7 +30,7 @@ export const createArchitectureLayerCell = (
     width: 280,
     height: 104,
     derived: true,
-    outline: 'rectangle',
+    outline: { kind: 'roundRectangle', radius: 12 },
   },
   content: { label: '' },
   ports: architecturePorts(),
@@ -47,11 +47,11 @@ export const createArchitectureModuleCell = (
     x: 0,
     y: 0,
     width: shape === 'box' ? 240 : 160,
-    height: shape === 'box' ? 44 : 88,
+    height: shape === 'box' ? 48 : 88,
     derived: true,
     outline:
       shape === 'box'
-        ? 'roundRectangle'
+        ? { kind: 'roundRectangle', radius: 10 }
         : shape === 'decision'
           ? 'diamond'
           : 'store',

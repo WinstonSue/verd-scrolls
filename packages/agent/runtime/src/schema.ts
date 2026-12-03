@@ -1,5 +1,11 @@
 /** This catalog drives both input validation and describe output. */
 const fields: Record<string, { required: string[]; optional?: string[] }> = {
+  'comment.create': {
+    required: ['fileId', 'anchor', 'body'],
+    optional: ['id'],
+  },
+  'comment.reply': { required: ['fileId', 'commentId', 'body'] },
+  'comment.setStatus': { required: ['fileId', 'commentId', 'status'] },
   'pattern.instantiate': {
     required: ['patternId'],
     optional: ['parameters', 'dir'],
@@ -79,6 +85,7 @@ const fields: Record<string, { required: string[]; optional?: string[] }> = {
   'layout.apply': { required: ['fileId', 'style'], optional: ['ids'] },
 };
 export interface ValueSchema {
+  oneOf?: ValueSchema[];
   type?: string;
   const?: string;
   enum?: string[];
@@ -92,6 +99,54 @@ export interface ValueSchema {
   additionalProperties?: boolean;
 }
 const property = (field: string, operation: string): ValueSchema => {
+  if (field === 'anchor') {
+    const point: ValueSchema = {
+      type: 'object',
+      required: ['blockId', 'offset'],
+      additionalProperties: false,
+      properties: {
+        blockId: { type: 'string', minLength: 1 },
+        offset: { type: 'integer', minimum: 0 },
+      },
+    };
+    return {
+      oneOf: [
+        {
+          type: 'object',
+          required: ['kind'],
+          additionalProperties: false,
+          properties: { kind: { const: 'file' } },
+        },
+        {
+          type: 'object',
+          required: ['kind', 'cellIds'],
+          additionalProperties: false,
+          properties: {
+            kind: { const: 'cells' },
+            cellIds: {
+              type: 'array',
+              minItems: 1,
+              items: { type: 'string', minLength: 1 },
+            },
+          },
+        },
+        {
+          type: 'object',
+          required: ['kind', 'from', 'to', 'quote', 'blockHashes', 'state'],
+          additionalProperties: false,
+          properties: {
+            kind: { const: 'text' },
+            from: point,
+            to: point,
+            quote: { type: 'string', minLength: 1 },
+            originalQuote: { type: 'string' },
+            blockHashes: { type: 'object' },
+            state: { enum: ['attached', 'stale', 'detached'] },
+          },
+        },
+      ],
+    };
+  }
   if (['index', 'deleteCount', 'size'].includes(field))
     return { type: 'integer', minimum: 0 };
   if (field === 'ids')
@@ -132,9 +187,15 @@ const property = (field: string, operation: string): ValueSchema => {
       ),
     };
   if (
-    ['file', 'cell', 'content', 'geometry', 'data', 'appearance'].includes(
-      field,
-    )
+    [
+      'file',
+      'cell',
+      'content',
+      'geometry',
+      'data',
+      'appearance',
+      'anchor',
+    ].includes(field)
   )
     return { type: 'object' };
   const enums: Record<string, string[]> = {
@@ -143,6 +204,7 @@ const property = (field: string, operation: string): ValueSchema => {
     targetKind: ['document', 'frame'],
     axis: ['row', 'column'],
     action: ['insert', 'remove', 'resize'],
+    status: ['open', 'resolved'],
   };
   if (field === 'kind' && operation === 'file.create')
     return {
@@ -170,6 +232,8 @@ const property = (field: string, operation: string): ValueSchema => {
       'sourceId',
       'targetFileId',
       'patternId',
+      'commentId',
+      'body',
     ].includes(field)
       ? { minLength: 1 }
       : {}),
@@ -198,6 +262,18 @@ function validateValue(
   const fail = () => {
     throw new Error('Invalid operation value at ' + pointer);
   };
+  if (schema.oneOf) {
+    const matching = schema.oneOf.filter((candidate) => {
+      try {
+        validateValue(value, candidate, pointer);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (matching.length !== 1) fail();
+    return;
+  }
   const actual = Array.isArray(value)
     ? 'array'
     : value === null

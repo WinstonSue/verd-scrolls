@@ -11,12 +11,31 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { codexHandoffUrl, createLocalCodexRunner } from './local-codex';
 import { prepareLocalOptimization } from './local-optimization';
 import { readNativeSnapshot } from './workspace-lock';
-import { initializeWorkspaceProject } from './workspace-init';
+import { initializeWorkspaceProject } from './test-workspace-init';
+import { editWorkspaceLease } from './authoring-lease';
 
 const fake = vi.hoisted(() => ({
   script: undefined as string | undefined,
   executable: undefined as string | undefined,
+  leaseRelease: undefined as Promise<void> | undefined,
+  leaseReleaseStarted: undefined as (() => void) | undefined,
 }));
+
+vi.mock('./authoring-lease', async (load) => {
+  const leases = await load<typeof import('./authoring-lease')>();
+  return {
+    ...leases,
+    editWorkspaceLease: async (
+      ...args: Parameters<typeof leases.editWorkspaceLease>
+    ) => {
+      if (args[1].type === 'release' && fake.leaseRelease) {
+        fake.leaseReleaseStarted?.();
+        await fake.leaseRelease;
+      }
+      return leases.editWorkspaceLease(...args);
+    },
+  };
+});
 
 vi.mock('node:child_process', async (load) => {
   const actual = await load<typeof import('node:child_process')>();
@@ -67,6 +86,8 @@ let root: string | undefined;
 afterEach(async () => {
   fake.script = undefined;
   fake.executable = undefined;
+  fake.leaseRelease = undefined;
+  fake.leaseReleaseStarted = undefined;
   if (root) await fs.rm(root, { recursive: true, force: true });
   root = undefined;
 });
@@ -136,6 +157,75 @@ it('runs a quick task and writes a prepared change only after approval', async (
     expect(JSON.parse(await fs.readFile(file, 'utf8'))).toMatchObject({
       text: { plainText: 'Reviewed Codex change' },
     });
+  } finally {
+    await runner.close();
+  }
+});
+
+it('holds the editing lease during comment review and atomically applies replies without resolving threads', async () => {
+  const { directory, runner } = await openFixture();
+  const file = createDocumentFile('commented', 'Commented document');
+  file.comments = [
+    {
+      id: 'thread',
+      anchor: { kind: 'file' },
+      status: 'open',
+      messages: [
+        {
+          id: 'message',
+          role: 'user',
+          body: 'Clarify this',
+          createdAt: '2026-12-03T00:00:00.000Z',
+        },
+      ],
+    },
+  ];
+  const source = path.join(directory, 'commented.verd-doc.json');
+  const requestId = randomUUID();
+  try {
+    await fs.writeFile(source, JSON.stringify(file));
+    await runner.request('owner', directory, {
+      type: 'start',
+      requestId,
+      task: {
+        task: 'Apply these comments',
+        target: { fileId: file.id, commentIds: ['thread'] },
+      },
+    });
+    const status = () =>
+      runner.request('owner', directory, { type: 'status', requestId });
+    await expect.poll(status).toMatchObject({ state: 'review' });
+    expect(
+      (await editWorkspaceLease(directory, { type: 'status' })).state.phase,
+    ).toBe('active');
+    expect(JSON.parse(await fs.readFile(source, 'utf8'))).toEqual(file);
+    const state = await status();
+    if (!('transactionId' in state)) throw new Error('Missing reviewed plan');
+    expect(
+      await runner.request('owner', directory, {
+        type: 'apply',
+        requestId,
+        transactionId: state.transactionId,
+      }),
+    ).toMatchObject({ state: 'applied' });
+    expect(JSON.parse(await fs.readFile(source, 'utf8'))).toMatchObject({
+      text: { plainText: 'Reviewed comment change' },
+      comments: [
+        {
+          status: 'open',
+          messages: [
+            { role: 'user' },
+            {
+              role: 'agent',
+              body: 'Updated the content according to this comment.',
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      (await editWorkspaceLease(directory, { type: 'status' })).state.phase,
+    ).toBe('idle');
   } finally {
     await runner.close();
   }
@@ -314,6 +404,60 @@ it('waits for window-level process cleanup before shutting down the host', async
     await releasing;
     expect(closedAfterRelease).toBe(true);
   } finally {
+    await runner.close();
+  }
+});
+
+it('waits for the full window release while its editing lease is still being released', async () => {
+  const { directory, runner } = await openFixture();
+  const file = createDocumentFile('proposal', 'Draft');
+  const requestId = randomUUID();
+  let unblock = () => {};
+  try {
+    await fs.writeFile(
+      path.join(directory, 'proposal.verd-doc.json'),
+      JSON.stringify(file),
+    );
+    await runner.request('window', directory, {
+      type: 'start',
+      requestId,
+      task: { task: 'fixture-edit', target: { fileId: file.id } },
+    });
+    await expect
+      .poll(() =>
+        runner.request('window', directory, { type: 'status', requestId }),
+      )
+      .toMatchObject({ state: 'review' });
+    fake.leaseRelease = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const releaseStarted = new Promise<void>((resolve) => {
+      fake.leaseReleaseStarted = resolve;
+    });
+    let released = false;
+    const releasing = runner.release('window').then(() => {
+      released = true;
+    });
+    await releaseStarted;
+    let closed = false;
+    const closing = runner.close().then(() => {
+      closed = true;
+    });
+    await Promise.resolve();
+    expect(closed).toBe(false);
+    expect(released).toBe(false);
+    expect(
+      (await editWorkspaceLease(directory, { type: 'status' })).state.phase,
+    ).toBe('active');
+    unblock();
+    await closing;
+    expect(released).toBe(true);
+    await releasing;
+    expect(
+      (await editWorkspaceLease(directory, { type: 'status' })).state.phase,
+    ).toBe('idle');
+  } finally {
+    unblock();
     await runner.close();
   }
 });

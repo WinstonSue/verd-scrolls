@@ -28,6 +28,7 @@ export type AgentTarget =
       fileId: string;
       text?: string;
       cellIds?: string[];
+      commentIds?: string[];
       documentContent?: BoardTextNode;
     }
   | Exclude<LocalAgentTarget, { fileId: string }>;
@@ -43,6 +44,42 @@ const text = (locale: Locale, zh: string, en: string) =>
 
 export function knownAgentError(locale: Locale, message: string) {
   const messages: Record<string, [string, string]> = {
+    VERSION_CONFLICT: [
+      '原内容已变化。请重新发起优化。',
+      'The original content changed. Start optimization again.',
+    ],
+    EDIT_LEASE_REQUIRED: [
+      '请先获取工作区编辑锁。',
+      'Acquire the workspace edit lock first.',
+    ],
+    EDIT_LEASE_BUSY: [
+      '另一个 Agent 正在处理此工作区。',
+      'Another Agent is working in this workspace.',
+    ],
+    EDIT_LEASE_STALE: [
+      '编辑权已失效，请重新读取内容并发起任务。',
+      'Editing access expired. Read the current content and start a new task.',
+    ],
+    EDIT_PREPARE_TIMEOUT: [
+      '有窗口未完成保存，请检查输入和保存状态后重试。',
+      'A window did not finish saving. Check editing and save status before retrying.',
+    ],
+    EDIT_UI_UNAVAILABLE: [
+      '有窗口连接中断，请在应用中确认收回编辑权后重试。',
+      'A window is disconnected. Take over editing in the app before retrying.',
+    ],
+    EDIT_UI_BLOCKED: [
+      '当前输入或保存未完成，请完成后重新发起。',
+      'Finish the current input or save before starting again.',
+    ],
+    WORKSPACE_EDIT_LOCKED: [
+      '工作区正由 Agent 编辑，可继续查看或收回编辑权。',
+      'An Agent is editing the workspace. Continue reading or take over editing.',
+    ],
+    COMMENT_SCOPE_VIOLATION: [
+      '建议超出了所选注释的处理范围，请重新生成。',
+      'The proposal exceeded the selected comments. Generate it again.',
+    ],
     AGENT_TOOLS_REQUIRED: [
       '请先在设置中启用或修复 Agent 编写工具。',
       'Enable or repair Agent authoring tools in settings.',
@@ -124,7 +161,7 @@ export function knownAgentError(locale: Locale, message: string) {
 
 // Preview snapshots are untrusted model output. Keep workspace links and use
 // placeholders for remote media, including references inside canvas documents.
-function previewFiles(entries: LocalAgentPreviewFile[]) {
+export function previewFiles(entries: LocalAgentPreviewFile[]) {
   const encoder = new TextEncoder();
   return entries.map(({ path, file }) => ({
     path,
@@ -305,19 +342,61 @@ export function WorkspaceOptimizationDialog({
   };
   const cancel = () =>
     perform(async () => {
+      if (state.state === 'unconfirmed') throw new Error('SAVE_UNCONFIRMED');
       if (
         !saveUnconfirmed &&
         (state.state === 'running' || state.state === 'review')
       ) {
         const started = await run.started.catch(() => undefined);
-        if (started)
-          await client.request(handle, { type: 'cancel', requestId: id });
+        if (started) {
+          const result = await client.request(handle, {
+            type: 'cancel',
+            requestId: id,
+          });
+          if ('state' in result && result.state === 'unconfirmed') {
+            setState(result);
+            throw new Error('SAVE_UNCONFIRMED');
+          }
+        }
       }
+      if ('transactionId' in state)
+        session.discardExternalEdit?.(state.transactionId);
       onClose();
     });
   const confirm = () =>
     perform(async () => {
       const { target } = await run.started;
+      if (
+        'applyMode' in state &&
+        state.applyMode === 'agent' &&
+        'transactionId' in state
+      ) {
+        if (!(await session.flush())) throw new Error('SAVE_FAILED');
+        if (
+          !review ||
+          session.trackExternalEdit?.({
+            transactionId: state.transactionId,
+            label: aiOptimizeLabel(locale),
+            before: review.before,
+            after: review.after,
+          }) === false
+        )
+          throw new Error('TARGET_CHANGED');
+        const result = await client.request(handle, {
+          type: 'apply',
+          requestId: id,
+          transactionId: state.transactionId,
+        });
+        if (!('state' in result)) throw new Error('INVALID_RESULT');
+        setState(result);
+        if (result.state === 'failed' || result.state === 'stale')
+          session.discardExternalEdit?.(state.transactionId);
+        if (result.state === 'applied') {
+          await session.syncFromHost();
+          onClose();
+        }
+        return;
+      }
       const file = review?.after.find(
         (entry) => workspaceFileId(entry.file) === target.fileId,
       )?.file;
@@ -350,9 +429,9 @@ export function WorkspaceOptimizationDialog({
               {t('取消任务', 'Cancel task')}
             </WorkspaceButton>
           )}
-          {state.state === 'review' && (
+          {(state.state === 'review' || state.state === 'unconfirmed') && (
             <>
-              {!saveUnconfirmed && (
+              {!saveUnconfirmed && state.state !== 'unconfirmed' && (
                 <WorkspaceButton disabled={busy} onClick={() => void cancel()}>
                   {t('放弃建议', 'Discard proposal')}
                 </WorkspaceButton>
@@ -362,12 +441,44 @@ export function WorkspaceOptimizationDialog({
                 disabled={busy || !review}
                 onClick={() => void confirm()}
               >
-                {saveUnconfirmed
+                {saveUnconfirmed || state.state === 'unconfirmed'
                   ? t('重试保存', 'Retry save')
                   : t('应用改动', 'Apply changes')}
               </WorkspaceButton>
             </>
           )}
+          {(state.state === 'running' ||
+            state.state === 'review' ||
+            state.state === 'unconfirmed') &&
+            session.getState().contentLocked &&
+            session.takeOverEditing && (
+              <WorkspaceButton
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    if (
+                      !window.confirm(
+                        t(
+                          '收回编辑权并恢复已开始的提交？未应用的建议将失效。',
+                          'Take over editing and recover any started transaction? Unapplied proposals will expire.',
+                        ),
+                      )
+                    )
+                      return;
+                    await session.takeOverEditing!();
+                    await client.request(handle, {
+                      type: 'cancel',
+                      requestId: id,
+                    });
+                    if ('transactionId' in state)
+                      session.discardExternalEdit?.(state.transactionId);
+                    onClose();
+                  })
+                }
+              >
+                {t('收回编辑权', 'Take over editing')}
+              </WorkspaceButton>
+            )}
         </>
       }
     >
@@ -420,26 +531,27 @@ export function WorkspaceOptimizationDialog({
       {'answer' in state && state.answer && (
         <p className="workspace-agent-answer">{state.answer}</p>
       )}
-      {state.state === 'review' && review && (
-        <div className="workspace-agent-versions">
-          {(['before', 'after'] as const).map((side) => (
-            <section key={side}>
-              <h3>
-                {side === 'before'
-                  ? t('修改前', 'Before')
-                  : t('修改后', 'After')}
-              </h3>
-              <ContentVersionPreview
-                session={session}
-                files={previewFiles(review[side])}
-                versionId={id + '-' + side}
-                fileId={fileId}
-                locale={locale}
-              />
-            </section>
-          ))}
-        </div>
-      )}
+      {(state.state === 'review' || state.state === 'unconfirmed') &&
+        review && (
+          <div className="workspace-agent-versions">
+            {(['before', 'after'] as const).map((side) => (
+              <section key={side}>
+                <h3>
+                  {side === 'before'
+                    ? t('修改前', 'Before')
+                    : t('修改后', 'After')}
+                </h3>
+                <ContentVersionPreview
+                  session={session}
+                  files={previewFiles(review[side])}
+                  versionId={id + '-' + side}
+                  fileId={fileId}
+                  locale={locale}
+                />
+              </section>
+            ))}
+          </div>
+        )}
     </VmDialog>
   );
 }

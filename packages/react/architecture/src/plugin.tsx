@@ -45,6 +45,7 @@ export const createArchitectureUIPlugin = (): FrameUIPlugin => ({
   cells: {
     'architecture-layer': {
       background: true,
+      defaultTextAlignment: 'left',
       edgeKind: 'architecture-edge',
     },
     'architecture-module': {
@@ -257,6 +258,23 @@ export const createArchitectureUIPlugin = (): FrameUIPlugin => ({
         if (!isNodeCell(cell))
           return { status: 'rejected', code: 'missing-module' };
         const template = createArchitectureModuleCell(cell.id, args.shape);
+        const previousShape = (cell.data as ArchitectureModuleData | undefined)
+          ?.shape;
+        const previousTemplate = previousShape
+          ? createArchitectureModuleCell(cell.id, previousShape)
+          : undefined;
+        const matchesPreviousDefault =
+          previousTemplate &&
+          cell.geometry.width === previousTemplate.geometry.width &&
+          cell.geometry.height === previousTemplate.geometry.height;
+        const nextWidth = matchesPreviousDefault
+          ? template.geometry.width
+          : cell.geometry.width;
+        const nextHeight = matchesPreviousDefault
+          ? template.geometry.height
+          : args.shape === 'box'
+            ? cell.geometry.height
+            : Math.max(cell.geometry.height, template.geometry.height);
         return c.runOperations([
           {
             type: 'replace_cell',
@@ -264,6 +282,8 @@ export const createArchitectureUIPlugin = (): FrameUIPlugin => ({
               ...cell,
               geometry: {
                 ...cell.geometry,
+                width: nextWidth,
+                height: nextHeight,
                 outline: template.geometry.outline,
               },
               data: { ...(cell.data as object), shape: args.shape },

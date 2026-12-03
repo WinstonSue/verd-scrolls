@@ -126,6 +126,13 @@ function reduceCrossings(rows: Vertex[][]) {
   return best;
 }
 
+const pairGap = (left: Vertex, right: Vertex, nodeSep: number) =>
+  left.real && right.real
+    ? nodeSep
+    : left.real || right.real
+      ? Math.max(28, Math.round(nodeSep * 0.5))
+      : Math.max(24, Math.min(32, Math.round(nodeSep * 0.35)));
+
 /** Project desired centers onto the minimum-gap constraints using isotonic regression. */
 function alignRow(row: Vertex[], forward: boolean, nodeSep: number) {
   const offsets: number[] = [];
@@ -134,7 +141,9 @@ function alignRow(row: Vertex[], forward: boolean, nodeSep: number) {
   for (let i = 0; i < row.length; i++) {
     const node = row[i];
     offsets[i] = i
-      ? offsets[i - 1] + (row[i - 1].width + node.width) / 2 + nodeSep
+      ? offsets[i - 1] +
+        (row[i - 1].width + node.width) / 2 +
+        pairGap(row[i - 1], node, nodeSep)
       : 0;
     const neighbors = forward ? node.before : node.after;
     const weight = Math.max(1, neighbors.length);
@@ -231,11 +240,16 @@ export function graphArrangementPositions(
   for (const row of rows) {
     const width =
       row.reduce((sum, node) => sum + node.width, 0) +
-      Math.max(0, row.length - 1) * nodeSep;
+      row
+        .slice(1)
+        .reduce((sum, node, i) => sum + pairGap(row[i], node, nodeSep), 0);
     let cursor = -width / 2;
-    for (const node of row) {
+    for (let i = 0; i < row.length; i++) {
+      const node = row[i];
       node.center = cursor + node.width / 2;
-      cursor += node.width + nodeSep;
+      cursor +=
+        node.width +
+        (i + 1 < row.length ? pairGap(node, row[i + 1], nodeSep) : 0);
     }
   }
   for (let pass = 0; pass < 4; pass++) {

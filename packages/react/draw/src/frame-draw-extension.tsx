@@ -90,13 +90,25 @@ export const frameDrawExtensions: FrameRenderExtension[] = [
     kind: 'image',
     render: ({ cell, geometry }) =>
       isNodeCell(cell) && geometry ? (
-        <image
-          href={(cell.data as { url: string })?.url}
-          x={geometry.x}
-          y={geometry.y}
-          width={geometry.width}
-          height={geometry.height}
-        />
+        <g>
+          <image
+            href={(cell.data as { url: string })?.url}
+            x={geometry.x}
+            y={geometry.y}
+            width={geometry.width}
+            height={geometry.height}
+          />
+          <rect
+            data-frame-node-outline
+            x={geometry.x}
+            y={geometry.y}
+            width={geometry.width}
+            height={geometry.height}
+            fill="none"
+            stroke="none"
+            pointerEvents="none"
+          />
+        </g>
       ) : null,
   },
   {
@@ -179,10 +191,11 @@ const RoughShape = memo(function RoughShape({
         { ...cell, appearance: { ...cell.appearance, fill } },
         geometry,
         stroke,
-      ).map((path, index) => (
+      ).map(({ divider, ...path }, index) => (
         <path
           key={index}
           {...path}
+          data-frame-interaction-ignore={divider ? '' : undefined}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

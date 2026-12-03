@@ -7,11 +7,11 @@
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 4px;
-  border: 1px solid var(--board-border, #cbd5e1);
+  border: 1px solid var(--board-border, var(--vm-border, #cbd5e1));
   border-radius: 8px;
   background: var(--board-bg, var(--vm-background, #fff));
   color: var(--board-text, var(--vm-foreground, #0f172a));
-  box-shadow: 0 4px 16px #0002;
+  box-shadow: var(--vm-shadow-menu, 0 4px 16px rgb(15 23 42 / 14%));
   font:
     13px/1.4 system-ui,
     sans-serif;
@@ -39,11 +39,11 @@
   button:hover,
   button[aria-pressed='true'],
   button[aria-expanded='true'] {
-    background: var(--board-hover, #eef2ff);
-    color: var(--board-primary, #6366f1);
+    background: var(--board-hover, var(--vm-fill-hover, #eef2ff));
+    color: var(--board-primary, var(--vm-primary, #6366f1));
   }
   :focus-visible {
-    outline: 2px solid var(--board-primary, #6366f1);
+    outline: 2px solid var(--board-primary, var(--vm-focus, #6366f1));
     outline-offset: -2px;
   }
   &__panel {
@@ -53,7 +53,7 @@
     width: 240px;
     max-width: calc(100vw - 34px);
     padding: 6px;
-    border-top: 1px solid var(--board-border, #cbd5e1);
+    border-top: 1px solid var(--board-border, var(--vm-border, #cbd5e1));
     box-sizing: border-box;
   }
   .cascading-menu-trigger,
@@ -69,7 +69,7 @@
   input {
     min-width: 0;
     height: 28px;
-    border: 1px solid var(--board-border, #cbd5e1);
+    border: 1px solid var(--board-border, var(--vm-border, #cbd5e1));
     border-radius: 4px;
     background: var(--board-bg, var(--vm-background, #fff));
     color: inherit;

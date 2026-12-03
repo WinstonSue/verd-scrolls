@@ -17,6 +17,8 @@ export interface DagLayoutOptions {
   direction?: DagLayoutDirection;
   nodeSep?: number;
   rankSep?: number;
+  /** Cross-axis alignment within and across ranks. Defaults to centered barycenter alignment. */
+  align?: 'center' | 'start';
 }
 
 export interface DagLayoutResult {
@@ -27,6 +29,99 @@ export interface DagLayoutResult {
 
 const DEFAULT_NODE_SEP = 48;
 const DEFAULT_RANK_SEP = 96;
+
+/** Minimize edge crossings via forward/backward barycenter sweeps with deterministic ties. */
+const orderDagRanks = (
+  orderedRanks: readonly number[],
+  ranks: Map<number, string[]>,
+  incoming: Map<string, string[]>,
+  outgoing: Map<string, string[]>,
+) => {
+  const indexOf = () => {
+    const map = new Map<string, number>();
+    for (const r of orderedRanks) {
+      ranks.get(r)!.forEach((id, idx) => map.set(id, idx));
+    }
+    return map;
+  };
+  const sweep = (forward: boolean) => {
+    const seq = forward ? orderedRanks : [...orderedRanks].reverse();
+    for (const rankValue of seq) {
+      const column = ranks.get(rankValue)!;
+      if (column.length < 2) continue;
+      const positions = indexOf();
+      const score = new Map<string, number>();
+      for (const id of column) {
+        const neighbors = (forward ? incoming.get(id) : outgoing.get(id)) ?? [];
+        const indices = neighbors
+          .map((neighbor) => positions.get(neighbor))
+          .filter((value): value is number => value !== undefined);
+        score.set(
+          id,
+          indices.length
+            ? indices.reduce((sum, value) => sum + value, 0) / indices.length
+            : (positions.get(id) ?? 0),
+        );
+      }
+      column.sort(
+        (a, b) => score.get(a)! - score.get(b)! || a.localeCompare(b),
+      );
+    }
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    sweep(true);
+    sweep(false);
+  }
+};
+
+/** Project desired cross-axis centers onto minimum-gap constraints via isotonic regression. */
+const alignDagColumn = (
+  column: readonly string[],
+  centers: Map<string, number>,
+  neighborsOf: (id: string) => readonly string[],
+  minorSizeOf: (id: string) => number,
+  nodeSep: number,
+) => {
+  const offsets: number[] = [];
+  const groups: { start: number; end: number; sum: number; weight: number }[] =
+    [];
+  for (let i = 0; i < column.length; i++) {
+    const id = column[i];
+    offsets[i] = i
+      ? offsets[i - 1] +
+        (minorSizeOf(column[i - 1]) + minorSizeOf(id)) / 2 +
+        nodeSep
+      : 0;
+    const neighborCenters = neighborsOf(id)
+      .map((neighbor) => centers.get(neighbor))
+      .filter((value): value is number => value !== undefined);
+    const weight = Math.max(1, neighborCenters.length);
+    const desired = neighborCenters.length
+      ? neighborCenters.reduce((sum, value) => sum + value, 0) / weight
+      : (centers.get(id) ?? 0);
+    groups.push({
+      start: i,
+      end: i,
+      sum: (desired - offsets[i]) * weight,
+      weight,
+    });
+    while (groups.length > 1) {
+      const right = groups[groups.length - 1];
+      const left = groups[groups.length - 2];
+      if (left.sum / left.weight <= right.sum / right.weight) break;
+      left.end = right.end;
+      left.sum += right.sum;
+      left.weight += right.weight;
+      groups.pop();
+    }
+  }
+  for (const group of groups) {
+    const base = group.sum / group.weight;
+    for (let i = group.start; i <= group.end; i++) {
+      centers.set(column[i], base + offsets[i]);
+    }
+  }
+};
 
 const longestPathRanks = (
   nodes: readonly DagLayoutNode[],
@@ -80,7 +175,11 @@ export const layoutDag = (
   const direction = options.direction ?? 'LR';
   const nodeSep = options.nodeSep ?? DEFAULT_NODE_SEP;
   const rankSep = options.rankSep ?? DEFAULT_RANK_SEP;
-  const { ids, rank } = longestPathRanks(nodes, edges);
+  const align = options.align ?? 'center';
+  const { ids, rank, incoming, outgoing } = longestPathRanks(nodes, edges);
+  if (!ids.length) {
+    return { positions: {}, width: 0, height: 0 };
+  }
   const sizeById = new Map(nodes.map((node) => [node.id, node]));
   const ranks = new Map<number, string[]>();
   ids.forEach((id) => {
@@ -93,62 +192,98 @@ export const layoutDag = (
   orderedRanks.forEach((value) => {
     ranks.get(value)!.sort((a, b) => a.localeCompare(b));
   });
+  orderDagRanks(orderedRanks, ranks, incoming, outgoing);
+
+  const isHorizontal = direction === 'LR' || direction === 'RL';
+  const minorSizeOf = (id: string) => {
+    const node = sizeById.get(id);
+    return isHorizontal ? (node?.height ?? 72) : (node?.width ?? 160);
+  };
+  const majorSizeOf = (id: string) => {
+    const node = sizeById.get(id);
+    return isHorizontal ? (node?.width ?? 160) : (node?.height ?? 72);
+  };
+
+  const centers = new Map<string, number>();
+  for (const rankValue of orderedRanks) {
+    const column = ranks.get(rankValue)!;
+    const span =
+      column.reduce((sum, id) => sum + minorSizeOf(id), 0) +
+      Math.max(0, column.length - 1) * nodeSep;
+    let cursor = align === 'center' ? -span / 2 : 0;
+    for (const id of column) {
+      const size = minorSizeOf(id);
+      centers.set(id, cursor + size / 2);
+      cursor += size + nodeSep;
+    }
+  }
+
+  if (align === 'center') {
+    for (let pass = 0; pass < 3; pass++) {
+      for (const rankValue of orderedRanks) {
+        alignDagColumn(
+          ranks.get(rankValue)!,
+          centers,
+          (id) => incoming.get(id) ?? [],
+          minorSizeOf,
+          nodeSep,
+        );
+      }
+      for (const rankValue of [...orderedRanks].reverse()) {
+        alignDagColumn(
+          ranks.get(rankValue)!,
+          centers,
+          (id) => outgoing.get(id) ?? [],
+          minorSizeOf,
+          nodeSep,
+        );
+      }
+    }
+  }
 
   const positions: Record<string, Point> = {};
-  let maxWidth = 0;
-  let maxHeight = 0;
   let major = 0;
 
   orderedRanks.forEach((rankValue) => {
     const column = ranks.get(rankValue)!;
-    let cursor = 0;
+    const rankExtent = Math.max(...column.map(majorSizeOf));
     column.forEach((id) => {
       const node = sizeById.get(id);
       const width = node?.width ?? 160;
       const height = node?.height ?? 72;
-      const minor = cursor;
-      let x = major;
+      const minor = Math.round(centers.get(id)! - minorSizeOf(id) / 2);
+      const majorOffset =
+        align === 'center' ? Math.round((rankExtent - majorSizeOf(id)) / 2) : 0;
+      let x = major + majorOffset;
       let y = minor;
       if (direction === 'TB') {
         x = minor;
-        y = major;
+        y = major + majorOffset;
       } else if (direction === 'RL') {
-        x = -major - width;
+        x = -(major + majorOffset) - width;
         y = minor;
       } else if (direction === 'BT') {
         x = minor;
-        y = -major - height;
+        y = -(major + majorOffset) - height;
       }
       positions[id] = [x, y];
-      cursor +=
-        (direction === 'LR' || direction === 'RL' ? height : width) + nodeSep;
-      maxWidth = Math.max(maxWidth, x + width);
-      maxHeight = Math.max(maxHeight, y + height);
     });
-    major +=
-      Math.max(
-        ...column.map((id) => {
-          const node = sizeById.get(id)!;
-          return direction === 'LR' || direction === 'RL'
-            ? node.width
-            : node.height;
-        }),
-      ) + rankSep;
+    major += rankExtent + rankSep;
   });
 
-  if (ids.length && (direction === 'RL' || direction === 'BT')) {
-    const minX = Math.min(...Object.values(positions).map((point) => point[0]));
-    const minY = Math.min(...Object.values(positions).map((point) => point[1]));
-    Object.keys(positions).forEach((id) => {
+  const minX = Math.min(...ids.map((id) => positions[id][0]));
+  const minY = Math.min(...ids.map((id) => positions[id][1]));
+  if (minX !== 0 || minY !== 0) {
+    ids.forEach((id) => {
       positions[id] = [positions[id][0] - minX, positions[id][1] - minY];
     });
-    maxWidth = Math.max(
-      ...ids.map((id) => positions[id][0] + sizeById.get(id)!.width),
-    );
-    maxHeight = Math.max(
-      ...ids.map((id) => positions[id][1] + sizeById.get(id)!.height),
-    );
   }
+  const maxWidth = Math.max(
+    ...ids.map((id) => positions[id][0] + (sizeById.get(id)?.width ?? 160)),
+  );
+  const maxHeight = Math.max(
+    ...ids.map((id) => positions[id][1] + (sizeById.get(id)?.height ?? 72)),
+  );
 
   return { positions, width: maxWidth, height: maxHeight };
 };

@@ -6,6 +6,7 @@ import type {
   FrameCanvasController,
   FrameCanvasViewState,
 } from '@sue/board-react';
+import { FrameTooltip } from './toolbar/frame-tooltip';
 
 type StructuralViewState = Omit<
   FrameCanvasViewState,
@@ -65,9 +66,11 @@ export const useFrameStructuralViewState = (store: FrameViewStateStore) =>
 export function FrameZoomControls({
   viewStateStore,
   controller,
+  language = 'zh',
 }: {
   viewStateStore: FrameViewStateStore;
   controller: RefObject<FrameCanvasController | null>;
+  language?: 'zh' | 'en';
 }) {
   useActionSource(controller.current?.actionSource);
   const zoom = useSyncExternalStore(
@@ -75,31 +78,59 @@ export function FrameZoomControls({
     viewStateStore.getZoom,
     viewStateStore.getZoom,
   );
+  const zh = language === 'zh';
   return (
     <>
-      <button
-        data-testid="canvas-zoom-out"
-        aria-label="Zoom out"
-        disabled={
-          !controller.current?.getActionState('canvas.view.zoom-out').enabled
-        }
-        onClick={() =>
-          controller.current?.executeAction('canvas.view.zoom-out')
-        }
-      >
-        <Minus strokeWidth={1.75} size={16} aria-hidden="true" />
-      </button>
-      <span data-testid="canvas-zoom-label">{Math.round(zoom * 100)}%</span>
-      <button
-        data-testid="canvas-zoom-in"
-        aria-label="Zoom in"
-        disabled={
-          !controller.current?.getActionState('canvas.view.zoom-in').enabled
-        }
-        onClick={() => controller.current?.executeAction('canvas.view.zoom-in')}
-      >
-        <Plus strokeWidth={1.75} size={16} aria-hidden="true" />
-      </button>
+      <FrameTooltip content={zh ? '缩小' : 'Zoom out'}>
+        <button
+          type="button"
+          data-testid="canvas-zoom-out"
+          aria-label="Zoom out"
+          disabled={
+            !controller.current?.getActionState('canvas.view.zoom-out').enabled
+          }
+          onClick={() =>
+            controller.current?.executeAction('canvas.view.zoom-out')
+          }
+        >
+          <Minus strokeWidth={1.75} size={15} aria-hidden="true" />
+        </button>
+      </FrameTooltip>
+      <FrameTooltip content={zh ? '重置缩放 (100%)' : 'Reset zoom (100%)'}>
+        <button
+          type="button"
+          className="frame-status-bar__zoom"
+          data-testid="canvas-zoom-label"
+          aria-label={zh ? '重置缩放为 100%' : 'Reset zoom to 100%'}
+          disabled={
+            !controller.current?.getActionState('canvas.view.set-zoom', {
+              zoom: 1,
+            }).enabled
+          }
+          onClick={() =>
+            controller.current?.executeAction('canvas.view.set-zoom', {
+              zoom: 1,
+            })
+          }
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+      </FrameTooltip>
+      <FrameTooltip content={zh ? '放大' : 'Zoom in'}>
+        <button
+          type="button"
+          data-testid="canvas-zoom-in"
+          aria-label="Zoom in"
+          disabled={
+            !controller.current?.getActionState('canvas.view.zoom-in').enabled
+          }
+          onClick={() =>
+            controller.current?.executeAction('canvas.view.zoom-in')
+          }
+        >
+          <Plus strokeWidth={1.75} size={15} aria-hidden="true" />
+        </button>
+      </FrameTooltip>
     </>
   );
 }

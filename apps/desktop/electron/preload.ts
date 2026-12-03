@@ -308,6 +308,8 @@ if (process.isMainFrame)
       listWorkspaceHistory: () => ipcRenderer.invoke('workspace-host:history'),
       readSnapshot: (handle: unknown) =>
         ipcRenderer.invoke('workspace-host:snapshot', handle),
+      editLock: (handle: unknown, request: unknown) =>
+        ipcRenderer.invoke('workspace-host:edit-lock', handle, request),
       initializeAgent: (handle: unknown) =>
         ipcRenderer.invoke('workspace-host:initialize-agent', handle),
       readFile: (handle: unknown, path: string) =>

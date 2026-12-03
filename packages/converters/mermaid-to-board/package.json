@@ -1,6 +1,6 @@
 {
   "name": "@sue/board-mermaid-to-board",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Mermaid to VerdBoard diagrams",
   "main": "./dist/index.cjs",
   "types": "./src/index.ts",

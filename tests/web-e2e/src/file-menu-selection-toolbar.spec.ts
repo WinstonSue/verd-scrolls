@@ -1,4 +1,5 @@
 import { openActiveFile } from './app-actions';
+import { cellBodyPoint } from '../../helpers/port-controls';
 import { selectSetting } from '../../helpers/settings-controls';
 import { test, expect } from './service-fixture';
 import { readFileSync } from 'node:fs';
@@ -47,6 +48,13 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   });
   await expect(menu).toBeVisible();
   const node = canvas.locator('[data-cell-id="shape-request"]');
+  const clickNodeBody = async (options?: {
+    button?: 'right';
+    clickCount?: number;
+  }) => {
+    const point = await cellBodyPoint(node);
+    await page.mouse.click(point.x, point.y, options);
+  };
   await node.click();
   await expect(menu).toHaveCount(0);
   await row.click({ button: 'right' });
@@ -54,7 +62,7 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(`verd://file/${encodeURIComponent(file.frame.id)}`);
-  await node.dblclick();
+  await clickNodeBody({ clickCount: 2 });
   const editor = node.locator('.ProseMirror');
   await expect(editor).toBeFocused();
   const toolbar = page.getByRole('toolbar', {
@@ -152,8 +160,11 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   await expect(toolbar).toHaveCount(0);
   await editor.press('Escape');
   const edge = canvas.locator('[data-cell-id="arrow-1"]');
-  await edge.locator('[data-edge-label]').first().dblclick();
-  const edgeEditor = edge.locator('.ProseMirror');
+  const edgeLabel = edge.locator('[data-edge-label="0"]');
+  await edgeLabel.click();
+  await edgeLabel.dblclick({ position: { x: 4, y: 4 } });
+  const edgeEditor = edge.locator('[data-edge-label-editor="0"] .ProseMirror');
+  await expect(edgeEditor).toBeFocused();
   await edgeEditor.press('ControlOrMeta+a');
   await edgeEditor.press('ControlOrMeta+k');
   await linkDialog
@@ -170,7 +181,7 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   await expect(edge.locator('a')).toHaveCount(0);
 
   const process = canvas.locator('[data-cell-id="shape-process"]');
-  await node.click();
+  await clickNodeBody();
   await process.click({ modifiers: ['Shift'] });
   await page.getByRole('button', { name: '编辑链接', exact: true }).click();
   await expect(linkDialog.getByLabel('搜索工作区或输入网址')).toHaveAttribute(
@@ -195,8 +206,8 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
     'href',
     'https://example.com',
   );
-  await node.click();
-  await node.click({ button: 'right' });
+  await clickNodeBody();
+  await clickNodeBody({ button: 'right' });
   const selectionActions = page.getByRole('menu', {
     name: /^(画布编辑|Canvas editing)$/,
     exact: true,
@@ -231,7 +242,7 @@ test('file menus dismiss across canvas capture, copy stable links and selection 
   await selectSetting(page.getByTestId('settings-appearance'), 'dark');
   await selectSetting(page.getByTestId('settings-language'), 'en');
   await page.getByTestId('my-back').click();
-  await node.dblclick();
+  await clickNodeBody({ clickCount: 2 });
   await editor.press('ControlOrMeta+a');
   await expect(
     toolbar.getByRole('button', { name: 'More text formatting', exact: true }),

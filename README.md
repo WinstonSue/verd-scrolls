@@ -69,6 +69,10 @@ export function App() {
 
 ## Agent 与文档维护
 
+文档选中文字、画布选中元素后可添加注释，也支持整份文件的讨论。注释可回复、解决和重新打开；Agent 按所选注释修改并回复处理说明，应用后由人验收解决。外部 Agent 修改前必须通过 `verd edit-lock acquire` 获取整个工作区的编辑锁，并按需续期、完成后释放。锁定期间用户可继续阅读，也可明确收回编辑权。
+
+Documents and canvases support anchored comment threads, replies and resolve/reopen actions. Agents can read and address comments while leaving them open for human review. External writes require a workspace edit lease; users can keep reading or explicitly take over editing.
+
 在 Desktop 和本机 Web 点击机器人「发起 Agent」，直接在当前工作区打开 Codex 草稿，带上文件、文件夹或选区上下文。文档、选中文字、画布节点和右侧「排列」提供星星「AI 优化」。点击后直接生成建议，在 VerdBoard 内查看前后对比并确认应用。CLI 配置和浏览器交接方式见桌面安装与使用指南。
 
 Start Agent opens a Codex draft for the current workspace, including the focused file, folder, or selection. Use AI Optimize in documents, text selections, the canvas node menu, or the Arrange inspector. VerdBoard shows the proposal before you apply it. See the desktop guide for CLI setup and browser handoff.

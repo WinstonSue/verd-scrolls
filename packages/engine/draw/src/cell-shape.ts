@@ -15,6 +15,8 @@ export interface CellShapePath {
   strokeWidth: number;
   fill?: string;
   strokeDasharray?: string;
+  /** Internal structural lines that should not glow on hover/selection. */
+  divider?: boolean;
 }
 const generator = rough.generator();
 const seedFor = (id: string) => {
@@ -34,28 +36,55 @@ export const drawCellShapePaths = (
   const data = cell.data as GeometryCellData | undefined;
   const parts = shape.parts?.(geometry) ?? [{ d: shape.path(geometry) }];
   const style = cell.appearance?.strokeStyle;
+  const roughness = data?.roughness ?? 0;
+  const fillStyle = data?.fillStyle ?? 'solid';
+  const strokeWidth = cell.appearance?.strokeWidth ?? 2;
+  const dashFor = (partDash?: string) =>
+    partDash ??
+    (style === 'dashed' ? '8 4' : style === 'dotted' ? '2 4' : undefined);
+  if (roughness === 0 && fillStyle === 'solid') {
+    return parts.flatMap((part, index) => {
+      const partFill =
+        part.fill === 'none' ? 'none' : (cell.appearance?.fill ?? '#fff');
+      const dash =
+        stroke !== 'none' ? dashFor(part.strokeDasharray) : undefined;
+      const divider = index > 0 && part.fill === 'none';
+      const result: CellShapePath[] = [];
+      if (partFill !== 'none')
+        result.push({
+          d: part.d,
+          stroke: 'none',
+          strokeWidth: 0,
+          fill: partFill,
+        });
+      if (stroke !== 'none' || partFill === 'none')
+        result.push({
+          d: part.d,
+          stroke,
+          strokeWidth,
+          fill: 'none',
+          strokeDasharray: dash,
+          divider,
+        });
+      return result;
+    });
+  }
   return parts.flatMap((part, index) => {
     const drawable = generator.path(part.d, {
-      roughness: data?.roughness ?? 0,
+      roughness,
       seed: seedFor(cell.id) + index,
       stroke,
-      strokeWidth: cell.appearance?.strokeWidth ?? 2,
+      strokeWidth,
       fill:
         part.fill === 'none' ? undefined : (cell.appearance?.fill ?? '#fff'),
-      fillStyle: data?.fillStyle ?? 'solid',
+      fillStyle,
       preserveVertices: true,
     });
     return generator.toPaths(drawable).map((path) => ({
       ...path,
       strokeDasharray:
-        path.stroke !== 'none'
-          ? (part.strokeDasharray ??
-            (style === 'dashed'
-              ? '8 4'
-              : style === 'dotted'
-                ? '2 4'
-                : undefined))
-          : undefined,
+        path.stroke !== 'none' ? dashFor(part.strokeDasharray) : undefined,
+      divider: index > 0 && part.fill === 'none',
     }));
   });
 };

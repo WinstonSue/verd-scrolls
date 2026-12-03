@@ -8,6 +8,7 @@ import {
   createFsWorkspaceHost,
   stageBuiltinWorkspace,
   readNativeSnapshot,
+  editWorkspaceLease,
 } from '@sue/verd-board-agent/node';
 import { createBuiltinWorkspaceUpdater } from './builtin-workspace-update';
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -117,6 +118,9 @@ it.each(['project', 'agent-patterns'] as const)(
     const next = await updater.update(handle, info.releaseId, {
       backupParent: path.dirname(target),
     });
+    expect(
+      (await editWorkspaceLease(target, { type: 'status' })).state.phase,
+    ).toBe('idle');
     expect(next.key).not.toBe(handle.key);
     expect(await fs.readFile(path.join(target, skill), 'utf8')).toBe(
       skillSource,
@@ -228,22 +232,70 @@ it('rejects a pending authoring plan even when resetting to identical native con
   const { applyPreparedBatch } =
     await import('../../../packages/agent/runtime/src/apply');
   const { target, handle, updater } = await setup();
-  const plan = await prepareAuthoringBatch(await readNativeSnapshot(target), [
+  const originalLease = await editWorkspaceLease(target, {
+    type: 'acquire',
+    ownerId: 'before-reset',
+  });
+  const before = await readNativeSnapshot(target);
+  const operations = [
     {
-      type: 'file.create',
-      kind: 'document',
+      type: 'file.create' as const,
+      kind: 'document' as const,
       id: 'pending-document',
       title: 'Pending',
       path: 'pending.verd-doc.json',
     },
-  ]);
+  ];
+  const plan = await prepareAuthoringBatch(before, operations);
+  expect(plan.editLease?.leaseId).toBe(originalLease.state.leaseId);
+  await editWorkspaceLease(target, {
+    type: 'release',
+    credential: originalLease.credential!,
+  });
   const info = (await updater.info(handle))!;
   await updater.update(handle, info.releaseId, {
     backupParent: path.dirname(target),
   });
-  await expect(applyPreparedBatch(target, plan)).rejects.toThrow(
-    'VERSION_CONFLICT',
-  );
+  const currentLease = await editWorkspaceLease(target, {
+    type: 'acquire',
+    ownerId: 'after-reset',
+  });
+  try {
+    const after = await readNativeSnapshot(target);
+    expect(after.entries.map(({ path, source }) => [path, source])).toEqual(
+      before.entries.map(({ path, source }) => [path, source]),
+    );
+    expect(after.resourceId ?? null).toBe(before.resourceId ?? null);
+    expect(after.version).not.toBe(before.version);
+    expect(currentLease.state.workspaceGeneration).not.toBe(
+      originalLease.state.workspaceGeneration,
+    );
+    await expect(
+      applyPreparedBatch(target, plan, currentLease.credential),
+    ).rejects.toThrow('EDIT_LEASE_STALE');
+    // Current ownership does not make a snapshot from the replaced generation valid.
+    const staleSnapshotPlan = await prepareAuthoringBatch(before, operations);
+    expect(staleSnapshotPlan.editLease?.leaseId).toBe(
+      currentLease.state.leaseId,
+    );
+    expect(staleSnapshotPlan.workspaceVersion).toBe(before.version);
+    await expect(
+      applyPreparedBatch(target, staleSnapshotPlan, currentLease.credential),
+    ).rejects.toThrow('VERSION_CONFLICT');
+    expect(
+      (await readNativeSnapshot(target)).entries.some(
+        ({ path }) => path === 'pending.verd-doc.json',
+      ),
+    ).toBe(false);
+    await expect(
+      fs.access(path.join(target, 'pending.verd-doc.json')),
+    ).rejects.toThrow();
+  } finally {
+    await editWorkspaceLease(target, {
+      type: 'release',
+      credential: currentLease.credential!,
+    });
+  }
 });
 
 it('finishes recovery of an already published new directory without removing the backup', async () => {

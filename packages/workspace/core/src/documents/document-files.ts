@@ -5,7 +5,10 @@ import {
 import {
   Alignment,
   isBoardTextDocumentShape,
+  isCommentThreads,
+  remapCommentThreads,
   type BoardTextDocument,
+  type CommentThread,
 } from '@sue/board-common';
 import type { CellId } from '@sue/board-core';
 import { isFrameFileV2, type FrameFileV2 } from '../frames/frame-files';
@@ -19,6 +22,7 @@ export type { ContentProperties } from './content-properties';
  * `text.id` in step.
  */
 export interface DocumentFileV1 {
+  comments?: CommentThread[];
   properties?: ContentProperties;
   format: 'verd-document';
   version: 1;
@@ -36,6 +40,8 @@ export const isDocumentFileV1 = (value: unknown): value is DocumentFileV1 => {
   return (
     candidate.format === 'verd-document' &&
     candidate.version === 1 &&
+    (candidate.comments === undefined ||
+      isCommentThreads(candidate.comments)) &&
     (candidate.properties === undefined ||
       isContentProperties(candidate.properties)) &&
     typeof candidate.id === 'string' &&
@@ -62,6 +68,8 @@ export const documentFileDiagnostic = (value: unknown): string | null => {
   };
   if (candidate.format !== 'verd-document')
     return `Unsupported format: ${String(candidate.format ?? 'missing')}`;
+  if (candidate.comments !== undefined && !isCommentThreads(candidate.comments))
+    return 'Document comments are malformed';
   if (
     candidate.properties !== undefined &&
     !isContentProperties(candidate.properties)
@@ -121,7 +129,14 @@ export const duplicateDocumentFile = (
 ): DocumentFileV1 => {
   const clone = JSON.parse(JSON.stringify(file)) as DocumentFileV1;
   const id = createId();
-  return { ...clone, id, text: { ...clone.text, id } };
+  return {
+    ...clone,
+    id,
+    text: { ...clone.text, id },
+    ...(clone.comments
+      ? { comments: remapCommentThreads(clone.comments, new Map(), createId) }
+      : {}),
+  };
 };
 
 /**

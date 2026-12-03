@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createActionRegistry, type ActionDefinition } from '@sue/board-common';
 import { ActionScope, useActionState, type ActionScopeValue } from './scope';
-import { matchesActionShortcut } from './shortcuts';
+import { formatActionShortcut, matchesActionShortcut } from './shortcuts';
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -529,4 +529,44 @@ it('routes declared root navigation shortcuts from body and input while respecti
   await key(outside, 'f', { ctrlKey: true, shiftKey: true });
   outside.remove();
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+it('sorts enabled palette actions first, skips disabled actions on arrow navigation, localizes categories, and formats Mac keys', async () => {
+  const enabledRun = vi.fn();
+  const disabledRun = vi.fn();
+  const source = registry(
+    action('a-disabled', disabledRun, {
+      category: 'canvas',
+      getState: () => ({ enabled: false, reason: 'locked' }),
+    }),
+    action('b-enabled', enabledRun, {
+      category: 'canvas',
+      shortcuts: [{ key: 'Backspace', mod: true }],
+    }),
+  );
+  const { host } = await mount(
+    <ActionScope registry={source} language="zh">
+      <button>Canvas</button>
+    </ActionScope>,
+  );
+  const trigger = host.querySelector('button')!;
+  trigger.focus();
+  await key(trigger, 'p', { ctrlKey: true, shiftKey: true });
+  const options = [
+    ...host.querySelectorAll<HTMLButtonElement>('dialog [role="option"]'),
+  ];
+  expect(options.map((item) => item.dataset['actionId'])).toEqual([
+    'b-enabled',
+    'a-disabled',
+  ]);
+  expect(options[0].textContent).toContain('画布');
+  const input = host.querySelector<HTMLInputElement>('dialog input')!;
+  await key(input, 'ArrowDown');
+  // Skips disabled action and wraps back to the only enabled action.
+  expect(options[0].getAttribute('aria-selected')).toBe('true');
+  expect(formatActionShortcut({ key: 'Backspace', mod: true }, 'mac')).toBe(
+    '⌘⌫',
+  );
+  expect(formatActionShortcut({ key: 'Enter', mod: true }, 'mac')).toBe('⌘↩');
+  expect(formatActionShortcut({ key: 'Escape' }, 'mac')).toBe('⎋');
 });

@@ -113,23 +113,24 @@ export const mindSummaryGeometry = (
     middle = (first + last) / 2;
   const point = (along: number, cross: number): Point =>
     horizontal ? [along, cross] : [cross, along];
-  const cap = Math.min(8, Math.abs(near - far) / 4);
+  const cap = Math.min(10, Math.abs(near - far) / 3);
   const startPoint = point(axis - direction * cap, first),
-    endPoint = point(axis - direction * cap, last);
-  const bracket = [
-    startPoint,
-    point(axis, first),
-    point(axis, middle - cap),
-    point(axis + direction * cap, middle),
-    point(axis, middle + cap),
-    point(axis, last),
-    endPoint,
-  ];
+    endPoint = point(axis - direction * cap, last),
+    tip = point(axis + direction * cap, middle);
+  const upperCtrl = point(axis, first),
+    midUpperCtrl = point(axis, middle),
+    lowerCtrl = point(axis, last);
   const terminal = horizontal
     ? point(near, target.y + target.height / 2)
     : point(near, target.x + target.width / 2);
+  const fmt = (p: Point) => `${p[0]} ${p[1]}`;
+  const brace = [
+    `M${fmt(startPoint)}`,
+    `C${fmt(upperCtrl)} ${fmt(midUpperCtrl)} ${fmt(tip)}`,
+    `C${fmt(midUpperCtrl)} ${fmt(lowerCtrl)} ${fmt(endPoint)}`,
+  ].join(' ');
   return {
-    path: `${polylinePath(bracket)} ${polylinePath([point(axis + direction * cap, middle), terminal])}`,
+    path: `${brace} ${polylinePath([tip, terminal])}`,
     start: startPoint,
     end: endPoint,
     siblings,

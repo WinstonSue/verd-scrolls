@@ -11,6 +11,8 @@ import { InlineMath, BlockMath } from '@tiptap/extension-mathematics';
 import { DocumentFolding } from '../components/document/document-rich-content';
 import { DocumentSearchHighlight } from '../components/document/document-search-highlight';
 import { StableBlocks } from './stable-blocks';
+import { DocumentComments } from '../components/document/document-comments';
+import type { CommentThread } from '@sue/board-common';
 import { DocumentTableSelection } from '../components/document/document-table';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Heading } from '@tiptap/extension-heading';
@@ -105,6 +107,7 @@ export const lineExtensions = [
 ];
 
 export interface DocumentExtensionOptions {
+  comments?(): readonly CommentThread[];
   /**
    * Local TipTap undo/redo. Workspaces pass a central history adapter and
    * turn this off; standalone consumers keep it on.
@@ -121,6 +124,7 @@ export interface DocumentExtensionOptions {
 }
 
 export const createDocumentExtensions = ({
+  comments,
   history = true,
   placeholder,
   placeholderContext,
@@ -179,6 +183,7 @@ export const createDocumentExtensions = ({
   DocumentFrameReference,
   DocumentExcerpt,
   StableBlocks,
+  DocumentComments.configure({ comments: comments ?? (() => []) }),
   Placeholder.configure({
     includeChildren: true,
     placeholder: ({ node, pos, editor }) => {

@@ -150,10 +150,6 @@ export const createArchitecturePlugin = (): CellPlugin => {
                 placed.cells[op.cell.id] = op.cell;
             const containers = padding.map((op) => {
               const layer = op.cell;
-              const old = layoutArchitectureCells(
-                context.store,
-                context.frameId,
-              ).get(layer.id)!;
               const projected = layoutArchitectureCells(
                 {
                   ...placed,
@@ -174,8 +170,6 @@ export const createArchitecturePlugin = (): CellPlugin => {
                   geometry: {
                     ...projected,
                     derived: false,
-                    width: Math.max(old.width, projected.width),
-                    height: Math.max(old.height, projected.height),
                   },
                 },
               };
@@ -238,6 +232,23 @@ export const createArchitecturePlugin = (): CellPlugin => {
           const source = store.cells[sourceId],
             target = store.cells[targetId];
           if (!isNodeCell(source) || !isNodeCell(target)) return;
+          const sg = geometry?.get(sourceId) ?? source.geometry,
+            tg = geometry?.get(targetId) ?? target.geometry;
+          if (
+            source.kind === 'architecture-layer' &&
+            target.kind === 'architecture-layer'
+          ) {
+            if (
+              Math.max(sg.y, tg.y) <
+              Math.min(sg.y + sg.height, tg.y + tg.height)
+            )
+              return sg.x + sg.width / 2 <= tg.x + tg.width / 2
+                ? { source: 'right', target: 'left' }
+                : { source: 'left', target: 'right' };
+            return sg.y < tg.y
+              ? { source: 'bottom', target: 'top' }
+              : { source: 'top', target: 'bottom' };
+          }
           const layers = Object.values(store.cells).filter(
             (cell): cell is import('@sue/board-core').NodeCell =>
               isNodeCell(cell) && cell.kind === 'architecture-layer',
@@ -249,8 +260,6 @@ export const createArchitecturePlugin = (): CellPlugin => {
           const a = owner(sourceId),
             b = owner(targetId);
           if (!a || !b) return;
-          const sg = geometry?.get(sourceId) ?? source.geometry,
-            tg = geometry?.get(targetId) ?? target.geometry;
           if (a.id === b.id)
             return sg.x + sg.width / 2 <= tg.x + tg.width / 2
               ? { source: 'right', target: 'left' }

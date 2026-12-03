@@ -54,6 +54,10 @@ import {
   markdownPasteTransaction,
 } from './document-markdown-paste';
 import { DocumentBlockPopover } from './document-block-popover';
+import {
+  documentCommentsForState,
+  syncDocumentComments,
+} from './document-comments';
 import { LinkEditorHost, requestDocumentLink } from '../../link-editor-host';
 import './document-editor.scss';
 import '../../styles/content.scss';
@@ -87,6 +91,8 @@ let changeSeq = 0;
 const nextChangeId = () => `doc-change-${++changeSeq}`;
 
 export const DocumentEditor: React.FC<DocumentEditorProps> = ({
+  comments,
+  onCommentSelection,
   value,
   locale = 'zh',
   referenceChoices,
@@ -122,6 +128,8 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
     insertion?: { to: number; revision: unknown };
   } | null>(null);
   const readonlyRef = useRef(readonly);
+  const commentsRef = useRef(comments);
+  commentsRef.current = comments;
   readonlyRef.current = readonly;
   const linkHost = useContext(LinkEditorHost);
   const editLinkRef = useRef<(() => void) | undefined>(undefined);
@@ -188,6 +196,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
   const extensions = useMemo(
     () =>
       createDocumentExtensions({
+        comments: () => commentsRef.current ?? [],
         history: localHistory,
         placeholderContext: () => placeholderContext.current,
         folding,
@@ -396,6 +405,9 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
         : 'input');
     const selectionAfter = selectionOf(editor_);
     const change = {
+      ...(commentsRef.current !== undefined
+        ? { comments: documentCommentsForState(editor_.state) }
+        : {}),
       value: newText,
       changeId: nextChangeId(),
       source,
@@ -449,6 +461,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
         tr.setMeta('preventUpdate', true);
         tr.setMeta('addToHistory', false);
         tr.setMeta(RESTORE_META, true);
+        tr.setMeta(syncDocumentComments, commentsRef.current ?? []);
         const max = tr.doc.content.size;
         const from = Math.max(
           0,
@@ -811,6 +824,14 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
 
   editorInstance.current = editor;
   useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(
+      editor.state.tr
+        .setMeta(syncDocumentComments, comments ?? [])
+        .setMeta('addToHistory', false),
+    );
+  }, [comments, editor]);
+  useEffect(() => {
     if (editor && !editor.isDestroyed)
       editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
   }, [editor, hasReferences, locale, placeholder]);
@@ -1048,6 +1069,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
               onNotice={setBlockNotice}
               onEditLink={editLinkRef.current}
               selectionAction={selectionAction}
+              onCommentSelection={onCommentSelection}
               blockAction={blockAction}
               suspended={
                 selectionLinkOpen || !!insertPopup || !!webEdit || !!mathEdit

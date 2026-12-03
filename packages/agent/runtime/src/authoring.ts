@@ -27,6 +27,10 @@ import { frameFileFor } from '@sue/verd-board-workspace';
 import { digest, type NativeSnapshot } from './node/workspace-lock';
 import { parseOperations, authoringOperationSchema } from './schema';
 import { runOperations } from './operations';
+import {
+  authoringLeaseBinding,
+  editWorkspaceLease,
+} from './node/authoring-lease';
 import type {
   PreparedBatch,
   AuthoringOperation,
@@ -206,7 +210,10 @@ export async function prepareAuthoringBatch(
       throw new Error('Path occupied by an unreadable native file');
   const prepared: Omit<PreparedBatch, 'integrity'> = {
     format: 'verd-authoring-plan',
-    version: 1,
+    version: 2,
+    editLease: authoringLeaseBinding(
+      (await editWorkspaceLease(snapshot.root, { type: 'status' })).state,
+    ),
     transactionId: randomUUID(),
     workspaceVersion: snapshot.version,
     resourceId: snapshot.resourceId ?? null,

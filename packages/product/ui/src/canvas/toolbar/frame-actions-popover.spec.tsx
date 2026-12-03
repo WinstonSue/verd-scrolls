@@ -1,5 +1,10 @@
 import { createActionRegistry, type ActionResult } from '@sue/board-common';
-import { createCellStore, createFrameCell } from '@sue/board-core';
+import {
+  createCellStore,
+  createFrameCell,
+  createFrameReferenceCell,
+  createDocumentReferenceCell,
+} from '@sue/board-core';
 import type { FrameCanvasController } from '@sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,6 +29,10 @@ async function mount(
   language: 'zh' | 'en' = 'en',
   empty = false,
   onAgentSelection?: (fileId: string, cellIds: string[]) => void,
+  comments?: {
+    onSelect(fileId: string, ids: string[]): void;
+    reference: 'canvas' | 'document';
+  },
 ) {
   const store = createCellStore(createFrameCell('root'));
   store.cells['a'] = {
@@ -32,6 +41,21 @@ async function mount(
     cellType: 'node',
     geometry: { x: 0, y: 0, width: 100, height: 50 },
   };
+  if (comments)
+    store.cells['a'] =
+      comments.reference === 'canvas'
+        ? createFrameReferenceCell('a', 'source', {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 50,
+          })
+        : createDocumentReferenceCell('a', 'source', {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 50,
+          });
   const selection = { focus: ['root'], ids: empty ? [] : ['a'] };
   const runtime = {
     store,
@@ -95,6 +119,7 @@ async function mount(
           onClose={onClose}
           onFailure={onFailure}
           onAgentSelection={onAgentSelection}
+          onCommentSelection={comments?.onSelect}
         />
       </I18nProvider>,
     ),
@@ -185,3 +210,23 @@ it('passes only the current canvas selection to Codex', async () => {
   await act(async () => command.click());
   expect(onAgentSelection).toHaveBeenCalledTimes(1);
 });
+
+it.each(['canvas', 'document'] as const)(
+  'separates a %s reference shell from its source-file comment target',
+  async (reference) => {
+    const onSelect = vi.fn();
+    const test = await mount('zh', false, undefined, { onSelect, reference });
+    const shell = test.menu.querySelector<HTMLButtonElement>(
+      '[data-action-id="comment"]',
+    )!;
+    const source = test.menu.querySelector<HTMLButtonElement>(
+      '[data-action-id="comment-source"]',
+    )!;
+    expect(shell.textContent).toContain('注释引用外壳');
+    expect(source.textContent).toContain('注释源文件');
+    await act(async () => shell.click());
+    expect(onSelect).toHaveBeenLastCalledWith('root', ['a']);
+    await act(async () => source.click());
+    expect(onSelect).toHaveBeenLastCalledWith('source', []);
+  },
+);

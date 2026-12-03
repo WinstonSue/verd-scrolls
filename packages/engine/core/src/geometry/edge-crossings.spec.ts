@@ -5,6 +5,7 @@ import {
   type CrossingRoute,
 } from './edge-crossings';
 import { edgeDisplayGeometry } from './edge-display';
+import { facingSides } from './side';
 
 describe('connector crossing display', () => {
   const routes: CrossingRoute[] = [
@@ -134,5 +135,31 @@ describe('connector crossing display', () => {
       [100, 100],
       [200, 100],
     ]);
+  });
+  it('arches crossing jump bridges consistently regardless of travel direction', () => {
+    const leftToRight = decoratedPolylinePath(
+      [
+        [0, 50],
+        [100, 50],
+      ],
+      [{ point: [50, 50], radius: 6 }],
+    );
+    const rightToLeft = decoratedPolylinePath(
+      [
+        [100, 50],
+        [0, 50],
+      ],
+      [{ point: [50, 50], radius: 6 }],
+    );
+    expect(leftToRight).toContain('A6 6 0 0 1');
+    expect(rightToLeft).toContain('A6 6 0 0 0');
+  });
+  it('chooses vertical facing sides for wide horizontally-overlapping stacked nodes', () => {
+    expect(
+      facingSides(
+        { x: 0, y: 0, width: 240, height: 48 },
+        { x: 90, y: 80, width: 240, height: 48 },
+      ),
+    ).toEqual({ sourceSide: 'bottom', targetSide: 'top' });
   });
 });

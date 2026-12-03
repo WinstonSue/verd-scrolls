@@ -27,7 +27,7 @@ export function edgeDecorationSafetyBounds(
   strokeWidth = 2,
   radius = 6,
 ): RectangleClient[] {
-  const gap = (routing.visualGap ?? 12) + strokeWidth / 2;
+  const gap = 4 + strokeWidth / 2;
   const ids = new Set<string>();
   for (const p of points.slice(1, -1)) {
     const distance = gap + radius;
@@ -226,7 +226,15 @@ export function decoratedPolylinePath(
       if (radius < 1) return;
       const before = towards(jump.point, start, radius),
         after = towards(jump.point, end, radius);
-      path += ` L${before.join(' ')} A${radius} ${radius} 0 0 1 ${after.join(' ')}`;
+      const horizontal = Math.abs(direction[0]) >= Math.abs(direction[1]);
+      const sweep = horizontal
+        ? direction[0] >= 0
+          ? 1
+          : 0
+        : direction[1] >= 0
+          ? 0
+          : 1;
+      path += ` L${before.join(' ')} A${radius} ${radius} 0 0 ${sweep} ${after.join(' ')}`;
     });
     path += ` L${end.join(' ')}`;
     if (corners[at])

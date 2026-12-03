@@ -6,6 +6,7 @@ import {
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createWorkspaceEditClientBindings } from './workspace-edit-clients';
 import {
   decodeServiceValue,
   encodeServiceValue,
@@ -16,6 +17,8 @@ import {
   type ServiceValue,
   type LocalAgentRequest,
   type LocalAgentResponse,
+  type WorkspaceEditLockRequest,
+  type CommitRequest,
 } from '@sue/verd-board-workspace';
 
 export interface WorkspaceServiceTransportOptions {
@@ -84,6 +87,9 @@ export function createWorkspaceServiceTransport(
   let stopping = false;
   const clients = new Map<string, Client>();
   const refs = new Map<string, number>();
+  const editClients = createWorkspaceEditClientBindings();
+  const editScope = (client: Client, key: string) =>
+    JSON.stringify([client.token, key]);
   const pending = new Set<Promise<unknown>>();
   const emit = (client: Client, message: unknown) => {
     for (const stream of client.streams)
@@ -103,6 +109,7 @@ export function createWorkspaceServiceTransport(
     const lease = client.handles.get(key);
     if (!lease) return;
     client.handles.delete(key);
+    editClients.forget(editScope(client, key));
     await options.localAgent?.release(lease.agentScope);
     lease.unsubscribe();
     const count = (refs.get(lease.actual.key) ?? 1) - 1;
@@ -170,6 +177,15 @@ export function createWorkspaceServiceTransport(
       if (!lease) throw new Error('Unknown workspace handle');
       original = lease.actual;
       args[0] = original;
+      const scope = editScope(client, wireKey!);
+      if (request.method === 'editLock') {
+        const input = args[1] as WorkspaceEditLockRequest;
+        const editLock = methods.editLock;
+        if (!editLock) throw new Error('EDIT_LOCK_UNSUPPORTED');
+        return editClients.edit(scope, input, () => editLock(original!, input));
+      }
+      if (request.method === 'commit')
+        editClients.assertCommit(scope, args[1] as CommitRequest);
       if (request.method === 'closeWorkspace') {
         await release(client, wireKey!);
         return;

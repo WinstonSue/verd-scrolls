@@ -209,9 +209,77 @@ test('optimizes a selection in a standalone Markdown window', async () => {
       .getByRole('button', { name: 'AI 优化', exact: true })
       .click();
     const review = standalone.getByTestId('workspace-ai-optimization');
-    await expect(
-      review.getByText('Codex read Target', { exact: true }),
-    ).toBeVisible();
+    try {
+      await expect(review).toBeVisible();
+      await expect
+        .poll(
+          async () => ({
+            reviewText: await review.innerText(),
+            exactAnswerVisible: await review
+              .getByText('Codex read Target', { exact: true })
+              .isVisible(),
+            alerts: await review.getByRole('alert').allTextContents(),
+          }),
+          {
+            message:
+              'Standalone optimization must return the exact selected-word answer',
+          },
+        )
+        .toMatchObject({ exactAnswerVisible: true, alerts: [] });
+      await expect(
+        review.getByText('Codex read Target', { exact: true }),
+      ).toBeVisible();
+    } catch (cause) {
+      const reviewText = await review
+        .innerText({ timeout: 1000 })
+        .catch(() => 'missing optimization dialog');
+      const publicEditorState = await standalone
+        .evaluate(() => {
+          const selection = getSelection();
+          const editor = document.querySelector(
+            '[data-testid="external-file-editor"] .tiptap',
+          );
+          const toolbar = document.querySelector(
+            '[role="toolbar"][aria-label="文字格式"]',
+          );
+          const host = toolbar?.closest('.document-block-popover-host');
+          return {
+            selection: selection
+              ? {
+                  text: selection.toString(),
+                  anchorOffset: selection.anchorOffset,
+                  focusOffset: selection.focusOffset,
+                  collapsed: selection.isCollapsed,
+                }
+              : null,
+            editor: {
+              text: editor?.textContent,
+              contenteditable: editor?.getAttribute('contenteditable'),
+              focused: editor?.contains(document.activeElement) ?? false,
+            },
+            toolbar: {
+              present: !!toolbar,
+              positioned: host?.hasAttribute('data-positioned') ?? false,
+              inert: host?.hasAttribute('inert') ?? false,
+              ariaHidden: host?.getAttribute('aria-hidden'),
+            },
+          };
+        })
+        .catch((error: unknown) => ({ unavailable: String(error) }));
+      await test.info().attach('standalone-optimization-public-state', {
+        body: JSON.stringify({ reviewText, publicEditorState }, null, 2),
+        contentType: 'application/json',
+      });
+      const screenshot = await standalone
+        .screenshot({ fullPage: true, timeout: 5000 })
+        .catch(() => undefined);
+      if (screenshot)
+        await test.info().attach('standalone-optimization-failure', {
+          body: screenshot,
+          contentType: 'image/png',
+        });
+      throw cause;
+    }
     await review.getByRole('button', { name: '应用改动', exact: true }).click();
     await expect(review).toBeHidden();
     await expect(readFile(source, 'utf8')).resolves.toBe(

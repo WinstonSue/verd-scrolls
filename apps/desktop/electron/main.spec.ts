@@ -62,6 +62,7 @@ const mocks = vi.hoisted(() => {
     assertWritable: vi.fn(),
     workspaces: new Map<string, { root: string }>(),
     commit: vi.fn(),
+    editLock: vi.fn(),
     resolveConflict: vi.fn(),
     closeWorkspace: vi.fn(),
     subscribe: vi.fn(),
@@ -178,6 +179,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ canceled: true, filePaths: [] });
   mocks.manager.listHistory.mockResolvedValue([]);
+  mocks.host.editLock.mockResolvedValue({ state: { phase: 'idle', fence: 0 } });
 });
 afterEach(() => {
   Object.defineProperty(process, 'platform', originalPlatform);
@@ -625,6 +627,57 @@ it('rejects workspace IPC from an external child frame', async () => {
     ),
   ).rejects.toThrow('Untrusted IPC frame');
   expect(mocks.host.readSnapshot).not.toHaveBeenCalled();
+});
+
+it('binds edit IPC identities to the sender and issued workspace handle', async () => {
+  await import('./main');
+  await vi.waitFor(() => expect(mocks.order).toContain('load'));
+  const event = {
+    sender: mocks.window.webContents,
+    senderFrame: mocks.window.webContents.mainFrame,
+  };
+  const first = { key: 'first', name: 'First' };
+  const second = { key: 'second', name: 'Second' };
+  mocks.manager.open.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+  const open = mocks.handlers.get('workspace-host:open')!;
+  await open(event, { default: true });
+  await open(event, { path: '/second' });
+  const edit = mocks.handlers.get('workspace-host:edit-lock')!;
+  await edit(event, first, { type: 'register', clientId: 'first-client' });
+  await expect(
+    edit(event, second, { type: 'heartbeat', clientId: 'first-client' }),
+  ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+  await expect(
+    edit(event, second, { type: 'register', clientId: 'first-client' }),
+  ).rejects.toThrow('EDIT_UI_ID_IN_USE');
+  await expect(
+    edit(event, first, { type: 'acquire', ownerId: 'renderer' }),
+  ).rejects.toThrow('EDIT_UI_CREDENTIAL_OPERATION_FORBIDDEN');
+  await edit(event, first, { type: 'heartbeat', clientId: 'first-client' });
+  const commit = mocks.handlers.get('workspace-host:commit')!;
+  await expect(
+    commit(event, second, {
+      transactionId: 'foreign',
+      editLease: { clientId: 'first-client' },
+    }),
+  ).rejects.toThrow('EDIT_UI_NOT_REGISTERED');
+  await expect(
+    commit(event, first, {
+      transactionId: 'bearer',
+      editLease: {
+        credential: { leaseId: 'external', token: 'private', fence: 1 },
+      },
+    }),
+  ).rejects.toThrow('EDIT_UI_CREDENTIAL_OPERATION_FORBIDDEN');
+  expect(mocks.host.commit).not.toHaveBeenCalled();
+  await commit(event, first, {
+    transactionId: 'drain',
+    editLease: { clientId: 'first-client' },
+  });
+  expect(mocks.host.commit).toHaveBeenCalledWith(first, {
+    transactionId: 'drain',
+    editLease: { clientId: 'first-client' },
+  });
 });
 
 it('opens only ordinary workspace files through the trusted resource IPC', async () => {

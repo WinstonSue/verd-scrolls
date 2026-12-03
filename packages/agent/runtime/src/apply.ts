@@ -7,19 +7,26 @@ import {
   type CommitRequest,
   type CommitReceipt,
   type WorkspaceHost,
+  type WorkspaceEditCredential,
 } from '@sue/verd-board-workspace';
 import { createFsWorkspaceHost } from './node/workspace-host-fs';
 import { readNativeSnapshot, withWorkspaceLock } from './node/workspace-lock';
 import { migrateWorkspaceMetadataUnlocked } from './node/workspace-metadata';
 import { planIntegrity } from './authoring';
 import type { PreparedBatch } from './types';
+import { checkedAuthoringLease } from './node/authoring-lease';
+import { assertWorkspaceEditAccessUnlocked } from '@sue/verd-board-file-workspace';
 
 /** Replays the same frozen bytes and transaction identity, never a newly generated plan. */
-export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
+export async function applyPreparedBatch(
+  root: string,
+  plan: PreparedBatch,
+  credential?: WorkspaceEditCredential,
+) {
   root = path.resolve(root);
   if (
     plan.format !== 'verd-authoring-plan' ||
-    plan.version !== 1 ||
+    ![1, 2].includes(plan.version) ||
     plan.integrity !== planIntegrity(plan) ||
     !/^[a-zA-Z0-9-]+$/.test(plan.transactionId)
   )
@@ -35,7 +42,18 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
   );
   const readRecordedReceipt = () =>
     fs.readFile(receiptPath, 'utf8').then(
-      (s) => JSON.parse(s) as CommitReceipt,
+      (s) => {
+        const receipt = JSON.parse(s) as CommitReceipt;
+        if (
+          receipt.outcome === 'applied' &&
+          receipt.authoringPlanIntegrity &&
+          receipt.authoringPlanIntegrity !== plan.integrity
+        )
+          throw new Error(
+            'INVALID_PLAN: transaction belongs to another prepared batch',
+          );
+        return receipt;
+      },
       (error) => {
         if (error.code === 'ENOENT') return null;
         throw error;
@@ -43,7 +61,15 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
     );
   let recorded = await readRecordedReceipt();
   if (recorded?.outcome === 'applied') return recorded;
-  await withWorkspaceLock(root, () => migrateWorkspaceMetadataUnlocked(root));
+  if (plan.version !== 2 || !plan.editLease)
+    throw new Error(
+      'EDIT_LEASE_REQUIRED: legacy or unbound plans must be prepared again under a lease',
+    );
+  await checkedAuthoringLease(root, credential, plan.editLease);
+  await withWorkspaceLock(root, async () => {
+    await assertWorkspaceEditAccessUnlocked(root, { credential }, 'agent');
+    await migrateWorkspaceMetadataUnlocked(root);
+  });
   recorded = await readRecordedReceipt();
   if (recorded?.outcome === 'applied') return recorded;
   if (
@@ -61,13 +87,14 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
         () => false,
       )
   ) {
-    const recovering = createFsWorkspaceHost({ defaultRoot: () => root });
+    const recovering = createFsWorkspaceHost({
+      defaultRoot: () => root,
+      editActor: 'agent',
+      editLease: () => credential,
+    });
     const handle = await recovering.openWorkspace({ path: root, create: true });
     if (handle) await recovering.closeWorkspace(handle);
-    const confirmed = await fs.readFile(receiptPath, 'utf8').then(
-      (s) => JSON.parse(s) as CommitReceipt,
-      () => null,
-    );
+    const confirmed = await readRecordedReceipt();
     if (confirmed?.outcome === 'applied') return confirmed;
   }
   const snapshot = await readNativeSnapshot(root);
@@ -101,6 +128,8 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
   const host = createFsWorkspaceHost({
     defaultRoot: () => root,
     pickDirectory: async () => root,
+    editActor: 'agent',
+    editLease: () => credential,
   });
   const handle = await host.openWorkspace({ path: root, create: true });
   if (!handle) throw new Error('Workspace could not be opened');
@@ -112,6 +141,8 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
       transactionId: plan.transactionId,
       expectedWorkspaceVersion: plan.workspaceVersion,
       expectedAgentResourceId: plan.resourceId ?? null,
+      authoringPlanIntegrity: plan.integrity,
+      editLease: { credential },
     });
     // A reviewed batch must not fall through to autosave's per-path recovery.
     if (receipt.outcome !== 'applied')
@@ -138,9 +169,11 @@ export async function applyPreparedBatch(root: string, plan: PreparedBatch) {
       throw new Error(
         receipt?.reason === 'version-conflict'
           ? 'VERSION_CONFLICT: inspect and prepare again'
-          : receipt?.reason && receipt.reason !== 'io-error'
-            ? 'VALIDATION_FAILED: ' + receipt.reason
-            : 'COMMIT_UNCONFIRMED: retry this exact plan to confirm the transaction',
+          : receipt?.reason === 'edit-locked'
+            ? 'EDIT_LEASE_STALE: ' + (receipt.path ?? 'editing lease changed')
+            : receipt?.reason && receipt.reason !== 'io-error'
+              ? 'VALIDATION_FAILED: ' + receipt.reason
+              : 'COMMIT_UNCONFIRMED: retry this exact plan to confirm the transaction',
       );
     return (
       receipt ?? {

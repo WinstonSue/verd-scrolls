@@ -53,7 +53,10 @@ export abstract class MindNodeUtil extends NodeUtil {
     cell: Cell,
     mount: FrameMount,
   ): CellCapabilities {
-    return { ...super.capabilities(store, cell, mount), resize: false };
+    return {
+      ...super.capabilities(store, cell, mount),
+      resize: false,
+    };
   }
   override resize(): import('@sue/board-core').CellOperation[] {
     return [];
@@ -259,8 +262,8 @@ const layoutGaps = (origin: CellLayoutNode, parent?: { layout?: string }) => {
     origin.layout ||
     MindLayoutType.right) as MindLayoutType;
   const root = !parent;
-  const main = root ? BASE * 12 : BASE * 3;
-  const second = root ? BASE * 12 : BASE * 8.5;
+  const main = root ? BASE * 12 : BASE * 4;
+  const second = root ? BASE * 12 : BASE * 11;
   if (isIndentedLayout(layout))
     return { horizontal: BASE * 6, vertical: BASE * 3.5 };
   if (!isHorizontalLayout(layout))

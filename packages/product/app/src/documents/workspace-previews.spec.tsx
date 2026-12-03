@@ -1,4 +1,5 @@
 import React, { act } from 'react';
+import type { TextCommentAnchor } from '@sue/board-common';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -21,6 +22,7 @@ import {
 } from './workspace-previews';
 
 let controller: DocumentEditorController | null = null;
+let commentSelection: ((anchor: TextCommentAnchor) => void) | undefined;
 vi.mock('@sue/verd-board-ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sue/verd-board-ui')>();
   return {
@@ -29,15 +31,18 @@ vi.mock('@sue/verd-board-ui', async (importOriginal) => {
     CanvasPreview: () => <div data-native-canvas />,
     DocumentEditor: (
       props: React.ComponentProps<typeof actual.DocumentEditor>,
-    ) => (
-      <actual.DocumentEditor
-        {...props}
-        onReady={(value) => {
-          controller = value;
-          props.onReady?.(value);
-        }}
-      />
-    ),
+    ) => {
+      commentSelection = props.onCommentSelection;
+      return (
+        <actual.DocumentEditor
+          {...props}
+          onReady={(value) => {
+            controller = value;
+            props.onReady?.(value);
+          }}
+        />
+      );
+    },
   };
 });
 
@@ -139,6 +144,29 @@ const setup = async () => {
 };
 
 describe('canvas document editing', () => {
+  it('routes embedded text-comment anchors to the source document identity', async () => {
+    const { options, render } = await setup();
+    const onCommentSelection = vi.fn();
+    options.onCommentSelection = onCommentSelection;
+    await render(true);
+    const match = controller!.find('First')[0];
+    await act(async () => controller!.selectMatch(match, { focus: false }));
+    let anchor: TextCommentAnchor | null = null;
+    await act(async () => {
+      anchor = controller!.captureCommentAnchor();
+    });
+    expect(anchor).toMatchObject({
+      kind: 'text',
+      quote: 'First',
+      state: 'attached',
+    });
+    await act(async () => commentSelection?.(anchor!));
+    expect(onCommentSelection).toHaveBeenCalledExactlyOnceWith(
+      'document',
+      anchor,
+    );
+  });
+
   for (const changedRevision of [false, true])
     it(`restores an embedded view only after ready, retaining scroll and guarding its caret revision (changed=${changedRevision})`, async () => {
       const { options, file } = await setup();

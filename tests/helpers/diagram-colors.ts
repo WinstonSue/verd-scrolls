@@ -18,7 +18,7 @@ import {
   selectPropertyValue,
 } from './property-select';
 import { selectSetting } from './settings-controls';
-import { roleTone } from '../web-e2e/src/theme-role-values';
+import { roleTone, themeCanvas } from '../web-e2e/src/theme-role-values';
 import { readable } from '../web-e2e/src/text-color-checks';
 
 export async function selectNode(node: Locator, modifiers: 'Shift'[] = []) {
@@ -455,9 +455,20 @@ export async function exerciseMindThemeColors(page: Page, info: TestInfo) {
   }
   // Explicit Mind identity changes the palette while the real canvas is retained.
   await selectPropertyValue(scheme(), 'retro');
-  const explicitFill = await root.getAttribute('fill');
+  const explicitStroke = await root.getAttribute('stroke');
+  const colorfulCanvas = await themeCanvas(page, 'colorful', 'dark');
+  const explicitOnColorful = await roleTone(
+    page,
+    'retro',
+    'dark',
+    4,
+    'strong',
+    'opaque',
+    colorfulCanvas,
+  );
   await selectPropertyValue(theme(), 'colorful');
-  await expect(root).toHaveAttribute('fill', explicitFill!);
+  await expect(root).toHaveAttribute('fill', explicitOnColorful.fill);
+  await expect(root).toHaveAttribute('stroke', explicitStroke!);
   await page.reload();
   await page
     .locator('.file-tree-name')
@@ -468,7 +479,8 @@ export async function exerciseMindThemeColors(page: Page, info: TestInfo) {
   await expect(
     styles().getByRole('button', { name: '风格色 5', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await expect(root).toHaveAttribute('fill', explicitFill!);
+  await expect(root).toHaveAttribute('fill', explicitOnColorful.fill);
+  await expect(root).toHaveAttribute('stroke', explicitStroke!);
   await canvas.press('Escape');
   await selectPropertyValue(scheme(), 'inherit');
   await expect(root).toHaveAttribute(

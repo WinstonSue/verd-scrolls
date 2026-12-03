@@ -329,36 +329,46 @@ export function FrameSelectionText({
           onCommit={(value) => change({ fontSize: value })}
         />
       </label>
-      <label>
-        {language === 'zh' ? '文字颜色' : 'Text color'}
-        <FrameColorInput
-          aria-label={zh ? '选区文字颜色' : 'Selection text color'}
-          disabled={disabled}
-          data-mixed={common('color') === '' || undefined}
-          title={
-            common('color') === ''
-              ? language === 'zh'
-                ? '混合值'
-                : 'Mixed values'
-              : undefined
-          }
-          value={
-            /^#[0-9a-f]{6}$/i.test(common('color'))
-              ? common('color')
-              : '#0f172a'
-          }
-          onValue={(value) => change({ color: value })}
-        />
-        <button
-          type="button"
-          aria-label={
-            zh ? '恢复选区主题文字颜色' : 'Reset selection text color to theme'
-          }
-          disabled={disabled}
-          onClick={() => change({ color: null })}
-        >
-          {language === 'zh' ? '主题颜色' : 'Theme color'}
-        </button>
+      <label className="frame-color-row">
+        <span>{language === 'zh' ? '文字颜色' : 'Text color'}</span>
+        <span className="frame-color-row__controls">
+          <FrameColorInput
+            aria-label={zh ? '选区文字颜色' : 'Selection text color'}
+            disabled={disabled}
+            data-mixed={common('color') === '' || undefined}
+            title={
+              common('color') === ''
+                ? language === 'zh'
+                  ? '混合值'
+                  : 'Mixed values'
+                : undefined
+            }
+            value={
+              /^#[0-9a-f]{6}$/i.test(common('color'))
+                ? common('color')
+                : '#0f172a'
+            }
+            onValue={(value) => change({ color: value })}
+          />
+          <span className="frame-color-row__hex">
+            {/^#[0-9a-f]{6}$/i.test(common('color'))
+              ? common('color').toUpperCase()
+              : '—'}
+          </span>
+          <button
+            type="button"
+            className="frame-color-row__chip"
+            aria-label={
+              zh
+                ? '恢复选区主题文字颜色'
+                : 'Reset selection text color to theme'
+            }
+            disabled={disabled}
+            onClick={() => change({ color: null })}
+          >
+            {language === 'zh' ? '主题' : 'Theme'}
+          </button>
+        </span>
       </label>
       <label>
         {language === 'zh' ? '文字对齐' : 'Text alignment'}

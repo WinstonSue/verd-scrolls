@@ -130,8 +130,8 @@ describe('adaptive theme presentation', () => {
       'series-5',
       'series-6',
     ]);
-    // Adaptive Classic now uses the former Colorful white surface.
-    expect(resolveBoardTheme(undefined, 'light').background).toBe('#ffffff');
+    // Adaptive Classic uses a softly elevated cool-slate canvas surface.
+    expect(resolveBoardTheme(undefined, 'light').background).toBe('#f8fafc');
   });
 
   it.each(Object.values(ThemeColorMode))(
@@ -395,3 +395,52 @@ it.each(['#ffffff', '#f4d35e', '#121b2f'])(
     }
   },
 );
+
+it('keeps readable text and derived tones when a custom boardBackground uses a CSS variable', () => {
+  const dark = resolveBoardTheme(
+    {
+      themeColorMode: ThemeColorMode.default,
+      backgroundMode: 'custom',
+      boardBackground: 'var(--canvas-bg)',
+    },
+    'dark',
+  );
+  expect(dark.background).toBe('var(--canvas-bg)');
+  expect(readableThemeText('var(--canvas-bg)', dark.text)).toBe(dark.text);
+  expect(resolveThemeSeries(dark, 0).textColor).not.toBe('#000000');
+  for (const id of Object.values(ThemeColorMode)) {
+    for (const appearance of ['light', 'dark'] as const) {
+      const theme = resolveBoardTheme({ themeColorMode: id }, appearance);
+      expect(
+        colorContrast(theme.secondaryText, theme.background),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        colorContrast(theme.secondaryText, theme.surface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(theme.grid).toMatch(/^#[\da-f]{6}$/i);
+    }
+  }
+});
+
+it('preserves chromatic hue in readableThemeStroke instead of collapsing vibrant seeds to gray', () => {
+  const light = resolveBoardTheme(
+    { themeColorMode: ThemeColorMode.default },
+    'light',
+  );
+  const dark = resolveBoardTheme(
+    { themeColorMode: ThemeColorMode.default },
+    'dark',
+  );
+  for (const theme of [light, dark]) {
+    for (let index = 0; index < 6; index++) {
+      const tone = resolveThemeSeries(theme, index, 'node', 'opaque');
+      const [r, g, b] = [1, 3, 5].map((at) =>
+        parseInt(tone.strokeColor.slice(at, at + 2), 16),
+      );
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeGreaterThan(25);
+      expect(colorContrast(tone.strokeColor, tone.fill)).toBeGreaterThanOrEqual(
+        3,
+      );
+    }
+  }
+});

@@ -51,6 +51,29 @@ export function resolveActionShortcut(
       ? { status: 'matched', action: matches[0] }
       : { status: 'none' };
 }
+const MAC_KEY_LABELS: Record<string, string> = {
+  ' ': 'Space',
+  backspace: '⌫',
+  delete: '⌦',
+  enter: '↩',
+  escape: '⎋',
+  tab: '⇥',
+  arrowup: '↑',
+  arrowdown: '↓',
+  arrowleft: '←',
+  arrowright: '→',
+};
+
+const OTHER_KEY_LABELS: Record<string, string> = {
+  ' ': 'Space',
+  escape: 'Esc',
+  delete: 'Del',
+  arrowup: '↑',
+  arrowdown: '↓',
+  arrowleft: '←',
+  arrowright: '→',
+};
+
 export function formatActionShortcut(
   shortcut: ActionShortcut,
   platform: 'mac' | 'other' = typeof navigator !== 'undefined' &&
@@ -58,12 +81,12 @@ export function formatActionShortcut(
     ? 'mac'
     : 'other',
 ): string {
+  const lower = shortcut.key.toLowerCase();
+  const mapped =
+    platform === 'mac' ? MAC_KEY_LABELS[lower] : OTHER_KEY_LABELS[lower];
   const key =
-    shortcut.key === ' '
-      ? 'Space'
-      : shortcut.key.length === 1
-        ? shortcut.key.toUpperCase()
-        : shortcut.key;
+    mapped ??
+    (shortcut.key.length === 1 ? shortcut.key.toUpperCase() : shortcut.key);
   return [
     shortcut.mod && (platform === 'mac' ? '⌘' : 'Ctrl'),
     shortcut.alt && (platform === 'mac' ? '⌥' : 'Alt'),

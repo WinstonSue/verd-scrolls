@@ -1,4 +1,7 @@
-import { Bot } from 'lucide-react';
+import { Bot, MessageSquare } from 'lucide-react';
+import { CommentsPanel } from '../shared/comments-panel';
+import { FrameCommentMarkers } from './frame-comment-markers';
+import type { CommentAnchor } from '@sue/board-common';
 import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
 import {
   frameLanes,
@@ -96,16 +99,19 @@ import {
   FolderOpen,
   Frame,
   Hand,
+  Highlighter,
   Image as ImageIcon,
   Keyboard,
   Layers3,
   ListTree,
+  Lock,
   Minus,
   MousePointer2,
   Network,
   PanelRightOpen,
   PanelRightClose,
   Pencil,
+  PenTool,
   Presentation,
   Redo2,
   SendToBack,
@@ -130,6 +136,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { useAppearancePreference } from '../shared/preferences/appearance-preferences';
+import { usePortalRoot } from '../shared/components/portal-root';
 import { Tutorial } from './toolbar/tutorial';
 import { FrameActionsPopover } from './toolbar/frame-actions-popover';
 import { FrameAppMenu, type FrameAppMenuItem } from './toolbar/frame-app-menu';
@@ -225,6 +232,8 @@ export function FrameProductShell({
   onOptimizeNodes,
   onOptimizeLayout,
   onStartAgent,
+  commentSurface,
+  onCommentTarget,
   pluginSet,
   presentation,
   mindMaxWidth,
@@ -260,6 +269,7 @@ export function FrameProductShell({
   linkHost,
 }: VerdFrameProps & { pluginSet: FramePluginSet; mindMaxWidth: number }) {
   const { appearance } = useAppearancePreference();
+  const portalRoot = usePortalRoot();
   const controller = useRef<FrameCanvasController>(null);
   const actionScope = useRef<ActionScopeValue | null>(null);
   const activeController = () =>
@@ -275,6 +285,21 @@ export function FrameProductShell({
   }, [onReady, frameId]);
   const { t, language } = useI18n();
   const zh = language === 'zh';
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentAnchor, setCommentAnchor] = useState<CommentAnchor>({
+    kind: 'file',
+  });
+  const handledCommentRequest = useRef<string | undefined>(undefined);
+  const commentRequest = commentSurface?.request;
+  const acknowledgeCommentRequest = commentSurface?.onRequestHandled;
+  useEffect(() => {
+    if (!commentRequest || handledCommentRequest.current === commentRequest.id)
+      return;
+    handledCommentRequest.current = commentRequest.id;
+    setCommentAnchor(commentRequest.anchor);
+    setCommentsOpen(true);
+    acknowledgeCommentRequest?.(commentRequest.id);
+  }, [commentRequest, acknowledgeCommentRequest]);
   const interactionSettings = useInteractionPreferences();
   const [myOpen, setMyOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -1882,6 +1907,7 @@ export function FrameProductShell({
           {!inspectorOpen && (
             <div className="frame-inspector-reopen">
               <FrameIconButton
+                tooltipPlacement="bottom"
                 label={language === 'zh' ? '展开属性面板' : 'Expand properties'}
                 icon={PanelRightOpen}
                 actionId="product.inspector.toggle"
@@ -1894,6 +1920,16 @@ export function FrameProductShell({
           )}
           <div className="frame-canvas-fill">
             <FrameCanvas
+              overlays={
+                commentSurface ? (
+                  <FrameCommentMarkers
+                    threads={commentSurface.threads}
+                    controller={controller}
+                    view={viewStateStore}
+                    open={() => setCommentsOpen(true)}
+                  />
+                ) : undefined
+              }
               appearance={appearance}
               referenceInteraction={scene ? 'direct' : 'activate'}
               documentReferences={documentReferences}
@@ -1982,6 +2018,27 @@ export function FrameProductShell({
             )}
           {actions && !readonly && controller.current && (
             <FrameActionsPopover
+              onCommentSelection={
+                commentSurface
+                  ? (targetFileId, ids) => {
+                      if (targetFileId !== frameId) {
+                        onCommentTarget?.(
+                          targetFileId,
+                          ids.length
+                            ? { kind: 'cells', cellIds: [...ids] }
+                            : { kind: 'file' },
+                        );
+                        return;
+                      }
+                      setCommentAnchor(
+                        ids.length
+                          ? { kind: 'cells', cellIds: ids }
+                          : { kind: 'file' },
+                      );
+                      setCommentsOpen(true);
+                    }
+                  : undefined
+              }
               onAgentSelection={onAgentSelection}
               onOptimizeNodes={onOptimizeNodes}
               point={actions.point}
@@ -2038,6 +2095,7 @@ export function FrameProductShell({
               )}
               {!findOpen && (
                 <FrameIconButton
+                  tooltipPlacement="bottom"
                   label={labelFor('product.find')}
                   title={actionTitle('product.find')}
                   icon={Search}
@@ -2047,6 +2105,7 @@ export function FrameProductShell({
               )}
               {onStartAgent && !presenting && (
                 <FrameIconButton
+                  tooltipPlacement="bottom"
                   icon={Bot}
                   label={agentLaunchLabel(language)}
                   testId="canvas-agent-launch"
@@ -2056,7 +2115,29 @@ export function FrameProductShell({
                   onClick={onStartAgent}
                 />
               )}
+              {commentSurface && !presenting && (
+                <FrameIconButton
+                  tooltipPlacement="bottom"
+                  icon={MessageSquare}
+                  label={zh ? '注释' : 'Comments'}
+                  pressed={commentsOpen}
+                  testId="canvas-comments-toggle"
+                  buttonProps={{
+                    onMouseDown: (event) => event.preventDefault(),
+                  }}
+                  onClick={() => {
+                    const ids = controller.current?.runtime.selection.ids ?? [];
+                    setCommentAnchor(
+                      ids.length
+                        ? { kind: 'cells', cellIds: [...ids] }
+                        : { kind: 'file' },
+                    );
+                    setCommentsOpen((open) => !open);
+                  }}
+                />
+              )}
               <FrameIconButton
+                tooltipPlacement="bottom"
                 label={labelFor('product.presentation')}
                 title={actionTitle('product.presentation')}
                 icon={Presentation}
@@ -2124,7 +2205,8 @@ export function FrameProductShell({
                       pressed={
                         !!stateFor(`draw.${tool}`).checked ||
                         (tool === 'shape' &&
-                          !!stateFor('draw.vector-line').checked)
+                          (!!stateFor('draw.vector-line').checked ||
+                            !!stateFor('draw.card').checked))
                       }
                       disabled={
                         !stateFor(
@@ -2217,7 +2299,7 @@ export function FrameProductShell({
                       {
                         id: 'architecture',
                         label: t('toolbar.architecture'),
-                        icon: Boxes,
+                        icon: Layers3,
                       },
                       {
                         id: 'uml-class',
@@ -2231,7 +2313,7 @@ export function FrameProductShell({
                           language === 'zh'
                             ? 'UML 时序图'
                             : 'UML Sequence Diagram',
-                        icon: Workflow,
+                        icon: ListTree,
                       },
                     ].map((item) => ({
                       ...item,
@@ -2251,7 +2333,7 @@ export function FrameProductShell({
                   />
                 </div>
                 {shapePickerOpen && (
-                  <FloatingPortal>
+                  <FloatingPortal root={portalRoot}>
                     <FloatingFocusManager
                       context={shapeFloating.context}
                       modal={false}
@@ -2264,7 +2346,7 @@ export function FrameProductShell({
                           style: shapeFloating.floatingStyles,
                           'aria-label': labels.shape,
                         })}
-                        value=""
+                        value={pointer === 'shape' ? shape : ''}
                         cardLabel={language === 'zh' ? '卡片' : 'Card'}
                         onSelectCard={() => {
                           runAction('draw.card');
@@ -2295,15 +2377,25 @@ export function FrameProductShell({
                       }
                       items={(
                         [
-                          ['nibPen', '钢笔', 'Nib pen'],
-                          ['feltTipPen', '毡头笔', 'Felt-tip pen'],
-                          ['artisticBrush', '艺术画笔', 'Artistic brush'],
-                          ['markerHighlight', '荧光笔', 'Highlighter'],
+                          ['nibPen', '钢笔', 'Nib pen', PenTool],
+                          ['feltTipPen', '毡头笔', 'Felt-tip pen', Pencil],
+                          [
+                            'artisticBrush',
+                            '艺术画笔',
+                            'Artistic brush',
+                            Brush,
+                          ],
+                          [
+                            'markerHighlight',
+                            '荧光笔',
+                            'Highlighter',
+                            Highlighter,
+                          ],
                         ] as const
-                      ).map(([id, zh, en]) => ({
+                      ).map(([id, zh, en, icon]) => ({
                         id,
                         label: language === 'zh' ? zh : en,
-                        icon: Brush,
+                        icon,
                         checked: id === pen,
                       }))}
                     />
@@ -2387,6 +2479,7 @@ export function FrameProductShell({
                       }
                     >
                       <button
+                        type="button"
                         data-testid="workflow-auto-layout"
                         disabled={!state?.enabled}
                         onClick={() =>
@@ -2401,6 +2494,7 @@ export function FrameProductShell({
                   );
                 })()}
               <button
+                type="button"
                 data-testid="canvas-status-fit"
                 disabled={!stateFor('canvas.view.fit').enabled}
                 onClick={() => runAction('canvas.view.fit')}
@@ -2410,6 +2504,7 @@ export function FrameProductShell({
               <FrameZoomControls
                 viewStateStore={viewStateStore}
                 controller={controller}
+                language={language}
               />
             </div>
           </div>
@@ -2431,6 +2526,7 @@ export function FrameProductShell({
           disabled={inspectorDisabled}
           headerActions={
             <FrameIconButton
+              tooltipPlacement="bottom"
               label={language === 'zh' ? '收起属性面板' : 'Collapse properties'}
               icon={PanelRightClose}
               actionId="product.inspector.toggle"
@@ -2485,6 +2581,34 @@ export function FrameProductShell({
             </>
           }
         >
+          {cell && (cell.locked || lockedByAncestor(store, cell.id)) && (
+            <div className="frame-inspector__locked-banner" role="status">
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Lock size={13} aria-hidden />
+                {cell.locked
+                  ? language === 'zh'
+                    ? '已锁定'
+                    : 'Locked'
+                  : language === 'zh'
+                    ? '所属容器已锁定'
+                    : 'Locked by container'}
+              </span>
+              {cell.locked && stateFor('canvas.selection.unlock').enabled && (
+                <button
+                  type="button"
+                  onClick={() => runAction('canvas.selection.unlock')}
+                >
+                  {language === 'zh' ? '解锁' : 'Unlock'}
+                </button>
+              )}
+            </div>
+          )}
           {cell && isNodeCell(cell) && (
             <FramePropertyGroup
               id="geometry"
@@ -2543,8 +2667,8 @@ export function FrameProductShell({
                   }}
                 />
                 {!isFrameCell(cell) && (
-                  <label>
-                    <span>{language === 'zh' ? '旋转' : 'Rotation'}</span>
+                  <label title={language === 'zh' ? '旋转' : 'Rotation'}>
+                    <span>°</span>
                     <FramePropertyNumber
                       aria-label={zh ? '旋转' : 'Rotation'}
                       value={Math.round(
@@ -2640,8 +2764,10 @@ export function FrameProductShell({
                   {cell && isNodeCell(cell) && (
                     <>
                       {cell.kind === 'geometry' && (
-                        <label>
-                          {language === 'zh' ? '手绘程度' : 'Roughness'}
+                        <label className="frame-slider-row">
+                          <span>
+                            {language === 'zh' ? '手绘程度' : 'Roughness'}
+                          </span>
                           <FrameSettingsControl
                             field={{
                               key: 'Roughness',
@@ -2668,6 +2794,12 @@ export function FrameProductShell({
                               })
                             }
                           />
+                          <output>
+                            {(
+                              (cell.data as { roughness?: number } | undefined)
+                                ?.roughness ?? 0
+                            ).toFixed(2)}
+                          </output>
                         </label>
                       )}
                       {contributedProperties.map((panel) => (
@@ -2826,8 +2958,8 @@ export function FrameProductShell({
                         ? cell.labels
                         : [{ text: '', position: 0.5 }]
                       ).map((label, index) => (
-                        <div key={index}>
-                          <div className="frame-field">
+                        <div key={index} style={{ display: 'grid', gap: 8 }}>
+                          <div className="frame-field frame-field--column">
                             <span>
                               {language === 'zh' ? '标签' : 'Label'} {index + 1}
                             </span>
@@ -2848,8 +2980,10 @@ export function FrameProductShell({
                               }
                             />
                           </div>
-                          <label>
-                            {language === 'zh' ? '位置' : 'Position'}
+                          <label className="frame-slider-row">
+                            <span>
+                              {language === 'zh' ? '位置' : 'Position'}
+                            </span>
                             <FrameSettingsControl
                               field={{
                                 key: 'frame-product-shell.0',
@@ -2876,6 +3010,9 @@ export function FrameProductShell({
                                 replace({ ...cell, labels: next });
                               }}
                             />
+                            <output>
+                              {Math.round((label.position ?? 0.5) * 100)}%
+                            </output>
                           </label>
                           {!!cell.labels?.length && (
                             <button
@@ -3274,7 +3411,8 @@ export function FrameProductShell({
             frameScene(store, selectionFrameId, registry) !== 'mind-root') && (
             <FramePropertyGroup
               id="arrangement"
-              defaultCollapsed
+              defaultCollapsed={selected.length <= 1}
+              reveal={selected.length > 1 ? selected.length : 0}
               title={
                 selected.length
                   ? language === 'zh'
@@ -3408,67 +3546,74 @@ export function FrameProductShell({
                   </>
                 )}
                 {!!transferTargets.length && (
-                  <label>
-                    {language === 'zh' ? '移入容器' : 'Move to frame'}
-                    <FrameSettingsControl
-                      field={{
-                        key: 'Move to frame',
-                        editor: 'select',
-                        props: {
-                          'aria-label': zh ? '移入容器' : 'Move to frame',
-                          children: (
-                            <>
-                              <option value="">
-                                {language === 'zh'
-                                  ? '选择容器'
-                                  : 'Choose frame'}
-                              </option>
-                              {transferTargets.map((target) => (
-                                <option key={target.id} value={target.id}>
-                                  {target.content?.label ||
-                                    (target.id === store.rootId
-                                      ? '白板'
-                                      : target.id)}
+                  <label className="frame-stack-field">
+                    <span>
+                      {language === 'zh' ? '移入容器' : 'Move to frame'}
+                    </span>
+                    <span className="frame-stack-field__controls">
+                      <FrameSettingsControl
+                        field={{
+                          key: 'Move to frame',
+                          editor: 'select',
+                          props: {
+                            'aria-label': zh ? '移入容器' : 'Move to frame',
+                            children: (
+                              <>
+                                <option value="">
+                                  {language === 'zh'
+                                    ? '选择容器'
+                                    : 'Choose frame'}
                                 </option>
-                              ))}
-                            </>
-                          ),
-                        },
-                      }}
-                      value={
-                        transferTargets.some(
-                          (target) => target.id === transferTarget,
-                        )
-                          ? transferTarget
-                          : ''
-                      }
-                      onCommit={(value) => setTransferTarget(value)}
-                    />
-                    <button
-                      aria-label={
-                        zh ? '将选区移入容器' : 'Move selection to frame'
-                      }
-                      disabled={
-                        !transferTargets.some(
-                          (target) => target.id === transferTarget,
-                        )
-                      }
-                      onClick={() => {
-                        void controller.current
-                          ?.executeAction('canvas.selection.move', {
-                            targetFrameId: transferTarget,
-                          })
-                          .then((result) =>
-                            reportFailure(
-                              result.status === 'rejected'
-                                ? (result.message ?? editRejected)
-                                : null,
+                                {transferTargets.map((target) => (
+                                  <option key={target.id} value={target.id}>
+                                    {target.content?.label ||
+                                      (target.id === store.rootId
+                                        ? language === 'zh'
+                                          ? '白板'
+                                          : 'Board'
+                                        : target.id)}
+                                  </option>
+                                ))}
+                              </>
                             ),
-                          );
-                      }}
-                    >
-                      {language === 'zh' ? '移动' : 'Move'}
-                    </button>
+                          },
+                        }}
+                        value={
+                          transferTargets.some(
+                            (target) => target.id === transferTarget,
+                          )
+                            ? transferTarget
+                            : ''
+                        }
+                        onCommit={(value) => setTransferTarget(value)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={
+                          zh ? '将选区移入容器' : 'Move selection to frame'
+                        }
+                        disabled={
+                          !transferTargets.some(
+                            (target) => target.id === transferTarget,
+                          )
+                        }
+                        onClick={() => {
+                          void controller.current
+                            ?.executeAction('canvas.selection.move', {
+                              targetFrameId: transferTarget,
+                            })
+                            .then((result) =>
+                              reportFailure(
+                                result.status === 'rejected'
+                                  ? (result.message ?? editRejected)
+                                  : null,
+                              ),
+                            );
+                        }}
+                      >
+                        {language === 'zh' ? '移动' : 'Move'}
+                      </button>
+                    </span>
                   </label>
                 )}
                 {selected.length > 0 && (
@@ -3542,11 +3687,15 @@ export function FrameProductShell({
               </button>
             </FramePropertyGroup>
           )}
-          {detachedFrameIds.map((id) => (
-            <button key={id} onClick={() => onOpenFrame(id)}>
-              {store.cells[id]?.kind}: {id}
-            </button>
-          ))}
+          {detachedFrameIds.length > 0 && (
+            <div style={{ padding: '8px 16px', display: 'grid', gap: 6 }}>
+              {detachedFrameIds.map((id) => (
+                <button type="button" key={id} onClick={() => onOpenFrame(id)}>
+                  {store.cells[id]?.kind}: {id}
+                </button>
+              ))}
+            </div>
+          )}
         </ProductPropertyPanel>
 
         {myOpen && (
@@ -3652,6 +3801,39 @@ export function FrameProductShell({
                 else menuButton.current?.focus();
               });
             }}
+          />
+        )}
+        {commentSurface && (
+          <CommentsPanel
+            surface={{
+              ...commentSurface,
+              captureAnchor: () => {
+                const current = activeController();
+                if (!current || current.getActionContext().fileId !== frameId)
+                  return null;
+                const ids = current.runtime.selection.ids;
+                return ids.length
+                  ? { kind: 'cells', cellIds: [...ids] }
+                  : { kind: 'file' };
+              },
+              reveal: (thread) => {
+                if (thread.anchor.kind === 'cells') {
+                  const cellId = thread.anchor.cellIds.find(
+                    (id) => !!controller.current?.runtime.store.cells[id],
+                  );
+                  if (cellId)
+                    void controller.current?.revealTarget({
+                      cellId,
+                      requestId: Date.now(),
+                    });
+                }
+              },
+            }}
+            locale={language}
+            readonly={readonly}
+            open={commentsOpen}
+            anchor={commentAnchor}
+            onClose={() => setCommentsOpen(false)}
           />
         )}
         {presenting && (

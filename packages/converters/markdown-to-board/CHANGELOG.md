@@ -1,5 +1,15 @@
 # @sue/board-markdown-to-board
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-core@0.2.2
+  - @sue/board-mind@0.2.2
+  - @sue/board-common@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

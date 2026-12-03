@@ -26,7 +26,7 @@ export interface FrameThemeAppearanceContext {
 
 export interface FrameThemeAppearance extends Pick<
   NodeAppearance,
-  'fill' | 'strokeColor'
+  'fill' | 'strokeColor' | 'shadow'
 > {
   textColor?: string;
   styleFamily?: BoardThemeFamily;
@@ -48,7 +48,7 @@ export function frameThemeAppearance(
   context: FrameThemeAppearanceContext,
   family: BoardThemeFamily,
   level: BoardThemeStyleLevel = 'node',
-  fillMode: 'overlay' | 'opaque' = 'overlay',
+  fillMode: 'overlay' | 'opaque' = 'opaque',
   background?: string,
 ): FrameThemeAppearance {
   const styleFamily =
@@ -56,12 +56,35 @@ export function frameThemeAppearance(
     isBoardStyleColor(context.cell.appearance?.styleColor)
       ? context.cell.appearance.styleColor
       : family;
+  const supporting = background ?? context.background;
+  if (
+    fillMode === 'opaque' &&
+    supporting &&
+    supporting !== (context.theme.canvas ?? context.theme.background)
+  ) {
+    const overlay = resolveThemeFamily(
+      context.theme,
+      styleFamily,
+      level,
+      'overlay',
+    );
+    const fill = compositeThemeFill(overlay.fill, supporting);
+    return {
+      ...overlay,
+      fill,
+      textColor: readableThemeText(fill, context.theme.text),
+      styleFamily,
+      styleLevel: level,
+      fillMode,
+      background: supporting,
+    };
+  }
   return {
     ...resolveThemeFamily(context.theme, styleFamily, level, fillMode),
     styleFamily,
     styleLevel: level,
     fillMode,
-    background,
+    background: supporting,
   };
 }
 
@@ -84,13 +107,16 @@ export function resolveFrameAppearance(
     defaults?.styleFamily &&
     isBoardStyleColor(explicitFamily) &&
     explicitFamily !== defaults.styleFamily
-      ? frameThemeAppearance(
-          context,
-          defaults.styleFamily,
-          defaults.styleLevel,
-          defaults.fillMode,
-          supporting,
-        )
+      ? {
+          ...frameThemeAppearance(
+            context,
+            defaults.styleFamily,
+            defaults.styleLevel,
+            defaults.fillMode,
+            supporting,
+          ),
+          ...(defaults.shadow ? { shadow: defaults.shadow } : {}),
+        }
       : defaults;
   const paints =
     selected &&
@@ -136,17 +162,18 @@ export function resolveFrameCellAppearance(
     extensions
       ?.map((extension) => extension.themeBackground?.(context))
       .find((value) => value !== undefined);
+  const resolvedContext =
+    supporting !== context.background
+      ? { ...context, background: supporting }
+      : context;
   const defaults = context.theme.adaptive
     ? extensions
         ?.filter(
           (extension) =>
             !extension.kind || extension.kind === context.cell.kind,
         )
-        .map((extension) => extension.themeAppearance?.(context))
+        .map((extension) => extension.themeAppearance?.(resolvedContext))
         .find((value) => value !== undefined)
     : undefined;
-  return resolveFrameAppearance(
-    { ...context, background: supporting },
-    defaults,
-  );
+  return resolveFrameAppearance(resolvedContext, defaults);
 }

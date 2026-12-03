@@ -42,7 +42,7 @@ export function WorkflowModeSettings(
       identity={cell.id}
       disabled={disabled}
       renderField={({ label, editor }) =>
-        context.showLabel === false || product ? (
+        context.showLabel === false ? (
           editor
         ) : (
           <label>

@@ -412,12 +412,18 @@ function arrangePartition(
   const positions = new Map<string, Point>();
   let y = bounds.y;
   for (const row of rows) {
+    const rowHeight = Math.max(...row.map((block) => block.bounds.height));
     let x = bounds.x;
     for (const [i, block] of row.entries()) {
-      positions.set(block.id, [x - block.bounds.x, y - block.bounds.y]);
+      const dx = Math.round((widths[i] - block.bounds.width) / 2);
+      const dy = Math.round((rowHeight - block.bounds.height) / 2);
+      positions.set(block.id, [
+        x + dx - block.bounds.x,
+        y + dy - block.bounds.y,
+      ]);
       x += widths[i] + gap;
     }
-    y += Math.max(...row.map((block) => block.bounds.height)) + gap;
+    y += rowHeight + gap;
   }
   return moveBlocks(
     store,

@@ -242,62 +242,64 @@ it('aliases semantic levels without changing legacy ramps', () => {
     );
 });
 
-it('gives Classic the complete former Colorful light and dark palettes', () => {
+it('gives Classic a modern indigo/slate light and dark palette harmonized with UI chrome', () => {
   expect(themeConfig.themes.default.light).toEqual({
-    background: '#ffffff',
+    background: '#f8fafc',
     surface: '#ffffff',
-    header: '#f3edfc',
-    text: '#1e293b',
+    header: '#eef2ff',
+    text: '#0f172a',
     stroke: '#64748b',
-    accent: '#b59ad7',
+    accent: '#4f46e5',
+    grid: '#cbd5e1',
     seriesSeeds: [
-      '#b59ad7',
-      '#d89baf',
-      '#d7b477',
-      '#83b8ab',
-      '#91afcf',
-      '#a8bd85',
+      '#5b6ef5',
+      '#e15b75',
+      '#d98a1c',
+      '#129b8a',
+      '#2d7ff9',
+      '#5b9e32',
     ],
   });
   expect(themeConfig.themes.default.dark).toEqual({
-    background: '#1c1d20',
-    surface: '#26282d',
-    header: '#30333a',
-    text: '#e4e7ec',
-    stroke: '#9aa1ab',
-    accent: '#cba6f7',
+    background: '#16181b',
+    surface: '#1f2228',
+    header: '#272b34',
+    text: '#e8ecf2',
+    stroke: '#8f9aa8',
+    accent: '#818cf8',
+    grid: '#2e333d',
     seriesSeeds: [
-      '#cba6f7',
-      '#f2a6bc',
-      '#f9d89c',
-      '#94d8c5',
-      '#9dbfef',
-      '#b8d59a',
+      '#8b96ff',
+      '#f47c96',
+      '#f0b34c',
+      '#45c7b5',
+      '#6aa7ff',
+      '#8cc962',
     ],
   });
 });
 
-it('keeps the same purple, rose, ochre, teal, blue and grass family ordinals in every appearance', () => {
+it('keeps six distinct semantic family ordinals in every appearance', () => {
   const expected = {
     default: [
-      ['#b59ad7', '#d89baf', '#d7b477', '#83b8ab', '#91afcf', '#a8bd85'],
-      ['#cba6f7', '#f2a6bc', '#f9d89c', '#94d8c5', '#9dbfef', '#b8d59a'],
+      ['#5b6ef5', '#e15b75', '#d98a1c', '#129b8a', '#2d7ff9', '#5b9e32'],
+      ['#8b96ff', '#f47c96', '#f0b34c', '#45c7b5', '#6aa7ff', '#8cc962'],
     ],
     colorful: [
-      ['#8b5cf6', '#f43f5e', '#f5b800', '#00b8a9', '#2f7cf6', '#74bc1f'],
-      ['#bb8aff', '#ff718b', '#ffd84d', '#43d7c5', '#73adff', '#a5d94f'],
+      ['#7c3aed', '#f43f5e', '#f59e0b', '#06b6a4', '#2563eb', '#65a30d'],
+      ['#b48cff', '#ff6e8a', '#ffc642', '#34d8c4', '#60a0ff', '#9bd643'],
     ],
     soft: [
-      ['#9a83ad', '#b47f89', '#ba9d68', '#6e9e9a', '#748fae', '#8da579'],
-      ['#c5b7c7', '#cfb5b8', '#d0bfa7', '#b2c7c6', '#b1c0c9', '#b7c3b4'],
+      ['#8671a3', '#bd6d7c', '#b88b4a', '#4f908a', '#567ba3', '#73945f'],
+      ['#b7a2d1', '#df9aa6', '#dab47c', '#82bdb7', '#8cb0d4', '#a2bf8f'],
     ],
     retro: [
-      ['#94718a', '#b56050', '#8b6138', '#447e6c', '#6c7e9c', '#929251'],
-      ['#c5a4b5', '#d69b88', '#d7b77b', '#99b8a2', '#9cb1c9', '#cabd85'],
+      ['#8c5e7f', '#bf5343', '#a66d29', '#387a66', '#567099', '#7d853a'],
+      ['#c898b7', '#e08d7b', '#dfa968', '#7eb8a3', '#8ea9cf', '#bdbd72'],
     ],
     dark: [
-      ['#8d87af', '#b47e91', '#b89a69', '#2a8793', '#568db4', '#85a582'],
-      ['#b7afd6', '#d8a7b9', '#dbc18e', '#7fc7cd', '#9abedf', '#b5cca5'],
+      ['#736fa8', '#ba6682', '#bf8c42', '#0d9488', '#3682b8', '#609964'],
+      ['#aba6db', '#e096ae', '#e3b874', '#4fd1c5', '#78bae8', '#96c998'],
     ],
   };
   for (const id of Object.values(ThemeColorMode)) {
@@ -335,24 +337,24 @@ it('retains theme accents independently from categorical primary and preserves t
     }
   }
   expect(themeConfig.styleAmounts).toEqual({
-    light: { container: 0.1, node: 0.24, emphasis: 0.44 },
-    dark: { container: 0.14, node: 0.3, emphasis: 0.48 },
+    light: { container: 0.06, node: 0.13, emphasis: 0.24 },
+    dark: { container: 0.1, node: 0.19, emphasis: 0.3 },
   });
   expect(themeConfig.neutralAmounts).toEqual({
-    container: 0,
-    node: 0.06,
+    container: 0.03,
+    node: 0.07,
     emphasis: 0.14,
   });
 });
 
 it('gives Soft a lighter warm canvas and more separated muted hues', () => {
   expect(themeConfig.themes.soft.light).toMatchObject({
-    background: '#faf9f7',
+    background: '#faf9f6',
     surface: '#ffffff',
-    header: '#f0ede9',
-    text: '#494746',
-    stroke: '#8b8682',
-    accent: '#748fae',
+    header: '#f1eee8',
+    text: '#3c3a38',
+    stroke: '#7e7973',
+    accent: '#567ba3',
   });
   const lightness = (hex: string) =>
     [1, 3, 5].reduce((sum, at) => sum + parseInt(hex.slice(at, at + 2), 16), 0);

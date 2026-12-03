@@ -18,6 +18,7 @@ import {
 } from '@floating-ui/react';
 import type { FrameCanvasController } from '@sue/board-react';
 import { useI18n } from '../../i18n';
+import { usePortalRoot } from '../../shared/components/portal-root';
 import { FrameTooltip, frameDisabledReason } from '../toolbar/frame-tooltip';
 
 type Mode = 'optimize' | 'reset';
@@ -33,6 +34,7 @@ export function FrameRoutingButton({
   controller?: FrameCanvasController | null;
 }) {
   const { language } = useI18n();
+  const portalRoot = usePortalRoot();
   useActionSource(controller?.actionSource);
   const zh = language === 'zh';
   const owner = controller?.runtime ?? controller ?? fallback;
@@ -178,7 +180,7 @@ export function FrameRoutingButton({
         <FloatingPortal
           root={
             trigger.current?.closest<HTMLElement>('.frame-actions-popover') ??
-            undefined
+            portalRoot
           }
         >
           <FloatingFocusManager

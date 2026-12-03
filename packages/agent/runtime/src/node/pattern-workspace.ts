@@ -8,6 +8,8 @@ import {
   withWorkspaceLock,
   readNativeSnapshotUnlocked,
 } from './workspace-lock';
+import { assertWorkspaceEditAccessUnlocked } from '@sue/verd-board-file-workspace';
+import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
 
 /** Existing Desktop copies win. Explicit CLI destinations never get overwritten. */
 export async function initializePatternWorkspace(
@@ -16,10 +18,16 @@ export async function initializePatternWorkspace(
     preserveExisting?: boolean;
     source?: string;
     appVersion?: string;
+    editCredential?: WorkspaceEditCredential;
   } = {},
 ): Promise<{ path: string; created: boolean }> {
   target = path.resolve(target);
   return withWorkspaceLock(target, async () => {
+    await assertWorkspaceEditAccessUnlocked(
+      target,
+      { credential: options.editCredential },
+      'agent',
+    );
     const exists = await fs.lstat(target).then(
       () => true,
       (error) => {
@@ -67,6 +75,11 @@ export async function initializePatternWorkspace(
           throw error;
         }
       }
+      await assertWorkspaceEditAccessUnlocked(
+        target,
+        { credential: options.editCredential },
+        'agent',
+      );
       await fs.rename(staging, target);
       return { path: target, created: true };
     } finally {

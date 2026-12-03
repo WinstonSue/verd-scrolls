@@ -16,3 +16,4 @@ export * from './text/map-links';
 export * from './actions';
 
 export * from './asset-links';
+export * from './comments';

@@ -7,6 +7,7 @@ import {
 import {
   isNodeCell,
   compositeThemeFill,
+  resolveBoardTheme,
   translateCellSelection,
   type CellRegistry,
   type CellStore,
@@ -14,9 +15,11 @@ import {
 import {
   frameThemeAppearance,
   resolveFrameAppearance,
+  type FrameRenderContext,
   type FrameRenderExtension,
   type FrameThemeAppearanceContext,
 } from '@sue/board-react';
+import { createElement } from 'react';
 
 const seriesCache = new WeakMap<CellStore, Map<string, Map<string, number>>>();
 
@@ -40,12 +43,10 @@ const architectureSeries = (store: CellStore, frameId: string) => {
 
 const architectureThemeAppearance = (context: FrameThemeAppearanceContext) => {
   const { cell, store, frameId, theme } = context;
+  if (cell.cellType === 'edge')
+    return { fill: 'none', strokeColor: theme.stroke };
   const indices = architectureSeries(store, frameId);
-  const source =
-    cell.cellType === 'edge' && 'cellId' in cell.source
-      ? store.cells[cell.source.cellId]
-      : cell;
-  const ordinal = source ? indices.get(source.id) : undefined;
+  const ordinal = indices.get(cell.id);
   const family =
     `series-${((ordinal ?? 0) % 6) + 1}` as import('@sue/board-core').BoardStyleColor;
   let background: string | undefined;
@@ -71,14 +72,16 @@ const architectureThemeAppearance = (context: FrameThemeAppearanceContext) => {
       );
     }
   }
-  const tone = frameThemeAppearance(
-    { ...context, cell: source ?? cell },
-    family,
-    cell.kind === 'architecture-layer' ? 'container' : 'node',
-    cell.kind === 'architecture-layer' ? 'opaque' : 'overlay',
-    background,
-  );
-  return cell.cellType === 'edge' ? { ...tone, fill: 'none' } : tone;
+  return {
+    ...frameThemeAppearance(
+      context,
+      family,
+      cell.kind === 'architecture-layer' ? 'container' : 'node',
+      'opaque',
+      background,
+    ),
+    ...(cell.kind === 'architecture-module' ? { shadow: 'sm' as const } : {}),
+  };
 };
 
 export const createArchitectureFrameExtensions = (
@@ -109,6 +112,93 @@ export const createArchitectureFrameExtensions = (
         };
       },
       themeAppearance: architectureThemeAppearance,
+      renderShape: (context: FrameRenderContext) => {
+        const { cell, geometry } = context;
+        if (!isNodeCell(cell) || !geometry) return undefined;
+        const b = geometry;
+        const theme = context.theme ?? resolveBoardTheme();
+        const visual =
+          context.resolvedAppearance ??
+          resolveFrameAppearance(
+            { cell, store: context.store, frameId: context.frameId, theme },
+            architectureThemeAppearance({
+              cell,
+              store: context.store,
+              frameId: context.frameId,
+              theme,
+            }),
+          );
+        const r = Math.min(12, b.width / 2, b.height / 2);
+        const headerHeight = Math.min(36, Math.max(0, b.height - 2));
+        const clipId = `arch-layer-${cell.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const hasCustomStrokeStyle =
+          cell.appearance?.strokeStyle !== undefined &&
+          cell.appearance.strokeStyle !== 'solid';
+        const dashArray =
+          cell.appearance?.strokeStyle === undefined && !hasCustomStrokeStyle
+            ? '6 4'
+            : undefined;
+        const accentStroke = visual.strokeColor ?? theme.stroke;
+        return createElement(
+          'g',
+          null,
+          createElement('rect', {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+            rx: r,
+            ry: r,
+            strokeDasharray: dashArray,
+            strokeWidth: cell.appearance?.strokeWidth ?? 1.25,
+          }),
+          headerHeight >= 24
+            ? createElement(
+                'defs',
+                null,
+                createElement(
+                  'clipPath',
+                  { id: clipId },
+                  createElement('rect', {
+                    x: b.x,
+                    y: b.y,
+                    width: b.width,
+                    height: b.height,
+                    rx: r,
+                    ry: r,
+                  }),
+                ),
+              )
+            : null,
+          headerHeight >= 24
+            ? createElement(
+                'g',
+                {
+                  clipPath: `url(#${clipId})`,
+                  'data-frame-interaction-ignore': '',
+                },
+                createElement('rect', {
+                  x: b.x,
+                  y: b.y,
+                  width: b.width,
+                  height: headerHeight,
+                  fill: accentStroke,
+                  fillOpacity: theme.appearance === 'dark' ? 0.14 : 0.08,
+                  stroke: 'none',
+                }),
+                createElement('line', {
+                  x1: b.x,
+                  y1: b.y + headerHeight,
+                  x2: b.x + b.width,
+                  y2: b.y + headerHeight,
+                  stroke: accentStroke,
+                  strokeOpacity: 0.22,
+                  strokeWidth: 1,
+                }),
+              )
+            : null,
+        );
+      },
       textBounds: ({ cell, geometry }) => {
         const node = isNodeCell(cell) ? cell : undefined;
         const bounds = geometry ?? node?.geometry;
@@ -118,18 +208,19 @@ export const createArchitectureFrameExtensions = (
         // FrameCanvas reserves another 16px inside these bounds. Leave room
         // for that padding and proportional bold glyphs in short Latin titles.
         const titleWidth =
-          32 +
+          36 +
           [...(node?.content?.label ?? '')].reduce(
             (width, char) =>
-              width + (char.charCodeAt(0) > 255 ? fontSize : fontSize / 2),
+              width +
+              (char.charCodeAt(0) > 255 ? fontSize * 1.05 : fontSize * 0.62),
             0,
           );
         return {
           x: (bounds?.x ?? 0) + 12,
-          y: (bounds?.y ?? 0) + 4,
+          y: (bounds?.y ?? 0) + 2,
           width: Math.max(
             0,
-            Math.min((bounds?.width ?? 0) - 24, Math.max(48, titleWidth)),
+            Math.min((bounds?.width ?? 0) - 24, Math.max(96, titleWidth)),
           ),
           height: 32,
         };

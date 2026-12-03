@@ -1,6 +1,7 @@
-import { X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -10,6 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   actionLabel,
   type ActionLanguage,
@@ -27,6 +29,35 @@ interface PanelProps {
   language?: ActionLanguage;
   onClose(): void;
   returnFocus?: ActionPanelFocus;
+  portalTarget?: Element | null;
+  scopeId?: string;
+}
+
+const CATEGORY_LABELS: Record<string, { zh: string; en: string }> = {
+  canvas: { zh: '画布', en: 'Canvas' },
+  product: { zh: '应用', en: 'App' },
+  workspace: { zh: '工作区', en: 'Workspace' },
+  draw: { zh: '绘图', en: 'Draw' },
+  mind: { zh: '思维导图', en: 'Mind Map' },
+  workflow: { zh: '流程图', en: 'Workflow' },
+  architecture: { zh: '架构图', en: 'Architecture' },
+  uml: { zh: 'UML', en: 'UML' },
+  document: { zh: '文档', en: 'Document' },
+  text: { zh: '文本', en: 'Text' },
+  edit: { zh: '编辑', en: 'Edit' },
+  view: { zh: '视图', en: 'View' },
+  arrange: { zh: '排列', en: 'Arrange' },
+  layout: { zh: '布局', en: 'Layout' },
+  selection: { zh: '选区', en: 'Selection' },
+  history: { zh: '历史', en: 'History' },
+  navigation: { zh: '导航', en: 'Navigation' },
+  help: { zh: '帮助', en: 'Help' },
+};
+
+function categoryLabel(category: string, language: ActionLanguage): string {
+  const entry = CATEGORY_LABELS[category.toLowerCase()];
+  if (!entry) return category;
+  return language === 'zh' ? entry.zh : entry.en;
 }
 const emptySources: readonly ActionSource[] = [];
 function usePanelActions(
@@ -59,6 +90,7 @@ function matches(action: BoundAction, query: string, language: ActionLanguage) {
     [
       actionLabel(action.label, language),
       action.category,
+      categoryLabel(action.category, language),
       ...(action.keywords ?? []),
     ].join(' '),
   );
@@ -79,6 +111,8 @@ function ModalFrame({
   className,
   returnFocus,
   closeLabel = 'Close',
+  portalTarget,
+  scopeId,
 }: {
   title: string;
   children: ReactNode;
@@ -86,6 +120,8 @@ function ModalFrame({
   className?: string;
   returnFocus?: ActionPanelFocus;
   closeLabel?: string;
+  portalTarget?: Element | null;
+  scopeId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const labelId = useId();
@@ -151,7 +187,7 @@ function ModalFrame({
       }
     }
   };
-  return (
+  const content = (
     <div
       className="verd-actions-backdrop"
       onPointerDown={(event) => {
@@ -161,6 +197,7 @@ function ModalFrame({
       <dialog
         open
         data-action-panel=""
+        data-action-panel-scope={scopeId}
         ref={ref}
         tabIndex={-1}
         aria-modal="true"
@@ -178,6 +215,7 @@ function ModalFrame({
       </dialog>
     </div>
   );
+  return portalTarget ? createPortal(content, portalTarget) : content;
 }
 export interface CommandPaletteProps extends PanelProps {
   onResult?(result: ActionResult, actionId: string): void;
@@ -189,18 +227,35 @@ export function CommandPalette({
   onClose,
   onResult,
   returnFocus,
+  portalTarget,
+  scopeId,
 }: CommandPaletteProps) {
   const captured = usePanelActions(actions, sources);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const listId = useId();
-  const filtered = sortActions(captured).filter(
-    (action) =>
-      action.palette !== false &&
-      action.getState().visible &&
-      matches(action, query, language),
-  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const keyboardNavRef = useRef(false);
+  const filtered = sortActions(captured)
+    .filter(
+      (action) =>
+        action.palette !== false &&
+        action.getState().visible &&
+        matches(action, query, language),
+    )
+    .sort(
+      (a, b) => Number(b.getState().enabled) - Number(a.getState().enabled),
+    );
   const index = Math.min(selected, Math.max(0, filtered.length - 1));
+  useEffect(() => {
+    if (!keyboardNavRef.current) return;
+    keyboardNavRef.current = false;
+    const option = listRef.current?.querySelector<HTMLElement>(
+      `[id="${listId}-${index}"]`,
+    );
+    option?.scrollIntoView?.({ block: 'nearest' });
+  }, [index, listId]);
   const invoke = (action: BoundAction | undefined) => {
     if (!action) return;
     const state = action.getState();
@@ -213,15 +268,22 @@ export function CommandPalette({
     if (event.nativeEvent.isComposing || event.key === 'Process') return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
+      if (!filtered.length) return;
       const delta = event.key === 'ArrowDown' ? 1 : -1;
-      setSelected(
-        filtered.length
-          ? (index + delta + filtered.length) % filtered.length
-          : 0,
-      );
+      const hasEnabled = filtered.some((item) => item.getState().enabled);
+      let next = (index + delta + filtered.length) % filtered.length;
+      if (hasEnabled) {
+        for (let step = 0; step < filtered.length; step++) {
+          if (filtered[next].getState().enabled) break;
+          next = (next + delta + filtered.length) % filtered.length;
+        }
+      }
+      keyboardNavRef.current = true;
+      setSelected(next);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      invoke(filtered[index]);
+      const target = filtered[index];
+      if (target?.getState().enabled) invoke(target);
     }
   };
   return (
@@ -231,23 +293,34 @@ export function CommandPalette({
       className="verd-actions-palette"
       returnFocus={returnFocus}
       closeLabel={language === 'zh' ? '关闭命令面板' : 'Close command palette'}
+      portalTarget={portalTarget}
+      scopeId={scopeId}
     >
-      <input
-        aria-label={language === 'zh' ? '搜索命令' : 'Search commands'}
-        role="combobox"
-        aria-expanded="true"
-        aria-controls={listId}
-        aria-activedescendant={
-          filtered[index] ? `${listId}-${index}` : undefined
-        }
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setSelected(0);
-        }}
-        onKeyDown={keyboard}
-      />
+      <div className="verd-actions-search">
+        <Search size={15} strokeWidth={1.75} aria-hidden />
+        <input
+          aria-label={language === 'zh' ? '搜索命令' : 'Search commands'}
+          placeholder={
+            language === 'zh'
+              ? '输入命令名称或分类…'
+              : 'Type a command or category…'
+          }
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-activedescendant={
+            filtered[index] ? `${listId}-${index}` : undefined
+          }
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setSelected(0);
+          }}
+          onKeyDown={keyboard}
+        />
+      </div>
       <div
+        ref={listRef}
         role="listbox"
         id={listId}
         aria-label={language === 'zh' ? '命令' : 'Commands'}
@@ -266,13 +339,33 @@ export function CommandPalette({
               data-checked={state.checked || undefined}
               type="button"
               title={state.reason}
-              onPointerMove={() => setSelected(at)}
+              onPointerMove={(event) => {
+                const prev = lastPointer.current;
+                if (
+                  prev &&
+                  Math.abs(prev.x - event.clientX) < 2 &&
+                  Math.abs(prev.y - event.clientY) < 2
+                )
+                  return;
+                lastPointer.current = { x: event.clientX, y: event.clientY };
+                if (state.enabled) setSelected(at);
+              }}
               onClick={() => invoke(action)}
             >
               <span className="verd-actions-label">
-                {actionLabel(action.label, language)}
+                <span className="verd-actions-title">
+                  {state.checked && (
+                    <Check
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden
+                      className="verd-actions-check"
+                    />
+                  )}
+                  {actionLabel(action.label, language)}
+                </span>
                 <small>
-                  {action.category}
+                  {categoryLabel(action.category, language)}
                   {!state.enabled && state.reason ? ` · ${state.reason}` : ''}
                 </small>
               </span>
@@ -290,6 +383,18 @@ export function CommandPalette({
           <p>{language === 'zh' ? '没有匹配的命令' : 'No matching commands'}</p>
         )}
       </div>
+      <footer className="verd-actions-footer" aria-hidden="true">
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> {language === 'zh' ? '选择' : 'Select'}
+        </span>
+        <span>
+          <kbd>↵</kbd> {language === 'zh' ? '执行' : 'Run'}
+        </span>
+        <span>
+          <kbd>Esc</kbd> {language === 'zh' ? '关闭' : 'Close'}
+        </span>
+      </footer>
     </ModalFrame>
   );
 }
@@ -299,6 +404,8 @@ export function ActionHelp({
   language = 'zh',
   onClose,
   returnFocus,
+  portalTarget,
+  scopeId,
 }: PanelProps) {
   const captured = usePanelActions(actions, sources);
   const [query, setQuery] = useState('');
@@ -321,17 +428,25 @@ export function ActionHelp({
       closeLabel={
         language === 'zh' ? '关闭快捷键帮助' : 'Close keyboard shortcuts'
       }
+      portalTarget={portalTarget}
+      scopeId={scopeId}
     >
-      <input
-        type="search"
-        aria-label={language === 'zh' ? '搜索快捷键' : 'Search shortcuts'}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className="verd-actions-search">
+        <Search size={15} strokeWidth={1.75} aria-hidden />
+        <input
+          type="search"
+          aria-label={language === 'zh' ? '搜索快捷键' : 'Search shortcuts'}
+          placeholder={
+            language === 'zh' ? '搜索快捷键或分类…' : 'Search shortcuts…'
+          }
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       <div className="verd-actions-list">
         {categories.map((category) => (
           <section key={category}>
-            <h3>{category}</h3>
+            <h3>{categoryLabel(category, language)}</h3>
             {filtered
               .filter((action) => action.category === category)
               .map((action) => (

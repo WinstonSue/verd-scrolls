@@ -125,6 +125,26 @@ export function FrameSelectionAppearance({
     t('appearance.styleColor.family5'),
     t('appearance.styleColor.family6'),
   ];
+  const colorSourceOf = (
+    key: 'fill' | 'strokeColor',
+  ): 'theme' | 'custom' | 'none' | 'mixed' => {
+    const states = cells.map((cell) => {
+      const visual =
+        controller?.resolveAppearance?.(cell.id) ??
+        resolveCellAppearance(cell, theme);
+      const val = visual[key];
+      if (val === 'none' || val === 'transparent') return 'none' as const;
+      const sources = cell.appearance?.colorSources;
+      const source =
+        key === 'fill'
+          ? sources && 'fill' in sources
+            ? sources.fill
+            : undefined
+          : sources?.strokeColor;
+      return source === 'custom' ? ('custom' as const) : ('theme' as const);
+    });
+    return states.every((state) => state === states[0]) ? states[0] : 'mixed';
+  };
   return (
     <>
       {!!styleCells.length && (
@@ -179,6 +199,10 @@ export function FrameSelectionAppearance({
           opacity: common('opacity', 1),
           strokeStyle: common('strokeStyle', 'solid'),
           shadow: common('shadow', 'none'),
+        }}
+        colorSources={{
+          fill: colorSourceOf('fill'),
+          strokeColor: colorSourceOf('strokeColor'),
         }}
         identity={JSON.stringify(ids)}
         language={language}

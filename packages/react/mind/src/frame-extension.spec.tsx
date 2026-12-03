@@ -97,7 +97,7 @@ it('shares Mind family metadata with node painting and preserves transparent chi
     extensions,
   );
   expect(root).toMatchObject({
-    ...resolveThemeFamily(theme, 'series-1', 'emphasis', 'overlay'),
+    ...resolveThemeFamily(theme, 'series-1', 'emphasis', 'opaque'),
     styleFamily: 'series-1',
     styleLevel: 'emphasis',
   });

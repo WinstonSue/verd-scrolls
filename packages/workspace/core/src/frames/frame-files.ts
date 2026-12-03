@@ -1,4 +1,9 @@
 import { remapSwimlaneMembers } from '@sue/board-draw';
+import {
+  isCommentThreads,
+  remapCommentThreads,
+  type CommentThread,
+} from '@sue/board-common';
 import { isContentProperties } from '../documents/content-properties';
 import { type MindRootData } from '@sue/board-mind';
 import { remapUmlCell } from '@sue/board-uml';
@@ -42,6 +47,7 @@ export type { DiagramKind, FrameOrganization } from './frame-organization';
  * never owns another file's Frame through `children`.
  */
 export interface FrameFileV2 {
+  comments?: CommentThread[];
   properties?: import('../documents/document-files').ContentProperties;
   format: 'verd-frame';
   version: 2;
@@ -65,6 +71,8 @@ export const isFrameFileV2 = (value: unknown): value is FrameFileV2 => {
   return (
     candidate.format === 'verd-frame' &&
     candidate.version === 2 &&
+    (candidate.comments === undefined ||
+      isCommentThreads(candidate.comments)) &&
     (candidate.properties === undefined ||
       isContentProperties(candidate.properties)) &&
     isFrameCell(candidate.frame) &&
@@ -333,8 +341,12 @@ export const partitionCellStore = (
       .filter((id) => id !== WORKSPACE_ROOT_ID)
       .map((id) => {
         const file = frameFileFor(flat, id);
-        const properties = options?.existing?.get(id)?.properties;
-        return properties ? { ...file, properties } : file;
+        const existing = options?.existing?.get(id);
+        return {
+          ...file,
+          ...(existing?.properties ? { properties: existing.properties } : {}),
+          ...(existing?.comments ? { comments: existing.comments } : {}),
+        };
       }),
     references,
     owners,
@@ -637,7 +649,14 @@ export const remapFrameFileIds = (
     },
     linkContext,
   ) as FrameCell;
-  const result = { ...file, frame, cells };
+  const result = {
+    ...file,
+    frame,
+    cells,
+    ...(file.comments
+      ? { comments: remapCommentThreads(file.comments, idMap) }
+      : {}),
+  };
   delete result.organization;
   return result;
 };
@@ -680,6 +699,12 @@ export const duplicateFrameClosure = (
       const mapped = remapFrameFileIds(original, idMap, {
         targetOwnerOf: (id) => copiedOwners.get(id),
       });
+      if (mapped.comments)
+        mapped.comments = remapCommentThreads(
+          mapped.comments,
+          new Map(),
+          createId,
+        );
       return mapped;
     }),
     rootId: idMap.get(rootId)!,

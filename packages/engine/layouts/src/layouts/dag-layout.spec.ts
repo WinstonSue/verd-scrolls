@@ -71,4 +71,59 @@ describe('layoutDag', () => {
       });
     },
   );
+
+  it('centers mixed-height chains and fan-out parents on the cross axis', () => {
+    const chain = layoutDag(
+      [
+        { id: 'start', width: 128, height: 40 },
+        { id: 'task', width: 168, height: 48 },
+        { id: 'decision', width: 148, height: 84 },
+      ],
+      [
+        { source: 'start', target: 'task' },
+        { source: 'task', target: 'decision' },
+      ],
+      { direction: 'LR' },
+    );
+    const centerY = (id: string, height: number) =>
+      chain.positions[id][1] + height / 2;
+    expect(centerY('start', 40)).toBe(centerY('task', 48));
+    expect(centerY('task', 48)).toBe(centerY('decision', 84));
+
+    const fan = layoutDag(
+      [
+        { id: 'root', width: 120, height: 48 },
+        { id: 'top', width: 160, height: 48 },
+        { id: 'bottom', width: 160, height: 48 },
+      ],
+      [
+        { source: 'root', target: 'top' },
+        { source: 'root', target: 'bottom' },
+      ],
+      { direction: 'LR', nodeSep: 40 },
+    );
+    expect(fan.positions.root[1] + 24).toBe(
+      (fan.positions.top[1] + 24 + fan.positions.bottom[1] + 24) / 2,
+    );
+  });
+
+  it('reduces edge crossings instead of keeping alphabetical rank order', () => {
+    const crossed = layoutDag(
+      [
+        { id: 'a', width: 100, height: 40 },
+        { id: 'b', width: 100, height: 40 },
+        { id: 'c', width: 100, height: 40 },
+        { id: 'd', width: 100, height: 40 },
+      ],
+      [
+        { source: 'a', target: 'd' },
+        { source: 'b', target: 'c' },
+      ],
+      { direction: 'LR' },
+    );
+    expect(
+      (crossed.positions.a[1] - crossed.positions.b[1]) *
+        (crossed.positions.d[1] - crossed.positions.c[1]),
+    ).toBeGreaterThan(0);
+  });
 });

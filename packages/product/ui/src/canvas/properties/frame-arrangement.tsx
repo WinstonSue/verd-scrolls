@@ -79,23 +79,33 @@ export function FrameArrangement({
     controller?.runtime?.registry ?? defaultPlugins.registry,
   );
 
-  const commands = [
+  const alignCommands = (
+    ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const
+  ).map((axis, idx) => ({
+    command: { type: 'align', axis } as FrameSelectionOperation,
+    label: t(`arrange.${axis}`),
+    Icon: [
+      AlignStartVertical,
+      AlignCenterVertical,
+      AlignEndVertical,
+      AlignStartHorizontal,
+      AlignCenterHorizontal,
+      AlignEndHorizontal,
+    ][idx],
+  }));
+  const organizeCommands = [
     {
       command: { type: 'fit-content' } as FrameSelectionOperation,
       label: t('arrange.fitContent'),
+      Icon: Scan,
     },
-    ...(['left', 'center', 'right', 'top', 'middle', 'bottom'] as const).map(
-      (axis) => ({
-        command: { type: 'align', axis } as FrameSelectionOperation,
-        label: t(`arrange.${axis}`),
-      }),
-    ),
     {
       command: {
         type: 'distribute',
         axis: 'horizontal',
       } as FrameSelectionOperation,
       label: t('arrange.distributeHorizontal'),
+      Icon: AlignHorizontalSpaceAround,
     },
     {
       command: {
@@ -103,11 +113,28 @@ export function FrameArrangement({
         axis: 'vertical',
       } as FrameSelectionOperation,
       label: t('arrange.distributeVertical'),
+      Icon: AlignVerticalSpaceAround,
     },
-    ...(['group', 'ungroup', 'lock', 'unlock'] as const).map((type) => ({
-      command: { type } as FrameSelectionOperation,
-      label: t(`arrange.${type}`),
-    })),
+    {
+      command: { type: 'group' } as FrameSelectionOperation,
+      label: t('arrange.group'),
+      Icon: Group,
+    },
+    {
+      command: { type: 'ungroup' } as FrameSelectionOperation,
+      label: t('arrange.ungroup'),
+      Icon: Ungroup,
+    },
+    {
+      command: { type: 'lock' } as FrameSelectionOperation,
+      label: t('arrange.lock'),
+      Icon: Lock,
+    },
+    {
+      command: { type: 'unlock' } as FrameSelectionOperation,
+      label: t('arrange.unlock'),
+      Icon: Unlock,
+    },
   ];
   const styles: CellLayoutStyle[] = [
     'grid',
@@ -198,53 +225,74 @@ export function FrameArrangement({
       data-testid="frame-arrangement"
     >
       <h4>{t('arrange.title')}</h4>
-      <div className="frame-arrangement-buttons">
-        {commands.map(({ command, label }, index) => {
-          const state = controller?.getActionState(
-            frameSelectionActionId(command),
-          );
-          return (
-            <FrameTooltip
-              key={label}
-              disabled={!state?.enabled}
-              content={
-                !state?.enabled
-                  ? frameDisabledReason(state?.reason, language)
-                  : label
-              }
-            >
-              <button
-                type="button"
-                aria-label={label}
-                disabled={
-                  !controller?.getActionState(frameSelectionActionId(command))
-                    .enabled
-                }
-                onClick={() => run(command)}
-              >
-                {(() => {
-                  const Icon = [
-                    Scan,
-                    AlignStartVertical,
-                    AlignCenterVertical,
-                    AlignEndVertical,
-                    AlignStartHorizontal,
-                    AlignCenterHorizontal,
-                    AlignEndHorizontal,
-                    AlignHorizontalSpaceAround,
-                    AlignVerticalSpaceAround,
-                    Group,
-                    Ungroup,
-                    Lock,
-                    Unlock,
-                  ][index];
-                  return <Icon size={16} aria-hidden="true" />;
-                })()}
-              </button>
-            </FrameTooltip>
-          );
-        })}
-      </div>
+      {selection.ids.length > 0 && (
+        <>
+          <div className="frame-arrangement-subrow">
+            <span className="frame-arrangement-subrow__label">
+              {language === 'zh' ? '对齐' : 'Align'}
+            </span>
+            <div className="frame-arrangement-buttons">
+              {alignCommands.map(({ command, label, Icon }) => {
+                const state = controller?.getActionState(
+                  frameSelectionActionId(command),
+                );
+                return (
+                  <FrameTooltip
+                    key={label}
+                    disabled={!state?.enabled}
+                    content={
+                      !state?.enabled
+                        ? frameDisabledReason(state?.reason, language)
+                        : label
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label={label}
+                      disabled={!state?.enabled}
+                      onClick={() => run(command)}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                    </button>
+                  </FrameTooltip>
+                );
+              })}
+            </div>
+          </div>
+          <div className="frame-arrangement-subrow">
+            <span className="frame-arrangement-subrow__label">
+              {language === 'zh' ? '分布与编组' : 'Distribute & Group'}
+            </span>
+            <div className="frame-arrangement-buttons">
+              {organizeCommands.map(({ command, label, Icon }) => {
+                const state = controller?.getActionState(
+                  frameSelectionActionId(command),
+                );
+                return (
+                  <FrameTooltip
+                    key={label}
+                    disabled={!state?.enabled}
+                    content={
+                      !state?.enabled
+                        ? frameDisabledReason(state?.reason, language)
+                        : label
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label={label}
+                      disabled={!state?.enabled}
+                      onClick={() => run(command)}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                    </button>
+                  </FrameTooltip>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
       <label>
         {t('arrange.layout')}
         <FrameSettingsControl
@@ -308,6 +356,7 @@ export function FrameArrangement({
       {onOptimizeLayout && optimizationFileId && (
         <button
           type="button"
+          className="frame-arrangement-layout-btn"
           data-testid="frame-ai-layout"
           disabled={!canOptimize}
           onClick={() => {

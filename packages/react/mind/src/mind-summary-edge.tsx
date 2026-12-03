@@ -10,7 +10,10 @@ import {
   setMindSummaryRange,
   type MindSummaryData,
 } from '@sue/board-mind';
-import { type FrameRenderContext } from '@sue/board-react';
+import {
+  frameInteractiveColors,
+  type FrameRenderContext,
+} from '@sue/board-react';
 import { memo, useMemo, useRef, useState, type PointerEvent } from 'react';
 
 const VisibleBracket = memo(function VisibleBracket({
@@ -31,6 +34,8 @@ const VisibleBracket = memo(function VisibleBracket({
       fill="none"
       stroke={stroke}
       strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       strokeDasharray={
         style === 'dashed' ? '8 4' : style === 'dotted' ? '2 4' : undefined
       }
@@ -178,70 +183,81 @@ export function MindSummaryEdge(context: FrameRenderContext) {
         strokeWidth={12 / Math.max(0.02, scale)}
         data-edge-hit={cell.id}
       />
-      {selected && writable && (
-        <g data-frame-export-exclude fill="#fff" stroke="#6366f1">
-          {(['start', 'end'] as const).map((end) => {
-            const point: Point = bracket[end];
-            return (
-              <circle
-                key={end}
-                data-summary-handle={end}
-                tabIndex={0}
-                role="button"
-                aria-label={`Summary range ${end}`}
-                cx={point[0]}
-                cy={point[1]}
-                r={6 / Math.max(0.02, scale)}
-                strokeWidth={1 / Math.max(0.02, scale)}
-                style={{ cursor: 'grab' }}
-                onPointerDown={(event) => begin(event, end)}
-                onPointerMove={(event) => move(event)}
-                onPointerUp={(event) => move(event, true)}
-                onPointerCancel={cancel}
-                onLostPointerCapture={cancel}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.stopPropagation();
-                    cancel();
-                    return;
-                  }
-                  const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key)
-                    ? -1
-                    : ['ArrowRight', 'ArrowDown'].includes(event.key)
-                      ? 1
-                      : 0;
-                  if (!delta || !writable) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const data = edge.data!;
-                  const key =
-                    end === 'start' ? 'startSiblingId' : 'endSiblingId';
-                  const index = bracket.siblings.indexOf(data[key]) + delta;
-                  const min =
-                      end === 'start'
-                        ? 0
-                        : bracket.siblings.indexOf(data.startSiblingId),
-                    max =
-                      end === 'start'
-                        ? bracket.siblings.indexOf(data.endSiblingId)
-                        : bracket.siblings.length - 1;
-                  if (index < min || index > max) return;
-                  const next = { ...data, [key]: bracket.siblings[index] };
-                  void dispatch({
-                    id: crypto.randomUUID(),
-                    operations: setMindSummaryRange(
-                      store,
-                      edge.id,
-                      next.startSiblingId,
-                      next.endSiblingId,
-                    ),
-                  });
-                }}
-              />
-            );
-          })}
-        </g>
-      )}
+      {selected &&
+        writable &&
+        (() => {
+          const interactive = frameInteractiveColors(
+            context.theme ?? resolveBoardTheme(),
+          );
+          return (
+            <g
+              data-frame-export-exclude
+              fill={interactive.controlFill}
+              stroke={interactive.stroke}
+            >
+              {(['start', 'end'] as const).map((end) => {
+                const point: Point = bracket[end];
+                return (
+                  <circle
+                    key={end}
+                    data-summary-handle={end}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Summary range ${end}`}
+                    cx={point[0]}
+                    cy={point[1]}
+                    r={5 / Math.max(0.02, scale)}
+                    strokeWidth={1.5 / Math.max(0.02, scale)}
+                    style={{ cursor: 'grab' }}
+                    onPointerDown={(event) => begin(event, end)}
+                    onPointerMove={(event) => move(event)}
+                    onPointerUp={(event) => move(event, true)}
+                    onPointerCancel={cancel}
+                    onLostPointerCapture={cancel}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.stopPropagation();
+                        cancel();
+                        return;
+                      }
+                      const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                        ? -1
+                        : ['ArrowRight', 'ArrowDown'].includes(event.key)
+                          ? 1
+                          : 0;
+                      if (!delta || !writable) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const data = edge.data!;
+                      const key =
+                        end === 'start' ? 'startSiblingId' : 'endSiblingId';
+                      const index = bracket.siblings.indexOf(data[key]) + delta;
+                      const min =
+                          end === 'start'
+                            ? 0
+                            : bracket.siblings.indexOf(data.startSiblingId),
+                        max =
+                          end === 'start'
+                            ? bracket.siblings.indexOf(data.endSiblingId)
+                            : bracket.siblings.length - 1;
+                      if (index < min || index > max) return;
+                      const next = { ...data, [key]: bracket.siblings[index] };
+                      void dispatch({
+                        id: crypto.randomUUID(),
+                        operations: setMindSummaryRange(
+                          store,
+                          edge.id,
+                          next.startSiblingId,
+                          next.endSiblingId,
+                        ),
+                      });
+                    }}
+                  />
+                );
+              })}
+            </g>
+          );
+        })()}
     </g>
   );
 }

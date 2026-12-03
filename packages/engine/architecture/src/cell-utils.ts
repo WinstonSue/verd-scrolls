@@ -356,7 +356,7 @@ export const layoutArchitectureCells = (
       width: right - minX,
       height: bottom - minY,
       derived: true,
-      outline: 'rectangle',
+      outline: { kind: 'roundRectangle', radius: 12 },
     } as NodeGeometry;
     if (!layer.geometry.derived) {
       const base = layer.geometry;

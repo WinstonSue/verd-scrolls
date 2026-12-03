@@ -32,10 +32,15 @@ import type {
   DocumentEditOrigin,
   WorkspaceSessionSnapshot,
 } from '@sue/verd-board-workspace';
-import { parseWorkspaceLink, type ActionResult } from '@sue/board-common';
+import {
+  parseWorkspaceLink,
+  type ActionResult,
+  type TextCommentAnchor,
+} from '@sue/board-common';
 import { createPreviewRevisions } from './preview-revisions';
 
 export interface PreviewOptions {
+  onCommentSelection?(fileId: string, anchor: TextCommentAnchor): void;
   referenceCards?: boolean;
   linkActivation?: RichTextLinkActivation;
   snapshot: WorkspaceSessionSnapshot;
@@ -134,6 +139,7 @@ export function createWorkspaceDocumentPreviewCache() {
     {
       options: PreviewOptions;
       adapter: FrameDocumentReferences;
+      flushAll(): Promise<boolean>;
       dispose(): void;
       reconcile(): void;
     }
@@ -166,6 +172,14 @@ export function createWorkspaceDocumentPreviewCache() {
     const entry = {
       options,
       adapter: null! as FrameDocumentReferences,
+      flushAll: async () => {
+        for (const controller of editors.values()) {
+          const result = await controller.flushEditing();
+          if (result.status !== 'completed' && result.status !== 'noop')
+            return false;
+        }
+        return true;
+      },
       dispose: () => {
         for (const waiter of [...waiting]) waiter.resolve(null);
       },
@@ -209,6 +223,7 @@ export function createWorkspaceDocumentPreviewCache() {
         latest.scroll,
         latest.editRequest,
         !!latest.edit,
+        !!latest.onCommentSelection,
         ...[...(latest.restore ?? [])].flat(),
       ];
     };
@@ -240,6 +255,9 @@ export function createWorkspaceDocumentPreviewCache() {
         : undefined,
       rename: entry.options.rename
         ? (...args) => entry.options.rename?.(...args)
+        : undefined,
+      onCommentSelection: entry.options.onCommentSelection
+        ? (...args) => entry.options.onCommentSelection?.(...args)
         : undefined,
     });
     entry.adapter = {
@@ -342,6 +360,11 @@ export function createWorkspaceDocumentPreviewCache() {
         entry.dispose();
         entries.delete(key);
       }
+  };
+  get.flushAll = async () => {
+    for (const entry of entries.values())
+      if (!(await entry.flushAll())) return false;
+    return true;
   };
   return get;
 }
@@ -1047,6 +1070,12 @@ function DocumentFrameEditor({
           {...embeddedEditorFocus}
           foldingKey={JSON.stringify([options.instance, targetId])}
           value={file.text}
+          comments={file.comments}
+          onCommentSelection={
+            options.onCommentSelection
+              ? (anchor) => options.onCommentSelection?.(targetId, anchor)
+              : undefined
+          }
           history={options.history}
           restore={options.restore?.get(instanceId)}
           onImageFile={options.insertImage ?? readDocumentImage}

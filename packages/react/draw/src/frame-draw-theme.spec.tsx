@@ -72,7 +72,7 @@ const hex = (color: string) => {
 };
 
 describe('Draw role colors', () => {
-  it('uses an explicit source family for table edges', () => {
+  it('uses neutral structural stroke for Draw edges independent of source custom colors', () => {
     const source = createTableCell('table', [[0, 0]], 2, 2);
     source.appearance = {
       styleColor: 'series-5',
@@ -91,8 +91,7 @@ describe('Draw role colors', () => {
     const theme = resolveBoardTheme(undefined, 'light');
     expect(drawThemeSeriesIndex(source)).toBe(0);
     expect(drawThemeAppearance(context(edge, theme, store))).toMatchObject({
-      styleFamily: 'series-5',
-      strokeColor: resolveThemeSeries(theme, 4, 'node', 'overlay').strokeColor,
+      strokeColor: theme.stroke,
       fill: 'none',
     });
   });
@@ -131,9 +130,7 @@ describe('Draw role colors', () => {
         source.appearance.styleColor = undefined;
         expect(visual()).toMatchObject(automatic);
         expect(drawThemeAppearance(context(edge, theme, store))).toMatchObject({
-          styleFamily: 'series-1',
-          strokeColor: resolveThemeSeries(theme, 0, 'node', 'overlay')
-            .strokeColor,
+          strokeColor: theme.stroke,
           fill: 'none',
         });
       }
@@ -199,7 +196,7 @@ describe('Draw role colors', () => {
     }
   });
   it.each(themes)(
-    '$mode/$appearance maps structural shape families and source edges without inheriting custom colors',
+    '$mode/$appearance maps structural shape families and neutral structural edges without inheriting custom colors',
     ({ mode, appearance }) => {
       const theme = resolveBoardTheme({ themeColorMode: mode }, appearance);
       const nodes = ['rectangle', 'ellipse', 'diamond', 'store'].map(shape);
@@ -207,7 +204,7 @@ describe('Draw role colors', () => {
         expect(drawThemeSeriesIndex(node)).toBe(index);
         const actual = drawThemeAppearance(context(node, theme));
         expect(actual).toMatchObject(
-          resolveThemeSeries(theme, index, 'node', 'overlay'),
+          resolveThemeSeries(theme, index, 'node', 'opaque'),
         );
         expect(actual?.styleLevel).toBe('node');
         return actual!.fill;
@@ -237,15 +234,14 @@ describe('Draw role colors', () => {
       };
       const store = { rootId: 'frame', cells: { [source.id]: source, edge } };
       expect(drawThemeAppearance(context(edge, theme, store))).toMatchObject({
-        strokeColor: resolveThemeSeries(theme, 2, 'node', 'overlay')
-          .strokeColor,
+        strokeColor: theme.stroke,
       });
       expect(
         drawThemeAppearance(
           context({ ...edge, source: { point: [0, 0] } }, theme),
         ),
       ).toMatchObject({
-        strokeColor: resolveThemeSeries(theme, 0).strokeColor,
+        strokeColor: theme.stroke,
       });
       expect(drawThemeAppearance(context(shape('text'), theme))).toMatchObject({
         fill: 'none',
@@ -529,12 +525,17 @@ it('resolves lane-backed node paint against the actual container while retaining
     body.entry,
   ).fill!;
   expect(first.background).toBe(background);
-  expect(first.exportFill).toBe(compositeThemeFill(first.fill!, background));
-  expect(
-    colorContrast(first.exportFill!, first.textColor!),
-  ).toBeGreaterThanOrEqual(4.5);
+  expect(first.fill).toBe(
+    compositeThemeFill(
+      resolveThemeSeries(theme, 3, 'node', 'overlay').fill,
+      background,
+    ),
+  );
+  expect(colorContrast(first.fill!, first.textColor!)).toBeGreaterThanOrEqual(
+    4.5,
+  );
   lane.appearance = { styleColor: 'series-2' };
   expect(visual().styleFamily).toBe('series-4');
-  expect(visual().exportFill).not.toBe(first.exportFill);
+  expect(visual().fill).not.toBe(first.fill);
   expect(theme.canvas).toBe('#f4d35e');
 });

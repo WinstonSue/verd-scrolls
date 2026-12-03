@@ -232,16 +232,12 @@ export const mindPresentation = (
   const board = mindBoardTheme(frame, appearance);
   const styleFamily = mindStyleFamily(store, cell.id);
   const styleLevel = cell.kind === 'mind-root' ? 'emphasis' : 'node';
-  const tone = resolveThemeFamily(
-    board,
-    styleFamily,
-    styleLevel,
-    appearance ? 'overlay' : 'opaque',
-  );
+  const tone = resolveThemeFamily(board, styleFamily, styleLevel, 'opaque');
+  const defaultFill = cell.kind === 'mind-root' ? tone.fill : 'none';
   const fill = resolveThemeColor(
     cell.appearance?.fill,
     cell.appearance?.colorSources?.fill,
-    cell.kind === 'mind-root' ? tone.fill : 'none',
+    defaultFill,
     board,
   );
   const background = compositeThemeFill(fill, board.canvas);

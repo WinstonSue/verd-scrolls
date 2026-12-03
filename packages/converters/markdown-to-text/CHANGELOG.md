@@ -1,5 +1,12 @@
 # @sue/board-markdown-to-text
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @sue/board-common@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

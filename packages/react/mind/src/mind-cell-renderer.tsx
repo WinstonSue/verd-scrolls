@@ -213,41 +213,54 @@ const MindTopicContent = memo(function MindTopicContent(
         </foreignObject>
       )}
       {isBoardTextDocument(data?.note) && !data?.noteCollapsed && (
-        <foreignObject
-          data-mind-note
-          x={geometry.x + 8}
-          y={geometry.y + geometry.height - metrics.noteHeight}
-          width={Math.max(1, geometry.width - 16)}
-          height={Math.max(1, metrics.noteHeight - 4)}
-          stroke="none"
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            context.select();
-          }}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            if (!context.readonly && !context.pending) setEditingNote(true);
-          }}
-        >
-          {editingNote ? (
-            <FrameTextEditor
-              text={data.note}
-              defaultAlign={Alignment.left}
-              style={noteStyle}
-              mode="block"
-              readonly={context.readonly || context.pending}
-              onClose={() => setEditingNote(false)}
-              onHistory={context.history}
-              onChange={({ newText }) => commitNote(newText)}
-            />
-          ) : (
-            <FrameRichText
-              text={data.note}
-              defaultAlign={Alignment.left}
-              style={noteStyle}
-            />
-          )}
-        </foreignObject>
+        <>
+          <line
+            data-frame-interaction-ignore
+            x1={geometry.x + 10}
+            x2={geometry.x + geometry.width - 10}
+            y1={geometry.y + geometry.height - metrics.noteHeight - 1}
+            y2={geometry.y + geometry.height - metrics.noteHeight - 1}
+            stroke="currentColor"
+            strokeOpacity={0.18}
+            strokeWidth={1}
+            pointerEvents="none"
+          />
+          <foreignObject
+            data-mind-note
+            x={geometry.x + 8}
+            y={geometry.y + geometry.height - metrics.noteHeight}
+            width={Math.max(1, geometry.width - 16)}
+            height={Math.max(1, metrics.noteHeight - 4)}
+            stroke="none"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              context.select();
+            }}
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              if (!context.readonly && !context.pending) setEditingNote(true);
+            }}
+          >
+            {editingNote ? (
+              <FrameTextEditor
+                text={data.note}
+                defaultAlign={Alignment.left}
+                style={noteStyle}
+                mode="block"
+                readonly={context.readonly || context.pending}
+                onClose={() => setEditingNote(false)}
+                onHistory={context.history}
+                onChange={({ newText }) => commitNote(newText)}
+              />
+            ) : (
+              <FrameRichText
+                text={data.note}
+                defaultAlign={Alignment.left}
+                style={noteStyle}
+              />
+            )}
+          </foreignObject>
+        </>
       )}
       {zoom &&
         data?.image &&
@@ -264,7 +277,7 @@ const MindTopicContent = memo(function MindTopicContent(
               zIndex: 80,
               display: 'grid',
               placeItems: 'center',
-              background: '#0f172acc',
+              background: 'var(--vm-backdrop, rgb(15 23 42 / 78%))',
             }}
           >
             <img

@@ -44,7 +44,7 @@ it.each(BoardStyleColors)(
               theme,
               BoardStyleColors.indexOf(family),
               level,
-              'overlay',
+              'opaque',
             ),
           );
           expect(visual.styleFamily).toBe(family);

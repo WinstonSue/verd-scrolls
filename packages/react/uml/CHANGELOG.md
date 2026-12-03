@@ -1,5 +1,15 @@
 # @sue/board-react-uml
 
+## 0.2.3
+
+### Patch Changes
+
+- Refine diagram arrangement, edge routing, theme colors, and the canvas editing controls used across diagram types.
+- Updated dependencies
+  - @sue/board-core@0.2.2
+  - @sue/board-uml@0.2.2
+  - @sue/board-react@0.2.3
+
 ## 0.2.2
 
 ### Patch Changes

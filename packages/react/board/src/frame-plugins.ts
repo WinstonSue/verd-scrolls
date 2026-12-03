@@ -94,6 +94,8 @@ export interface FrameToolContribution {
 export interface FrameCellUI {
   /** Structural backgrounds stay below their members, including when selected. */
   background?: boolean;
+  /** Foreground edges (e.g. UML sequence messages) paint above participant lifelines/activations. */
+  foreground?: boolean;
   topic?: boolean;
   pasteTarget?: boolean;
   pointerMove?: boolean;

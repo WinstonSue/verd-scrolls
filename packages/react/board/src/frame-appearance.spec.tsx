@@ -207,7 +207,7 @@ it.each([
             ).toBeGreaterThanOrEqual(3);
             if (cell.kind === 'uml-note')
               expect(visual.fill).toBe(
-                resolveThemeSeries(theme, 2, 'node', 'overlay').fill,
+                resolveThemeSeries(theme, 2, 'node', 'opaque').fill,
               );
             for (const text of element.querySelectorAll('text[fill]')) {
               const color = text.getAttribute('fill');

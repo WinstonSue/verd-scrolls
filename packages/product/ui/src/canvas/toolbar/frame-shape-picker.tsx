@@ -13,6 +13,7 @@ import {
 } from '@floating-ui/react';
 import { Waypoints, FileText } from 'lucide-react';
 import { createDefaultShapeGeometryRegistry } from '@sue/board-core';
+import { usePortalRoot } from '../../shared/components/portal-root';
 import { useI18n, type Translations } from '../../i18n';
 
 const shapes = createDefaultShapeGeometryRegistry();
@@ -181,6 +182,7 @@ function ShapeButton({
   onClick(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const portalRoot = usePortalRoot();
   const tooltipId = useId();
   const { refs, floatingStyles, context } = useFloating({
     open,
@@ -216,7 +218,7 @@ function ShapeButton({
         <ShapeGlyph name={shape} />
       </button>
       {open && (
-        <FloatingPortal>
+        <FloatingPortal root={portalRoot}>
           <div
             id={tooltipId}
             role="tooltip"

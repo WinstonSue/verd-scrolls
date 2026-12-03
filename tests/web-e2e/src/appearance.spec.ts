@@ -7,7 +7,7 @@ import {
   expectSettingValue,
   selectSetting,
 } from '../../helpers/settings-controls';
-import { roleTone } from './theme-role-values';
+import { roleTone, themeCanvas } from './theme-role-values';
 import { readable } from './text-color-checks';
 import { persistedWorkspace } from './workspace-nav';
 import { readFileSync } from 'node:fs';
@@ -388,7 +388,20 @@ test('canvas and embedded documents adapt without changing authored colors, came
   ).toHaveAttribute('fill', '#fff');
   await expect(
     active(page).locator('[data-cell-id="legacy-shape"]'),
-  ).toHaveAttribute('fill', (await roleTone(page, 'default', 'dark')).fill);
+  ).toHaveAttribute(
+    'fill',
+    (
+      await roleTone(
+        page,
+        'default',
+        'dark',
+        'primary',
+        'normal',
+        'opaque',
+        '#f9f8ed',
+      )
+    ).fill,
+  );
   expect(await writes()).toBe(count);
   await page.screenshot({
     path: testInfo.outputPath('dark-interface-original-canvas.png'),
@@ -452,7 +465,7 @@ test('all five neutral themes have light and dark variants, including export ove
   expect(lightSvg).toContain('data-board-appearance="light"');
   expect(darkSvg).toContain('data-board-appearance="dark"');
   expect(lightSvg).toContain('#f2f8f9');
-  expect(darkSvg).toContain('#1c1d20');
+  expect(darkSvg).toContain('#151a1a');
   await expect(canvas(page)).toHaveAttribute('data-board-appearance', 'dark');
 });
 
@@ -677,7 +690,7 @@ test('raster exports honor explicit light and dark appearances for PNG and JPEG'
         },
         { data, format },
       );
-      const expected = mode === 'light' ? [242, 248, 249] : [28, 29, 32];
+      const expected = mode === 'light' ? [242, 248, 249] : [21, 26, 26];
       for (let i = 0; i < 3; i++)
         expect(Math.abs(pixel[i] - expected[i])).toBeLessThanOrEqual(
           format === 'jpeg' ? 3 : 0,
@@ -713,7 +726,17 @@ test('manual default-colored overrides persist and can be reset independently to
   await active(page).getByLabel('Reset fill to theme', { exact: true }).click();
   await expect(shape).toHaveAttribute(
     'fill',
-    (await roleTone(page, 'default', 'dark')).fill,
+    (
+      await roleTone(
+        page,
+        'default',
+        'dark',
+        'primary',
+        'normal',
+        'opaque',
+        '#f9f8ed',
+      )
+    ).fill,
   );
   await expect(
     active(page).locator('[data-cell-id="custom-shape"]'),
@@ -843,7 +866,9 @@ test('repeated references retain the source theme through static preview, inline
   expect(exported).toContain(
     (await roleTone(page, 'retro', 'dark', 'primary', 'normal', 'opaque')).fill,
   );
-  expect(exported).toContain('#242321');
+  expect(exported).toContain(
+    `fill="${await themeCanvas(page, 'retro', 'dark')}"`,
+  );
 });
 
 test('workspace primary actions meet text contrast in both themes and every solid state', async ({

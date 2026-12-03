@@ -10,6 +10,7 @@ import {
 import type { NodeGeometry } from '@sue/board-core';
 import type { FrameCameraStore } from './frame-camera-store';
 import { FrameInteractionStroke } from './frame-interaction-stroke';
+import { frameInteractiveColors, useFrameTheme } from './frame-theme';
 
 const emptyEdges: readonly string[] = [];
 const primitives = 'path,rect,ellipse,circle,line,polyline,polygon';
@@ -65,6 +66,7 @@ export function FrameNodeInteraction({
   kind?: 'node' | 'edge';
   children: ReactNode;
 }) {
+  const interactionStroke = frameInteractiveColors(useFrameTheme()).stroke;
   const body = useRef<SVGGElement>(null);
   const subscribe = useMemo(
     () => (notify: () => void) => {
@@ -175,7 +177,7 @@ export function FrameNodeInteraction({
             property === 'stroke-dasharray' ? 'none' : '',
           ),
         );
-      clone.setAttribute('stroke', '#6366f1');
+      clone.setAttribute('stroke', interactionStroke);
       clone.setAttribute(
         'stroke-width',
         String(resolvedWidth + (level === 2 ? 1 : 0)),
@@ -248,7 +250,16 @@ export function FrameNodeInteraction({
         : { markup, width, target },
     );
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, [level, bounds, children, baseWidth, cellId, kind, paintRevision]);
+  }, [
+    level,
+    bounds,
+    children,
+    baseWidth,
+    cellId,
+    kind,
+    paintRevision,
+    interactionStroke,
+  ]);
   useLayoutEffect(() => {
     if (!level || !body.current) return;
     // A nested renderer can update its own path without rebuilding the scene.

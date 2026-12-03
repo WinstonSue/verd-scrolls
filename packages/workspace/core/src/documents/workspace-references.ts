@@ -4,6 +4,7 @@ import {
   remapWorkspaceLink,
   type BoardTextDocument,
   type BoardTextNode,
+  remapCommentThreads,
 } from '@sue/board-common';
 import {
   isDocumentCell,
@@ -22,6 +23,10 @@ import {
   type WorkspaceFile,
 } from './document-files';
 import { createWorkspaceCellRegistry } from '../frames/plugins';
+import {
+  captureTextCommentAnchor,
+  resolveTextCommentAnchor,
+} from '@sue/board-react-text/schema';
 
 export interface WorkspaceReference {
   sourceId: string;
@@ -262,13 +267,46 @@ export function remapWorkspaceFiles(
         }),
       ) as BoardTextDocument;
       text.plainText = deriveBoardTextPlainText(text.content);
+      const comments =
+        file.comments &&
+        remapCommentThreads(
+          file.comments,
+          idMap,
+          copy ? createId : undefined,
+        ).map((thread) => {
+          if (
+            thread.anchor.kind !== 'text' ||
+            thread.anchor.state !== 'attached'
+          )
+            return thread;
+          // Identity/link remapping preserves content positions. Rebase only a
+          // range proven valid in the source, never a stale or guessed quote.
+          const range = resolveTextCommentAnchor(
+            file.text.content,
+            thread.anchor,
+          );
+          const anchor = range && captureTextCommentAnchor(text.content, range);
+          return anchor && anchor.quote === thread.anchor.quote
+            ? {
+                ...thread,
+                anchor: {
+                  ...anchor,
+                  originalQuote:
+                    thread.anchor.originalQuote ?? thread.anchor.quote,
+                },
+              }
+            : thread;
+        });
       return {
         ...file,
         id,
         text,
+        ...(comments ? { comments } : {}),
       };
     }
     const next = remapFrameFileIds(file, idMap, { registry, targetOwnerOf });
+    if (next.comments && copy)
+      next.comments = remapCommentThreads(next.comments, new Map(), createId);
     return next;
   });
   return { files: remapped, idMap };

@@ -56,12 +56,10 @@ it('keeps ordinary classes in the classifier family while allowing individual fa
   expect(umlThemeAppearance(context('b')).fill).not.toBe(
     umlThemeAppearance(context('c')).fill,
   );
-  expect(umlThemeAppearance(context('edge')).strokeColor).toBe(
-    umlThemeAppearance(context('b')).strokeColor,
-  );
+  expect(umlThemeAppearance(context('edge')).strokeColor).toBe(theme.stroke);
 });
 
-it('shares note and fragment families with their edges while retaining structural transparency', () => {
+it('keeps note opaque, fragments structurally transparent, and UML edges neutral', () => {
   const frame = createFrameCell('frame');
   const store = createCellStore(frame);
   for (const [kind, operator, index] of [
@@ -102,12 +100,10 @@ it('shares note and fragment families with their edges while retaining structura
         expect(automatic.fill).toBe(
           kind === 'uml-fragment'
             ? 'none'
-            : resolveThemeSeries(theme, index, 'node', 'overlay').fill,
+            : resolveThemeSeries(theme, index, 'node', 'opaque').fill,
         );
         expect(umlThemeAppearance(context(edge.id))).toMatchObject({
-          styleFamily: automatic.styleFamily,
-          strokeColor: resolveThemeSeries(theme, index, 'node', 'overlay')
-            .strokeColor,
+          strokeColor: theme.stroke,
           fill: 'none',
         });
         expect(JSON.stringify(store)).toBe(before);
@@ -121,9 +117,8 @@ it('shares note and fragment families with their edges while retaining structura
           colorSources: { strokeColor: 'custom' },
         };
         expect(umlThemeAppearance(context(edge.id))).toMatchObject({
-          styleFamily: 'series-5',
-          strokeColor: resolveThemeSeries(theme, 4, 'node', 'overlay')
-            .strokeColor,
+          strokeColor: theme.stroke,
+          fill: 'none',
         });
         delete node.appearance;
         expect(umlThemeAppearance(context(node.id))).toMatchObject(automatic);
@@ -132,7 +127,7 @@ it('shares note and fragment families with their edges while retaining structura
             ...context(edge.id),
             cell: { ...edge, source: { point: [0, 0] } },
           }),
-        ).toMatchObject({ styleFamily: 'series-1' });
+        ).toMatchObject({ strokeColor: theme.stroke, fill: 'none' });
       }
   }
 });

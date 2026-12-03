@@ -81,11 +81,29 @@ export const routeOrthogonal = (
   const points: Point[] = [source, sourceStub];
   if (horizontal(sourceSide) === horizontal(targetSide)) {
     if (horizontal(sourceSide)) {
-      const midX = (sourceStub[0] + targetStub[0]) / 2;
-      points.push([midX, sourceStub[1]], [midX, targetStub[1]]);
+      if (gap !== undefined && gap <= 0) {
+        const span = Math.abs(sourceStub[1] - targetStub[1]);
+        const midY =
+          span >= margin * 2
+            ? (sourceStub[1] + targetStub[1]) / 2
+            : Math.min(sourceStub[1], targetStub[1]) - Math.max(margin * 2, 48);
+        points.push([sourceStub[0], midY], [targetStub[0], midY]);
+      } else {
+        const midX = (sourceStub[0] + targetStub[0]) / 2;
+        points.push([midX, sourceStub[1]], [midX, targetStub[1]]);
+      }
     } else {
-      const midY = (sourceStub[1] + targetStub[1]) / 2;
-      points.push([sourceStub[0], midY], [targetStub[0], midY]);
+      if (gap !== undefined && gap <= 0) {
+        const span = Math.abs(sourceStub[0] - targetStub[0]);
+        const midX =
+          span >= margin * 2
+            ? (sourceStub[0] + targetStub[0]) / 2
+            : Math.min(sourceStub[0], targetStub[0]) - Math.max(margin * 2, 48);
+        points.push([midX, sourceStub[1]], [midX, targetStub[1]]);
+      } else {
+        const midY = (sourceStub[1] + targetStub[1]) / 2;
+        points.push([sourceStub[0], midY], [targetStub[0], midY]);
+      }
     }
   } else if (horizontal(sourceSide)) {
     points.push([targetStub[0], sourceStub[1]]);

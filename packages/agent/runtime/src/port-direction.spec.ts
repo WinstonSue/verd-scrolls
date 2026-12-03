@@ -12,6 +12,7 @@ import { prepareAuthoringBatch } from './authoring';
 import { applyPreparedBatch } from './apply';
 import { readNativeSnapshot } from './node/workspace-lock';
 import { runCli } from './cli';
+import { editWorkspaceLease } from './node/authoring-lease';
 
 async function fixture(pattern = 'workflow-dag'): Promise<FrameFileV2> {
   return JSON.parse(
@@ -88,6 +89,10 @@ it('reports each reversed endpoint with its pointer, without changing the file o
 
 it('keeps direction warnings non-blocking through plan, CLI validate and apply', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'verd-port-direction-'));
+  const { credential } = await editWorkspaceLease(root, {
+    type: 'acquire',
+    ownerId: 'direction-test',
+  });
   try {
     const file = await fixture('workflow-process');
     const plan = await prepareAuthoringBatch(await readNativeSnapshot(root), [
@@ -120,9 +125,11 @@ it('keeps direction warnings non-blocking through plan, CLI validate and apply',
         ]),
       },
     });
-    await applyPreparedBatch(root, plan);
+    await applyPreparedBatch(root, plan, credential);
     expect((await readNativeSnapshot(root)).entries).toHaveLength(1);
   } finally {
+    if (credential)
+      await editWorkspaceLease(root, { type: 'release', credential });
     await fs.rm(root, { recursive: true, force: true });
   }
 });

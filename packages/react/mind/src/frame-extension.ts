@@ -291,6 +291,28 @@ export const createMindFrameExtensions = (
           styleLevel: 'node',
         };
       },
+      highlightBounds: (store, cell, geometry) => {
+        if (!isEdgeCell(cell)) return undefined;
+        const range = cell.data as
+          { startSiblingId?: string; endSiblingId?: string } | undefined;
+        const ids = [
+          range?.startSiblingId,
+          range?.endSiblingId,
+          'cellId' in cell.target ? cell.target.cellId : undefined,
+        ];
+        const boxes = ids.flatMap((nodeId) => {
+          if (!nodeId) return [];
+          const target = store.cells[nodeId];
+          if (!isNodeCell(target)) return [];
+          return [geometry.get(nodeId) ?? target.geometry];
+        });
+        if (!boxes.length) return undefined;
+        const minX = Math.min(...boxes.map((box) => box.x));
+        const minY = Math.min(...boxes.map((box) => box.y));
+        const maxX = Math.max(...boxes.map((box) => box.x + box.width));
+        const maxY = Math.max(...boxes.map((box) => box.y + box.height));
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+      },
       render: (context) => createElement(MindSummaryEdge, context),
     },
     {

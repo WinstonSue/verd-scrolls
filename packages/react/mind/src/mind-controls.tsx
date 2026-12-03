@@ -1,4 +1,4 @@
-import { Plus, Minus } from 'lucide-react';
+import { Minus } from 'lucide-react';
 import { isNodeCell } from '@sue/board-core';
 import {
   mindChildIds,
@@ -25,7 +25,8 @@ export const renderMindControls = (context: FrameRenderContext) => {
   if (!children.length || (!collapsed && !context.hovered && !context.selected))
     return null;
   const side = mindGrowthSide(store, cell.id);
-  const pad = 22 / Math.max(0.02, context.scale);
+  const factor = Math.max(0.02, context.scale);
+  const pad = 20 / factor;
   const point =
     side === 'left'
       ? [geometry.x - pad, geometry.y + geometry.height / 2]
@@ -37,7 +38,8 @@ export const renderMindControls = (context: FrameRenderContext) => {
               geometry.x + geometry.width / 2,
               geometry.y + geometry.height + pad,
             ];
-  const radius = 11 / Math.max(0.02, context.scale);
+  const radius = 10 / factor;
+  const descendantCount = collapsed ? mindDescendantCount(store, cell.id) : 0;
   const label = collapsed ? 'Expand child topics' : 'Collapse child topics';
   const toggle = () => {
     if (context.pending) return;
@@ -93,33 +95,49 @@ export const renderMindControls = (context: FrameRenderContext) => {
           toggle();
         }}
       >
-        <title>
-          {collapsed
-            ? `${label} (${mindDescendantCount(store, cell.id)})`
-            : label}
-        </title>
+        <title>{collapsed ? `${label} (${descendantCount})` : label}</title>
         <circle
           cx={point[0]}
           cy={point[1]}
           r={radius}
-          fill="var(--board-surface, #fff)"
-          stroke="var(--board-primary, #6366f1)"
+          fill={
+            collapsed
+              ? 'var(--board-primary, #4f46e5)'
+              : 'var(--board-surface, #fff)'
+          }
+          stroke="var(--board-primary, #4f46e5)"
+          strokeWidth={1.5 / factor}
         />
-        {(() => {
-          const Icon = collapsed ? Plus : Minus;
-          const size = 14 / Math.max(0.02, context.scale);
-          return (
-            <Icon
-              x={point[0] - size / 2}
-              y={point[1] - size / 2}
-              width={size}
-              height={size}
-              strokeWidth={1.75}
-              color="var(--board-primary, #6366f1)"
-              aria-hidden="true"
-            />
-          );
-        })()}
+        {collapsed ? (
+          <text
+            x={point[0]}
+            y={point[1]}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={10 / factor}
+            fontWeight={600}
+            fill="var(--board-surface, #fff)"
+            stroke="none"
+            pointerEvents="none"
+          >
+            {descendantCount > 99 ? '99+' : descendantCount}
+          </text>
+        ) : (
+          (() => {
+            const size = 12 / factor;
+            return (
+              <Minus
+                x={point[0] - size / 2}
+                y={point[1] - size / 2}
+                width={size}
+                height={size}
+                strokeWidth={2}
+                color="var(--board-primary, #4f46e5)"
+                aria-hidden="true"
+              />
+            );
+          })()
+        )}
       </g>
     </g>
   );

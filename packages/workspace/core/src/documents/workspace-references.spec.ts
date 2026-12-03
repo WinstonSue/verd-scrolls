@@ -15,6 +15,10 @@ import {
 } from './document-files';
 import { createWorkspaceLink, parseWorkspaceLink } from '@sue/board-common';
 import {
+  captureTextCommentAnchor,
+  resolveTextCommentAnchor,
+} from '@sue/board-react-text/schema';
+import {
   parseWorkspaceExport,
   remapWorkspaceFiles,
   validateWorkspaceReferences,
@@ -73,6 +77,69 @@ const fixture = (): WorkspaceFile[] => {
   ];
   return [board, doc, createDocumentFile('outside')];
 };
+
+it('keeps copied text comments attached when stable workspace links are remapped', () => {
+  const document = createDocumentFile('source-document');
+  document.text.content = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        attrs: { blockId: 'paragraph' },
+        content: [
+          {
+            type: 'text',
+            text: 'Read this',
+            marks: [
+              { type: 'link', attrs: { href: 'verd://file/source-document' } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  document.text.plainText = 'Read this';
+  const anchor = captureTextCommentAnchor(document.text.content, {
+    from: 1,
+    to: 10,
+  })!;
+  anchor.originalQuote = 'Creation-time wording';
+  document.comments = [
+    {
+      id: 'review',
+      anchor,
+      status: 'open',
+      messages: [
+        {
+          id: 'message',
+          role: 'user',
+          body: 'Expand',
+          createdAt: '2026-12-03T00:00:00Z',
+        },
+      ],
+    },
+  ];
+  let seq = 0;
+  const { files } = remapWorkspaceFiles(
+    [document],
+    () => false,
+    () => `copied-${++seq}`,
+    { rootId: document.id },
+  );
+  const copy = files[0];
+  if (copy.format !== 'verd-document') throw new Error('Expected document');
+  const copiedAnchor = copy.comments![0].anchor;
+  expect(copiedAnchor.kind).toBe('text');
+  if (copiedAnchor.kind === 'text')
+    expect(resolveTextCommentAnchor(copy.text.content, copiedAnchor)).toEqual({
+      from: 1,
+      to: 10,
+    });
+  expect(copiedAnchor).toMatchObject({
+    originalQuote: 'Creation-time wording',
+  });
+  expect(copy.comments![0].id).not.toBe('review');
+});
 
 describe('mixed workspace dependencies', () => {
   it('allows cycles, visits shared targets once, and ignores navigation links', () => {

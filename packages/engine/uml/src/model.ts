@@ -45,17 +45,22 @@ export function createUmlClassCell(
   id: string,
   classifier: UmlClassifier = 'class',
 ): NodeCell<UmlClassData> {
+  const base = node(
+    id,
+    'uml-class',
+    classifier === 'interface'
+      ? 'Interface'
+      : classifier === 'enum'
+        ? 'Enum'
+        : 'Class',
+    { classifier, attributes: [], methods: [] },
+  );
   return {
-    ...node(
-      id,
-      'uml-class',
-      classifier === 'interface'
-        ? 'Interface'
-        : classifier === 'enum'
-          ? 'Enum'
-          : 'Class',
-      { classifier, attributes: [], methods: [] },
-    ),
+    ...base,
+    geometry: {
+      ...base.geometry,
+      outline: { kind: 'roundRectangle', radius: 8 },
+    },
     ports: umlPorts(),
   };
 }

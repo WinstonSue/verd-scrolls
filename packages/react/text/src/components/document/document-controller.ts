@@ -37,6 +37,10 @@ import {
 import { findInDocument } from './document-search';
 import { documentSearchHighlightKey } from './document-search-highlight';
 import { createDocumentHeadingSlugger } from '../../utils/heading-slug';
+import {
+  captureTextCommentAnchorFromNode,
+  resolveTextCommentAnchorFromNode,
+} from '../../comment-anchors';
 
 function containsFormula(editor: Editor, from: number, to: number) {
   let found = false;
@@ -1456,6 +1460,43 @@ export function createDocumentController(
     registry.dispose();
   });
   const controller: DocumentController = {
+    captureCommentAnchor() {
+      if (editor.isDestroyed || editor.view.composing) return null;
+      const selection = editorTextSelection(editor);
+      if (!selection || selection.collapsed) return null;
+      if (editable()) {
+        const tr = editor.state.tr;
+        const seen = new Set<string>();
+        editor.state.doc.descendants((node, pos) => {
+          if (!Object.hasOwn(node.attrs, 'blockId')) return;
+          const id: unknown = node.attrs['blockId'];
+          if (typeof id === 'string' && id && !seen.has(id)) {
+            seen.add(id);
+            return;
+          }
+          const next = crypto.randomUUID();
+          seen.add(next);
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, blockId: next });
+        });
+        if (tr.docChanged) withSource('format', () => editor.view.dispatch(tr));
+      }
+      return captureTextCommentAnchorFromNode(editor.state.doc, selection);
+    },
+    revealComment(anchor) {
+      if (editor.isDestroyed) return false;
+      const range = resolveTextCommentAnchorFromNode(editor.state.doc, anchor);
+      if (!range) return false;
+      revealAt(range.from);
+      editor.view.dispatch(
+        editor.state.tr
+          .setSelection(
+            TextSelection.create(editor.state.doc, range.from, range.to),
+          )
+          .setMeta('addToHistory', false)
+          .scrollIntoView(),
+      );
+      return true;
+    },
     focus: commands.focus,
     commit: commands.commit,
     getDocument: commands.getDocument,

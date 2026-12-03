@@ -65,6 +65,9 @@ describe('native workflow rules', () => {
     };
     expect(defaultWorkflowPort(store, source, target, 'source')).toBe('right');
     expect(defaultWorkflowPort(store, target, source, 'target')).toBe('left');
+    // Reverse back-edge selects left -> right instead of wrapping around right -> left.
+    expect(defaultWorkflowPort(store, target, source, 'source')).toBe('left');
+    expect(defaultWorkflowPort(store, source, target, 'target')).toBe('right');
     expect(
       defaultWorkflowPort(
         store,

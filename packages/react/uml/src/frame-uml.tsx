@@ -353,6 +353,7 @@ export function UmlProperties(props: Props) {
               {(cell as EdgeCell<UmlRelationData>).data!.relation ===
                 'association' && (
                 <label>
+                  <span>{zh ? '可导航' : 'Navigable'}</span>
                   <FrameSettingsControl
                     field={{
                       key: 'frame-uml.0',
@@ -364,7 +365,6 @@ export function UmlProperties(props: Props) {
                     }
                     onCommit={(value) => update({ navigable: value })}
                   />
-                  {zh ? '可导航' : 'Navigable'}
                 </label>
               )}
               <Choice

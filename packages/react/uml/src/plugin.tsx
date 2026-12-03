@@ -27,7 +27,8 @@ export const createUmlUIPlugin = (): FrameUIPlugin => ({
       editEdgeLabel: false,
       editableMarker: true,
     },
-    'uml-message': { editEdge: false },
+    'uml-fragment': { background: true },
+    'uml-message': { editEdge: false, foreground: true },
   },
   pasteText(c) {
     const root = umlRoot(c.store, c.frameId);

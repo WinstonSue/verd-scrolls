@@ -16,6 +16,7 @@ import {
   useRole,
 } from '@floating-ui/react';
 import { FrameTooltip, frameDisabledReason } from './frame-tooltip';
+import { usePortalRoot } from '../../shared/components/portal-root';
 import { useI18n } from '../../i18n';
 import { FrameIconButton } from './frame-icon-button';
 
@@ -45,6 +46,7 @@ export function FrameToolMenu({
   onChange(tool: string): void;
 }) {
   const { language } = useI18n();
+  const portalRoot = usePortalRoot();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -100,7 +102,7 @@ export function FrameToolMenu({
         tooltipPlacement="right"
       />
       {open && (
-        <FloatingPortal>
+        <FloatingPortal root={portalRoot}>
           <FloatingFocusManager
             context={context}
             modal={false}

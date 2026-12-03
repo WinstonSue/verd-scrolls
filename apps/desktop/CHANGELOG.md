@@ -1,5 +1,11 @@
 # desktop
 
+## 0.2.3
+
+- Review and reply to comments anchored to document text and canvas elements, or start a file-level discussion.
+- Ask the local Agent to address selected comments and review its proposed changes and replies before applying them.
+- Coordinate external Agent edits through workspace edit leases and improve diagram arrangement, routing, and appearance.
+
 ## 0.2.2
 
 - Open Quick Create documents and diagrams in main-window tabs, with autosave and Save a Copy.

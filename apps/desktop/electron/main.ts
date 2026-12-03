@@ -25,6 +25,7 @@ import type {
 } from '@sue/verd-board-app/headless';
 import {
   createLocalCodexRunner,
+  createWorkspaceEditClientBindings,
   withWorkspaceLock,
   type NativeSnapshot,
 } from '@sue/verd-board-agent/node';
@@ -128,6 +129,9 @@ interface WindowRecord {
   };
 }
 const windows = new Map<number, WindowRecord>();
+const workspaceEditClients = createWorkspaceEditClientBindings();
+const workspaceEditScope = (senderId: number, handleKey: string) =>
+  JSON.stringify([senderId, handleKey]);
 const agentHandoffs = new Map<number, { key: string; url: string }>();
 let codexExecutable: string | undefined;
 const codex = createLocalCodexRunner({
@@ -1577,6 +1581,13 @@ function registerWorkspaceHostIpc() {
   handleTrusted('workspace-host:snapshot', (_, handle) =>
     workspaceHost.readSnapshot(handle),
   );
+  handleTrusted('workspace-host:edit-lock', (event, handle, request) =>
+    workspaceEditClients.edit(
+      workspaceEditScope(event.sender.id, handle.key),
+      request,
+      () => workspaceHost.editLock!(handle, request),
+    ),
+  );
   handleTrusted('workspace-host:initialize-agent', (_, handle) =>
     workspaceHost.initializeAgent!(handle),
   );
@@ -1608,9 +1619,13 @@ function registerWorkspaceHostIpc() {
       if (error) throw new Error(error);
     },
   );
-  handleTrusted('workspace-host:commit', (_, handle, request) =>
-    workspaceHost.commit(handle, request),
-  );
+  handleTrusted('workspace-host:commit', (event, handle, request) => {
+    workspaceEditClients.assertCommit(
+      workspaceEditScope(event.sender.id, handle.key),
+      request,
+    );
+    return workspaceHost.commit(handle, request);
+  });
   handleTrusted('workspace-host:versions', async (_, handle, request) => {
     try {
       return await workspaceHost.versions!(handle, request);
@@ -1640,6 +1655,9 @@ function registerWorkspaceHostIpc() {
   handleTrusted('workspace-host:close', async (event, handle) => {
     const record = windows.get(event.sender.id)!;
     record.handles.delete(handle.key);
+    workspaceEditClients.forget(
+      workspaceEditScope(event.sender.id, handle.key),
+    );
     if (record.activeHandle === handle.key) record.activeHandle = undefined;
     if (agentHandoffs.get(event.sender.id)?.key === handle.key)
       agentHandoffs.delete(event.sender.id);
@@ -1954,8 +1972,10 @@ function createWindow(external?: ExternalHost) {
   ipcMain.on('workspace:flush-result', flushed);
   window.webContents.on('render-process-gone', () => {
     releaseRendererFiles();
-    for (const key of record.handles)
+    for (const key of record.handles) {
+      workspaceEditClients.forget(workspaceEditScope(windowId, key));
       void codex.release(codexScope(windowId, key));
+    }
     record.ready = false;
     shutdown.setReady(false);
     record.pendingQuit?.complete(false, '编辑器进程已退出，无法确认保存');
@@ -1980,8 +2000,10 @@ function createWindow(external?: ExternalHost) {
   window.on('closed', () => {
     releaseRendererFiles();
     agentHandoffs.delete(windowId);
-    for (const key of record.handles)
+    for (const key of record.handles) {
+      workspaceEditClients.forget(workspaceEditScope(windowId, key));
       void codex.release(codexScope(windowId, key));
+    }
     record.completeWorkspaceOpen?.();
     ipcMain.removeListener('workspace:flush-ready', ready);
     ipcMain.removeListener('workspace:flush-result', flushed);

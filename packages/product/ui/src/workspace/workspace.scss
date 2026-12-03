@@ -778,6 +778,26 @@ button.workspace-reference-action,
   background: var(--vm-danger-bg);
   color: var(--vm-danger);
 }
+.workspace-edit-lock-banner {
+  flex: none;
+  align-self: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 8px 16px;
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.workspace-content > .workspace-edit-lock-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 20;
+  margin: 0;
+  transform: translateX(-50%);
+}
 .workspace-trash-receipt {
   position: absolute;
   inset-inline-end: var(--vm-space-16);

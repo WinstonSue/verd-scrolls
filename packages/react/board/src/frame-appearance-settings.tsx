@@ -20,6 +20,13 @@ export interface AppearanceSettingsValues {
 }
 interface AppearanceControls extends ControlProps {
   appearanceNumber: Omit<NumberProps, 'value' | 'onCommit'>;
+  appearanceRange: {
+    min: number;
+    max: number;
+    step: number;
+    ariaLabel: string;
+    mixedLabel: string;
+  };
   appearanceColor: {
     fallback: string;
     ariaLabel: string;
@@ -27,6 +34,34 @@ interface AppearanceControls extends ControlProps {
     text?: boolean;
     onSelect?(value: string): void;
   };
+}
+function AppearanceRange({
+  value,
+  props,
+  disabled,
+  state,
+  onCommit,
+}: SettingEditorProps<unknown, AppearanceControls['appearanceRange']>) {
+  const numeric = typeof value === 'number' && Number.isFinite(value);
+  const current = numeric ? value : 1;
+  return (
+    <>
+      <input
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        aria-label={props.ariaLabel}
+        title={state.mixed ? props.mixedLabel : `${Math.round(current * 100)}%`}
+        disabled={disabled}
+        value={current}
+        onChange={(event) => {
+          if (!disabled) onCommit(Number(event.target.value));
+        }}
+      />
+      <output>{state.mixed ? '—' : `${Math.round(current * 100)}%`}</output>
+    </>
+  );
 }
 function AppearanceColor({
   value,
@@ -113,12 +148,16 @@ function AppearanceColor({
 }
 const components = {
   appearanceNumber: NumberEditor,
+  appearanceRange: AppearanceRange,
   appearanceColor: AppearanceColor,
 };
+
+export type AppearanceColorSourceState = 'theme' | 'custom' | 'none' | 'mixed';
 
 /** One declaration serves singleton embedding and the product's aggregated selection. */
 export function FrameAppearanceSettings({
   values,
+  colorSources,
   identity,
   language,
   profile,
@@ -133,6 +172,9 @@ export function FrameAppearanceSettings({
   onSetColor,
 }: {
   values: AppearanceSettingsValues;
+  colorSources?: Partial<
+    Record<'fill' | 'strokeColor', AppearanceColorSourceState>
+  >;
   identity: string;
   language: 'zh' | 'en';
   profile: 'editor' | 'product';
@@ -221,17 +263,30 @@ export function FrameAppearanceSettings({
             },
           ]
         : []),
-      {
-        key: 'opacity',
-        label: label('opacity'),
-        editor: 'appearanceNumber',
-        props: {
-          min: 0,
-          max: 1,
-          step: product ? 0.05 : 0.1,
-          'aria-label': product ? 'Opacity' : 'opacity',
-        },
-      },
+      product
+        ? {
+            key: 'opacity' as const,
+            label: label('opacity'),
+            editor: 'appearanceRange' as const,
+            props: {
+              min: 0,
+              max: 1,
+              step: 0.05,
+              ariaLabel: 'Opacity',
+              mixedLabel,
+            },
+          }
+        : {
+            key: 'opacity' as const,
+            label: label('opacity'),
+            editor: 'appearanceNumber' as const,
+            props: {
+              min: 0,
+              max: 1,
+              step: 0.1,
+              'aria-label': 'opacity',
+            },
+          },
       ...(product
         ? [
             {
@@ -265,46 +320,117 @@ export function FrameAppearanceSettings({
       fieldStates={states}
       components={components}
       onCommit={onCommit}
-      renderField={({ key, label: title, editor }) => (
-        <label>
-          {title}
-          {editor}
-          {onResetColor && (key === 'fill' || key === 'strokeColor') && (
-            <button
-              type="button"
-              aria-label={
-                key === 'fill' ? 'Reset fill to theme' : 'Reset stroke to theme'
-              }
-              disabled={disabled || context.disabled}
-              onClick={() => onResetColor(key)}
-            >
-              {zh ? '主题颜色' : 'Theme color'}
-            </button>
-          )}
-          {onClear && (key === 'fill' || key === 'strokeColor') && (
-            <button
-              aria-label={
-                key === 'fill'
+      renderField={({ key, label: title, editor }) => {
+        if (product && key === 'opacity')
+          return (
+            <label className="frame-slider-row">
+              <span>{title}</span>
+              {editor}
+            </label>
+          );
+        if (product && (key === 'fill' || key === 'strokeColor')) {
+          const source = colorSources?.[key];
+          const raw = values[key];
+          const hexText =
+            source === 'none' || raw === 'none'
+              ? zh
+                ? '无'
+                : 'None'
+              : typeof raw === 'string' && /^#[0-9a-f]{6}$/i.test(raw)
+                ? raw.toUpperCase()
+                : '—';
+          const clearLabel =
+            key === 'fill'
+              ? zh
+                ? '无填充'
+                : 'No fill'
+              : zh
+                ? '无描边'
+                : 'No stroke';
+          return (
+            <label className="frame-color-row">
+              <span>{title}</span>
+              <span className="frame-color-row__controls">
+                {editor}
+                <span className="frame-color-row__hex" title={hexText}>
+                  {hexText}
+                </span>
+                {onResetColor && (
+                  <button
+                    type="button"
+                    className="frame-color-row__chip"
+                    aria-label={
+                      key === 'fill'
+                        ? 'Reset fill to theme'
+                        : 'Reset stroke to theme'
+                    }
+                    aria-pressed={source === 'theme'}
+                    title={zh ? '跟随主题颜色' : 'Use theme color'}
+                    disabled={disabled || context.disabled}
+                    onClick={() => onResetColor(key)}
+                  >
+                    {zh ? '主题' : 'Theme'}
+                  </button>
+                )}
+                {onClear && (
+                  <button
+                    type="button"
+                    className="frame-color-row__none"
+                    aria-label={clearLabel}
+                    aria-pressed={source === 'none' || raw === 'none'}
+                    title={clearLabel}
+                    disabled={disabled || context.disabled}
+                    onClick={() => onClear(key)}
+                  />
+                )}
+              </span>
+            </label>
+          );
+        }
+        return (
+          <label>
+            {title}
+            {editor}
+            {onResetColor && (key === 'fill' || key === 'strokeColor') && (
+              <button
+                type="button"
+                aria-label={
+                  key === 'fill'
+                    ? 'Reset fill to theme'
+                    : 'Reset stroke to theme'
+                }
+                disabled={disabled || context.disabled}
+                onClick={() => onResetColor(key)}
+              >
+                {zh ? '主题颜色' : 'Theme color'}
+              </button>
+            )}
+            {onClear && (key === 'fill' || key === 'strokeColor') && (
+              <button
+                type="button"
+                aria-label={
+                  key === 'fill'
+                    ? zh
+                      ? '无填充'
+                      : 'No fill'
+                    : zh
+                      ? '无描边'
+                      : 'No stroke'
+                }
+                onClick={() => onClear(key)}
+              >
+                {key === 'fill'
                   ? zh
                     ? '无填充'
                     : 'No fill'
                   : zh
                     ? '无描边'
-                    : 'No stroke'
-              }
-              onClick={() => onClear(key)}
-            >
-              {key === 'fill'
-                ? zh
-                  ? '无填充'
-                  : 'No fill'
-                : zh
-                  ? '无描边'
-                  : 'No stroke'}
-            </button>
-          )}
-        </label>
-      )}
+                    : 'No stroke'}
+              </button>
+            )}
+          </label>
+        );
+      }}
     />
   );
 }

@@ -1,5 +1,11 @@
 # @sue/verd-board-agent-patterns
 
+## 0.2.3
+
+### Patch Changes
+
+- Inspect comment threads and apply reviewed content changes with per-thread replies. Require a workspace edit lease for external Agent writes and preserve transaction receipts for confirmation.
+
 ## 0.2.1
 
 ### Patch Changes

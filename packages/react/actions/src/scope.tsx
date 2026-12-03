@@ -119,6 +119,7 @@ export interface ActionScopeProps {
   paletteFallback?: boolean;
   /** Root navigation actions available even while an editor or body has focus. */
   globalActionIds?: readonly string[];
+  portalTarget?: Element | null;
   className?: string;
   onResult?(result: ActionResult, actionId: string): void;
   onConflict?(actionIds: readonly string[]): void;
@@ -131,6 +132,7 @@ export function ActionScope({
   enabled = true,
   paletteFallback = false,
   globalActionIds,
+  portalTarget,
   className,
   onResult,
   onConflict,
@@ -304,6 +306,12 @@ export function ActionScope({
       current = current.parent;
     }
   };
+  const resolvedPortalTarget =
+    portalTarget !== undefined
+      ? portalTarget
+      : containerRef.current?.closest('.workspace-panes')
+        ? containerRef.current.ownerDocument.body
+        : null;
   return (
     <ScopeContext.Provider value={scope}>
       <div
@@ -323,6 +331,8 @@ export function ActionScope({
             onClose={close}
             returnFocus={panel.returnFocus}
             onResult={onResult}
+            portalTarget={resolvedPortalTarget}
+            scopeId={id}
           />
         )}
         {panel?.kind === 'help' && (
@@ -332,6 +342,8 @@ export function ActionScope({
             language={language}
             onClose={close}
             returnFocus={panel.returnFocus}
+            portalTarget={resolvedPortalTarget}
+            scopeId={id}
           />
         )}
       </div>

@@ -21,9 +21,17 @@ import {
   workspaceFileId,
   validateNativeWorkspace,
   WORKSPACE_RULES,
+  type WorkspaceEditCredential,
+  type WorkspaceEditLockRequest,
 } from '@sue/verd-board-workspace';
+import { canonicalRoot } from '@sue/verd-board-file-workspace';
 import { describeAuthoring, prepareAuthoringBatch } from './authoring';
 import { applyPreparedBatch } from './apply';
+import { inspectComments } from './comment-context';
+import {
+  checkedAuthoringLease,
+  editWorkspaceLease,
+} from './node/authoring-lease';
 import { readNativeSnapshot } from './node/workspace-lock';
 import { initializePatternWorkspace } from './node/pattern-workspace';
 import { discoverWorkspace } from './node/workspace-metadata';
@@ -43,6 +51,23 @@ async function readJson(input: string) {
   let source = '';
   for await (const chunk of process.stdin) source += chunk;
   return JSON.parse(source);
+}
+async function checkedOutput(root: string, output: string) {
+  const [workspaceRoot, destination] = await Promise.all([
+    canonicalRoot(root),
+    canonicalRoot(path.resolve(output)),
+  ]);
+  const relative = path.relative(workspaceRoot, destination);
+  if (
+    !relative ||
+    (!relative.startsWith('..' + path.sep) &&
+      relative !== '..' &&
+      !path.isAbsolute(relative))
+  )
+    throw new Error(
+      'INVALID_OUTPUT: write plans, credentials and previews outside the workspace',
+    );
+  return destination;
 }
 export async function runCli(
   args: string[],
@@ -75,18 +100,38 @@ export async function runCli(
   };
   const workspace = flags.has('workspace') ? option('workspace') : undefined;
   const extras: Record<string, string[]> = {
-    patterns: ['dest'],
-    plan: ['input', 'out'],
-    'resource-import': ['input', 'mime'],
+    patterns: ['dest', 'lease'],
+    plan: ['input', 'out', 'lease'],
+    'resource-import': ['input', 'mime', 'lease'],
     validate: ['plan', 'profile'],
     preview: ['plan', 'out', 'install-browser'],
-    apply: ['plan'],
-    init: ['shared', 'name'],
-    doctor: ['repair', 'shared'],
+    apply: ['plan', 'lease'],
+    init: ['shared', 'name', 'lease'],
+    doctor: ['repair', 'shared', 'lease'],
+    'edit-lock': ['owner', 'label', 'lease', 'out'],
   };
   const allowed = new Set(['workspace', 'json', ...(extras[command] ?? [])]);
   for (const key of flags.keys())
     if (!allowed.has(key)) throw new Error('Unknown option: --' + key);
+  const credential = async (): Promise<WorkspaceEditCredential> => {
+    const value = await readJson(option('lease'));
+    const result = value.credential ?? value;
+    if (
+      !result ||
+      typeof result.leaseId !== 'string' ||
+      typeof result.token !== 'string' ||
+      !Number.isSafeInteger(result.fence) ||
+      result.fence < 0
+    )
+      throw new Error(
+        'EDIT_LEASE_REQUIRED: --lease must name the credential JSON returned by edit-lock acquire',
+      );
+    return {
+      leaseId: result.leaseId,
+      token: result.token,
+      fence: result.fence,
+    };
+  };
   if (command === 'help')
     return {
       result: {
@@ -106,6 +151,9 @@ export async function runCli(
           'preview --install-browser',
           'apply --plan PLAN.json',
           'skill',
+          'edit-lock acquire --owner ID [--label TEXT] [--out CREDENTIAL.json]',
+          'edit-lock renew|release --lease CREDENTIAL.json',
+          'edit-lock status',
         ],
         common: '--workspace PATH --json',
       },
@@ -117,11 +165,71 @@ export async function runCli(
       },
     };
   if (command === 'describe') return { result: describeAuthoring() };
+  if (command === 'edit-lock') {
+    const root = workspace
+      ? path.resolve(workspace)
+      : await discoverWorkspace(process.cwd());
+    const action = positional[0] ?? 'status';
+    const request: WorkspaceEditLockRequest | undefined =
+      action === 'acquire'
+        ? {
+            type: 'acquire' as const,
+            ownerId: option('owner'),
+            label: flags.get('label'),
+          }
+        : action === 'status'
+          ? { type: 'status' as const }
+          : action === 'renew' || action === 'release'
+            ? { type: action, credential: await credential() }
+            : undefined;
+    if (!request) throw new Error('Unknown edit-lock action');
+    const output = flags.has('out')
+      ? await checkedOutput(root, option('out'))
+      : undefined;
+    if (
+      output &&
+      (await fs.lstat(output).then(
+        () => true,
+        (error) => {
+          if (error.code === 'ENOENT') return false;
+          throw error;
+        },
+      ))
+    )
+      throw new Error('TARGET_EXISTS: choose a new credential output file');
+    const result = await editWorkspaceLease(root, request);
+    if (output) {
+      try {
+        await fs.writeFile(output, JSON.stringify(result, null, 2) + '\n', {
+          mode: 0o600,
+          flag: 'wx',
+        });
+      } catch (error) {
+        if (request.type === 'acquire' && result.credential)
+          await editWorkspaceLease(root, {
+            type: 'release',
+            credential: result.credential,
+          }).catch(() => {});
+        throw error;
+      }
+    }
+    return {
+      result: output ? { state: result.state, credentialFile: output } : result,
+    };
+  }
   if (command === 'rules')
     return { result: { runtime: WORKSPACE_RULES, design: patternRules } };
   if (command === 'patterns') {
-    if (positional[0] === 'workspace')
-      return { result: await initializePatternWorkspace(option('dest')) };
+    if (positional[0] === 'workspace') {
+      const target = path.resolve(option('dest'));
+      const lease = await credential();
+      await checkedAuthoringLease(target, lease);
+      return {
+        result: await initializePatternWorkspace(target, {
+          editCredential: lease,
+        }),
+      };
+    }
     const result = positional[0]
       ? patterns.find((p) => p.id === positional[0])
       : patterns;
@@ -148,6 +256,7 @@ export async function runCli(
       resources: flags.has('shared')
         ? option('shared')
         : process.env['VERD_AGENT_RESOURCES'],
+      editCredential: await credential(),
     });
     return { result: context, exitCode: context.agent.ready ? 0 : 1 };
   }
@@ -199,7 +308,13 @@ export async function runCli(
       1024;
     if ((await fs.stat(source)).size > limit)
       throw new Error('Attachment exceeds size limit');
-    const host = createFsWorkspaceHost({ defaultRoot: () => root });
+    const lease = await credential();
+    await checkedAuthoringLease(root, lease);
+    const host = createFsWorkspaceHost({
+      defaultRoot: () => root,
+      editActor: 'agent',
+      editLease: () => lease,
+    });
     const handle = await host.openWorkspace({ path: root });
     if (!handle) throw new Error('Workspace could not be opened');
     const session = await openWorkspaceSession(host, handle);
@@ -221,6 +336,7 @@ export async function runCli(
       result: await applyPreparedBatch(
         root,
         (await readJson(option('plan'))) as PreparedBatch,
+        flags.has('lease') ? await credential() : undefined,
       ),
     };
   if (!['inspect', 'plan', 'validate', 'preview'].includes(command))
@@ -260,6 +376,9 @@ export async function runCli(
             ? '/frame'
             : '/cells/' + link.cellId.replace(/~/g, '~0').replace(/\//g, '~1'),
           node: isRoot ? entry.file.frame : entry.file.cells[link.cellId],
+          ...(entry.file.comments?.length
+            ? { comments: inspectComments(entry.file, link.cellId) }
+            : {}),
         },
       };
     }
@@ -287,16 +406,29 @@ export async function runCli(
             format: file.format,
             title:
               file.format === 'verd-document' ? file.title : file.frame.name,
+            ...(file.comments?.length
+              ? {
+                  openCommentCount: file.comments.filter(
+                    (thread) => thread.status === 'open',
+                  ).length,
+                }
+              : {}),
           };
           return query
             ? {
                 ...metadata,
                 file,
+                ...(file.comments?.length
+                  ? { comments: inspectComments(file) }
+                  : {}),
                 ...(file.format === 'verd-document'
                   ? {
                       blocks: file.text.content.content?.map((b, index) => ({
                         index,
                         type: b.type,
+                        ...(typeof b.attrs?.blockId === 'string'
+                          ? { blockId: b.attrs.blockId }
+                          : {}),
                         text: deriveBoardTextPlainText(b).slice(0, 200),
                       })),
                     }
@@ -314,15 +446,16 @@ export async function runCli(
     };
   }
   if (command === 'plan') {
+    if (flags.has('lease'))
+      await checkedAuthoringLease(root, await credential());
     const input = await readJson(option('input'));
     const result = await prepareAuthoringBatch(
       snapshot,
       Array.isArray(input) ? input : input.operations,
     );
     if (flags.has('out')) {
-      if (/\.verd(?:(?:-doc)?\.json)?$/.test(option('out')))
-        throw new Error('Plan output must not be a native content file');
-      await fs.writeFile(option('out'), JSON.stringify(result, null, 2) + '\n');
+      const output = await checkedOutput(root, option('out'));
+      await fs.writeFile(output, JSON.stringify(result, null, 2) + '\n');
     }
     return {
       result: flags.has('out')
@@ -381,13 +514,14 @@ export async function runCli(
   }
   const { previewAuthoring } = await import('./preview');
   if (!positional[0]) throw new Error('Missing preview file ID');
+  const previewOutput = await checkedOutput(root, option('out'));
   return {
     result: await previewAuthoring(
       entries
         .filter((e) => isWorkspaceFile(e.file))
         .map((e) => e.file as never),
       positional[0],
-      option('out'),
+      previewOutput,
       { workspaceRoot: root },
     ),
   };

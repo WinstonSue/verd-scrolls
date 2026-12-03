@@ -229,6 +229,8 @@ export interface FrameNodeAppearanceValue {
   fill?: string;
   color?: string;
   stroke?: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic';
 }
 
 function sameAppearance(
@@ -242,7 +244,9 @@ function sameAppearance(
     Object.is(previous.bounds.height, next.bounds.height) &&
     Object.is(previous.fill, next.fill) &&
     Object.is(previous.color, next.color) &&
-    Object.is(previous.stroke, next.stroke)
+    Object.is(previous.stroke, next.stroke) &&
+    Object.is(previous.fontWeight, next.fontWeight) &&
+    Object.is(previous.fontStyle, next.fontStyle)
   );
 }
 

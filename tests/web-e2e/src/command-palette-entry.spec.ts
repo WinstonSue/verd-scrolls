@@ -332,7 +332,8 @@ for (const [width, appearance] of [
     const buttons = toolbar.locator('> .frame-tool-control > button, > button');
     await expect(buttons.nth(0)).toHaveAttribute('aria-label', '查找');
     await expect(buttons.nth(1)).toHaveAccessibleName('发起 Agent');
-    await expect(buttons.nth(2)).toHaveAttribute('aria-label', '演示');
+    await expect(buttons.nth(2)).toHaveAccessibleName('注释');
+    await expect(buttons.nth(3)).toHaveAttribute('aria-label', '演示');
     const menu = await openWorkspaceMenu(page);
     await expect(menu.getByTestId('workspace-open-settings')).toHaveText(
       '工作区设置',

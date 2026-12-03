@@ -14,6 +14,7 @@ import type {
 } from '@sue/verd-board-workspace';
 
 interface DesktopBridge {
+  editLock?: WorkspaceHost['editLock'];
   initializeAgent?: WorkspaceHost['initializeAgent'];
   git: NonNullable<WorkspaceHost['git']>;
   versions(
@@ -88,6 +89,11 @@ export const createDesktopWorkspaceHost = (): WorkspaceHost => {
     return api;
   };
   return {
+    editLock: (handle, request) => {
+      const editLock = bridge().editLock;
+      if (!editLock) return Promise.reject(new Error('EDIT_LOCK_UNSUPPORTED'));
+      return editLock(handle, request);
+    },
     storageKind: 'filesystem',
     capabilities: {
       pickWorkspace: true,

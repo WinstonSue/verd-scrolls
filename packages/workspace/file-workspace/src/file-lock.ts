@@ -25,23 +25,35 @@ export async function canonicalRoot(root: string): Promise<string> {
     return path.join(await canonicalRoot(parent), path.basename(root));
   }
 }
+/** Deliberately independent of TMPDIR, Electron userData and process identity. */
+export const workspaceCoordinationDirectory = () =>
+  path.join(os.homedir(), '.verdscrolls', 'runtime', 'workspaces');
+
+export async function workspaceCoordinationPath(
+  root: string,
+  directory = workspaceCoordinationDirectory(),
+): Promise<string> {
+  return path.join(directory, digest(await canonicalRoot(root)), 'workspace');
+}
 /** Shared by Desktop and every CLI process; lives outside the content workspace. */
 export async function withWorkspaceLock<T>(
   root: string,
   task: () => Promise<T>,
+  options?: { coordinationDirectory?: string },
 ): Promise<T> {
-  const key = digest(await canonicalRoot(root));
-  const base = path.join(os.tmpdir(), 'verdboard-workspace-locks');
-  await fs.mkdir(base, { recursive: true });
-  const lock = path.join(base, key),
+  const base =
+    options?.coordinationDirectory ?? workspaceCoordinationDirectory();
+  await fs.mkdir(base, { recursive: true, mode: 0o700 });
+  const lock = (await workspaceCoordinationPath(root, base)) + '.io-lock',
     recovery = lock + '.reclaim',
     nonce = randomUUID(),
     started = Date.now();
+  await fs.mkdir(path.dirname(lock), { recursive: true, mode: 0o700 });
   const owner = { pid: process.pid, nonce },
     ownership = `${lock}.owner-${process.pid}-${nonce}`;
   const bytes = JSON.stringify(owner);
   // A hard link publishes a fully written ownership record atomically.
-  await fs.writeFile(ownership, bytes, { flag: 'wx' });
+  await fs.writeFile(ownership, bytes, { flag: 'wx', mode: 0o600 });
   let acquired = false;
   try {
     for (;;) {

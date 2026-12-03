@@ -230,6 +230,7 @@ export interface WorkspaceTrashMeta {
 }
 
 export interface WorkspaceHostSnapshot {
+  editLease?: import('./edit-lease').WorkspaceEditLeaseSnapshot;
   context?: WorkspaceDirectoryContext;
   agent?: {
     enabled?: boolean;
@@ -300,6 +301,8 @@ export interface WorkspaceConfigWrite {
 }
 
 export interface CommitRequest {
+  authoringPlanIntegrity?: string;
+  editLease?: import('./edit-lease').WorkspaceEditAccess;
   /** Optional native path/content manifest precondition, supported by the Node host. */
   expectedWorkspaceVersion?: string;
   expectedAgentResourceId?: string | null;
@@ -322,6 +325,7 @@ export interface CommitRequest {
 }
 
 export type CommitRejection =
+  | 'edit-locked'
   | 'version-conflict'
   | 'target-exists'
   | 'source-missing'
@@ -329,6 +333,7 @@ export type CommitRejection =
   | 'io-error';
 
 export interface CommitReceipt {
+  authoringPlanIntegrity?: string;
   transactionId: string;
   outcome: 'applied' | 'rejected';
   reason?: CommitRejection;
@@ -370,6 +375,7 @@ export interface ConflictResolution {
 
 /** Change hint: the workspace may have changed; apps re-read to confirm. */
 export interface ChangeHint {
+  editLease?: import('./edit-lease').WorkspaceEditLeaseSnapshot;
   paths?: string[];
 }
 
@@ -400,6 +406,11 @@ export const workspaceDisplayName = (
   typeof value === 'string' && value.trim() ? value.trim() : fallback;
 
 export interface WorkspaceHost {
+  /** Independent control channel; never queues behind dirty content synchronization. */
+  editLock?(
+    handle: WorkspaceHandle,
+    request: import('./edit-lease').WorkspaceEditLockRequest,
+  ): Promise<import('./edit-lease').WorkspaceEditLockResult>;
   storageKind?: 'filesystem' | 'browser';
   versionProvider?: { id: string };
   versions?: import('./workspace-versions').WorkspaceVersionHost;

@@ -214,7 +214,7 @@ test('explicitly choosing the displayed color creates a persistent custom overri
   const task = pane(page).locator('[data-cell-id="text-task"]');
   await task.click();
   const color = pane(page).getByLabel('选区文字颜色', { exact: true });
-  await expect(color).toHaveValue('#e4e7ec');
+  await expect(color).toHaveValue('#e8ecf2');
   await color.dispatchEvent('input');
   const source = async () => {
     const cell = (await persistedWorkspace(page))?.records['theme-text-board']
@@ -225,33 +225,33 @@ test('explicitly choosing the displayed color creates a persistent custom overri
   };
   await expect
     .poll(source)
-    .toMatchObject({ color: '#e4e7ec', colorSource: 'custom' });
+    .toMatchObject({ color: '#e8ecf2', colorSource: 'custom' });
   await appearance(page, 'light');
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
-    'rgb(228, 231, 236)',
+    'rgb(232, 236, 242)',
   );
   await page.reload();
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
-    'rgb(228, 231, 236)',
+    'rgb(232, 236, 242)',
   );
   await task.click();
   await pane(page).getByLabel('恢复选区主题文字颜色', { exact: true }).click();
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
-    'rgb(30, 41, 59)',
+    'rgb(15, 23, 42)',
   );
   await task.click();
   await page.keyboard.press('Meta+z');
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
-    'rgb(228, 231, 236)',
+    'rgb(232, 236, 242)',
   );
   await page.keyboard.press('Meta+Shift+z');
   await expect(task.getByText('Legacy task', { exact: true })).toHaveCSS(
     'color',
-    'rgb(30, 41, 59)',
+    'rgb(15, 23, 42)',
   );
 });
 
@@ -316,7 +316,7 @@ test('SVG and raster exports use the same resolved text colors as the live scene
           image.width,
           image.height,
         ).data;
-        const color = mode === 'dark' ? [228, 231, 236] : [30, 41, 59];
+        const color = mode === 'dark' ? [232, 236, 242] : [15, 23, 42];
         let hits = 0;
         for (let at = 0; at < pixels.length; at += 4)
           if (

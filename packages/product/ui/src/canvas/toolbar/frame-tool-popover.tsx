@@ -14,6 +14,7 @@ import {
   useInteractions,
   useRole,
 } from '@floating-ui/react';
+import { usePortalRoot } from '../../shared/components/portal-root';
 import { FrameIconButton } from './frame-icon-button';
 
 /** Parameter forms stay outside the scrollable tool rail. */
@@ -33,6 +34,7 @@ export function FrameToolPopover({
   children(close: () => void): ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const portalRoot = usePortalRoot();
   const { refs, floatingStyles, context } = useFloating({
     open,
     onOpenChange: setOpen,
@@ -79,7 +81,7 @@ export function FrameToolPopover({
         onClick={() => {}}
       />
       {open && (
-        <FloatingPortal>
+        <FloatingPortal root={portalRoot}>
           <FloatingFocusManager context={context} modal={false}>
             <div
               className="frame-tool-popover"

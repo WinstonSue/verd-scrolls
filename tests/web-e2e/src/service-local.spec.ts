@@ -259,6 +259,7 @@ test.describe('local Codex', () => {
     const dialog = page.getByTestId('workspace-ai-optimization');
     const apply = dialog.getByRole('button', { name: '应用改动', exact: true });
     const optimizeNode = async () => {
+      await expect(page.getByTestId('workspace-edit-lock')).toHaveCount(0);
       await shape.click({ button: 'right' });
       await expect(
         page.getByRole('menuitem', { name: '发起 Agent', exact: true }),
@@ -270,6 +271,9 @@ test.describe('local Codex', () => {
         dialog.getByText('Codex read shape-request', { exact: true }),
       ).toBeVisible();
       await expect(apply).toBeEnabled();
+      await expect(
+        dialog.getByRole('button', { name: '收回编辑权', exact: true }),
+      ).toBeVisible();
     };
     await optimizeNode();
     expect(await fs.readFile(file, 'utf8')).toBe(original);

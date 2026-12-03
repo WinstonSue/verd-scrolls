@@ -17,6 +17,7 @@ import {
   type LocalAgentTask,
   type LocalOptimizationTarget,
   type LocalAgentPreviewFile,
+  type WorkspaceEditCredential,
 } from '@sue/verd-board-workspace';
 import { applyPreparedBatch } from '../apply';
 import { describeAuthoring, prepareAuthoringBatch } from '../authoring';
@@ -27,6 +28,12 @@ import {
   prepareLocalOptimization,
 } from './local-optimization';
 import { inspectWorkspaceAgent } from './workspace-project';
+import { editWorkspaceLease } from './authoring-lease';
+import { inspectComments, selectedComments } from '../comment-context';
+import {
+  checkedCommentOperations,
+  unhandledCommentReplies,
+} from '../comment-task';
 
 const maxResult = 1024 * 1024;
 const maxTask = 16 * 1024;
@@ -55,6 +62,9 @@ type Run = {
   plan?: PreparedBatch;
   before?: LocalAgentPreviewFile[];
   after?: LocalAgentPreviewFile[];
+  credential?: WorkspaceEditCredential;
+  leaseTimer?: ReturnType<typeof setInterval>;
+  leaseRelease?: Promise<void>;
 };
 
 function checkedTask(input: LocalAgentTask): LocalAgentTask {
@@ -115,6 +125,13 @@ function checkedTask(input: LocalAgentTask): LocalAgentTask {
         target.cellIds.length > 128 ||
         target.cellIds.some(
           (id) => typeof id !== 'string' || id.length > 1024,
+        ))) ||
+    (target.commentIds !== undefined &&
+      (!Array.isArray(target.commentIds) ||
+        !target.commentIds.length ||
+        target.commentIds.length > 128 ||
+        target.commentIds.some(
+          (id) => typeof id !== 'string' || !id || id.length > 1024,
         )))
   )
     throw new Error('INVALID_TARGET');
@@ -125,6 +142,8 @@ function checkedTask(input: LocalAgentTask): LocalAgentTask {
       version: target.version,
       text: target.text,
       cellIds: target.cellIds && [...new Set(target.cellIds)],
+      commentIds: target.commentIds && [...new Set(target.commentIds)],
+      comments: target.comments,
     },
   };
 }
@@ -182,6 +201,7 @@ function taskPrompt(
   if (target.version && entry.version !== target.version)
     throw new Error('TARGET_CHANGED');
   const file = entry.file;
+  if (target.commentIds) selectedComments(file, target.commentIds);
   for (const cellId of target.cellIds ?? []) {
     if (
       file.format !== 'verd-frame' ||
@@ -189,7 +209,20 @@ function taskPrompt(
     )
       throw new Error('TARGET_CHANGED');
   }
-  return formatLocalAgentPrompt(task, source ?? entry.path);
+  const focused = target.commentIds
+    ? {
+        ...task,
+        target: {
+          ...target,
+          comments: inspectComments(file).filter((comment) =>
+            target.commentIds!.includes(comment.id),
+          ),
+        },
+      }
+    : task;
+  const prompt = formatLocalAgentPrompt(focused, source ?? entry.path);
+  if (Buffer.byteLength(prompt) > 256 * 1024) throw new Error('INVALID_TARGET');
+  return prompt;
 }
 
 export function codexHandoffUrl(
@@ -474,6 +507,58 @@ export function createLocalCodexRunner(
   const busyRoots = new Set<string>();
   const pendingReleases = new Set<Promise<unknown>>();
 
+  function releaseLease(run: Run): Promise<void> {
+    if (run.leaseTimer) clearInterval(run.leaseTimer);
+    run.leaseTimer = undefined;
+    if (run.leaseRelease) return run.leaseRelease;
+    const credential = run.credential;
+    run.credential = undefined;
+    if (!credential) return Promise.resolve();
+    const pending = editWorkspaceLease(run.root, {
+      type: 'release',
+      credential,
+    }).then(
+      () => {},
+      () => {},
+    );
+    run.leaseRelease = pending;
+    void pending.then(() => {
+      if (run.leaseRelease === pending) run.leaseRelease = undefined;
+    });
+    return pending;
+  }
+
+  async function acquireLease(run: Run) {
+    const result = await editWorkspaceLease(run.root, {
+      type: 'acquire',
+      ownerId: 'local-agent:' + crypto.randomUUID(),
+      label: 'VerdBoard Agent',
+    });
+    if (!result.credential) throw new Error('EDIT_LEASE_REQUIRED');
+    run.credential = result.credential;
+    if (run.abort.signal.aborted) {
+      await releaseLease(run);
+      throw new Error('CANCELLED');
+    }
+    run.leaseTimer = setInterval(() => {
+      const credential = run.credential;
+      if (!credential) return;
+      void editWorkspaceLease(run.root, { type: 'renew', credential }).catch(
+        (error: unknown) => {
+          if (run.credential !== credential) return;
+          run.state = {
+            state: 'stale',
+            message: errorMessage(error),
+            ...('answer' in run.state ? { answer: run.state.answer } : {}),
+          };
+          run.abort.abort();
+          void releaseLease(run);
+        },
+      );
+    }, 60_000);
+    run.leaseTimer.unref();
+  }
+
   async function finishOptimization(
     run: Run,
     target: LocalOptimizationTarget,
@@ -482,6 +567,7 @@ export function createLocalCodexRunner(
   ) {
     let scratch: string | undefined;
     try {
+      if (!readFileSnapshot) await acquireLease(run);
       if (readFileSnapshot)
         scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'verd-optimize-'));
       const cwd = scratch ?? run.root;
@@ -541,10 +627,15 @@ export function createLocalCodexRunner(
       );
       run.before = before;
       run.after = after;
+      if (!readFileSnapshot)
+        run.plan = await prepareAuthoringBatch(snapshot, [
+          { type: 'file.replace', fileId: target.fileId, file },
+        ]);
       run.state = {
         state: 'review',
         answer: result.answer,
-        transactionId: crypto.randomUUID(),
+        transactionId: run.plan?.transactionId ?? crypto.randomUUID(),
+        applyMode: readFileSnapshot ? 'host' : 'agent',
         changes: [
           {
             fileId: target.fileId,
@@ -558,6 +649,7 @@ export function createLocalCodexRunner(
       if (!run.abort.signal.aborted)
         run.state = { state: 'failed', message: errorMessage(error) };
     } finally {
+      if (run.state.state !== 'review') await releaseLease(run);
       if (scratch)
         await fs.rm(scratch, { recursive: true, force: true }).catch(() => {});
     }
@@ -566,6 +658,7 @@ export function createLocalCodexRunner(
   async function finish(run: Run, task: LocalAgentTask) {
     let answer: string | undefined;
     try {
+      await acquireLease(run);
       const executable = await findExecutable(run.root, options.executable?.());
       const readiness = await inspectWorkspaceAgent(run.root);
       if (!readiness.ready) throw new Error('AGENT_TOOLS_REQUIRED');
@@ -583,6 +676,13 @@ export function createLocalCodexRunner(
           'Return an answer. For requested changes, also return operationsJson as a JSON-encoded array of VerdBoard authoring operations. Otherwise return null.',
           'Use the operation schema below. Refer to the workspace authoring skills as needed.',
           'Use stable file and element IDs. Do not call plan, apply, or resource-import.',
+          ...(task.target && 'fileId' in task.target && task.target.commentIds
+            ? [
+                'This is a comment task. Change only the selected file. Preserve every thread and keep selected threads open.',
+                'For every selected thread return an explicit comment.reply operation explaining your actual changes or why you could not handle it. Never manufacture completed work or resolve threads.',
+                'A stale or detached anchor is not permission to guess its target. Reply with the limitation when it cannot be identified safely.',
+              ]
+            : []),
           '',
           prompt,
           '',
@@ -592,18 +692,25 @@ export function createLocalCodexRunner(
       );
       answer = result.answer;
       if (run.abort.signal.aborted) return;
-      const operations =
+      const rawOperations =
         result.operationsJson === null
-          ? null
+          ? []
           : parseCodexJson(result.operationsJson, 'CODEX_INVALID_OPERATIONS');
-      if (
-        operations === null ||
-        (Array.isArray(operations) && !operations.length)
-      ) {
-        run.state = { state: 'answer', answer };
+      const { operations, commentIds } = checkedCommentOperations(
+        snapshot,
+        task,
+        rawOperations,
+      );
+      if (!operations.length) {
+        run.state = {
+          state: 'answer',
+          answer,
+          ...(commentIds.length ? { unhandledCommentIds: commentIds } : {}),
+        };
         return;
       }
       const plan = await prepareAuthoringBatch(snapshot, operations);
+      const unhandledCommentIds = unhandledCommentReplies(snapshot, task, plan);
       if (run.abort.signal.aborted) return;
       if (
         plan.diagnostics.some((d) => d.severity === 'error') ||
@@ -630,11 +737,19 @@ export function createLocalCodexRunner(
           transactionId: plan.transactionId,
           changes: plan.changes,
           diagnostics: plan.diagnostics,
+          ...(unhandledCommentIds.length ? { unhandledCommentIds } : {}),
         };
-      } else run.state = { state: 'answer', answer };
+      } else
+        run.state = {
+          state: 'answer',
+          answer,
+          ...(unhandledCommentIds.length ? { unhandledCommentIds } : {}),
+        };
     } catch (error) {
       if (!run.abort.signal.aborted)
         run.state = { state: 'failed', message: errorMessage(error), answer };
+    } finally {
+      if (run.state.state !== 'review') await releaseLease(run);
     }
   }
 
@@ -736,6 +851,7 @@ export function createLocalCodexRunner(
           run.state = cancelled();
           run.plan = run.before = run.after = undefined;
           await run.done;
+          await releaseLease(run);
         }
         return run.state;
       case 'review':
@@ -762,6 +878,7 @@ export function createLocalCodexRunner(
             state.state !== 'applied') ||
           plan.transactionId !== input.transactionId ||
           !plan.changes.length ||
+          (state.unhandledCommentIds?.length ?? 0) > 0 ||
           plan.diagnostics.some((d) => d.severity === 'error')
         )
           throw new Error('REVIEW_UNAVAILABLE');
@@ -769,11 +886,11 @@ export function createLocalCodexRunner(
         if (busyRoots.has(root)) throw new Error('WORKSPACE_AGENT_BUSY');
         busyRoots.add(root);
         run.state = { ...state, state: 'applying' };
-        run.apply = applyPreparedBatch(root, plan)
+        run.apply = applyPreparedBatch(root, plan, run.credential)
           .then(() => (run.state = { ...state, state: 'applied' }))
           .catch((error: unknown) => {
             const message = errorMessage(error);
-            if (/VERSION_CONFLICT|WORKSPACE_REPLACED/.test(message))
+            if (/VERSION_CONFLICT|WORKSPACE_REPLACED|EDIT_LEASE/.test(message))
               return (run.state = {
                 state: 'stale',
                 message,
@@ -787,9 +904,10 @@ export function createLocalCodexRunner(
               });
             return (run.state = { ...state, state: 'unconfirmed' });
           })
-          .finally(() => {
+          .finally(async () => {
             busyRoots.delete(root);
             run.apply = undefined;
+            if (run.state.state !== 'unconfirmed') await releaseLease(run);
           });
         return run.apply;
       }
@@ -798,20 +916,26 @@ export function createLocalCodexRunner(
     }
   }
 
-  async function release(scope: string) {
+  function release(scope: string): Promise<void> {
     const runs = scopes.get(scope);
     scopes.delete(scope);
-    if (!runs) return;
+    if (!runs) return Promise.resolve();
     for (const run of runs.values()) run.abort.abort();
-    const pending = Promise.all(
-      [...runs.values()].flatMap((run) => [run.done, run.apply]),
-    );
+    const pending = (async () => {
+      try {
+        await Promise.all(
+          [...runs.values()].flatMap((run) => [run.done, run.apply]),
+        );
+      } finally {
+        await Promise.all([...runs.values()].map(releaseLease));
+      }
+    })();
     pendingReleases.add(pending);
-    try {
-      await pending;
-    } finally {
+    const settled = () => {
       pendingReleases.delete(pending);
-    }
+    };
+    void pending.then(settled, settled);
+    return pending;
   }
 
   return {

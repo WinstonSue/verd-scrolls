@@ -1,8 +1,8 @@
 import {
+  decoratedPolylinePath,
   edgeRoutePoints,
   isEdgeCell,
   isNodeCell,
-  polylinePath,
   resolvePort,
   terminalCurvePath,
   resolveThemeColor,
@@ -10,6 +10,7 @@ import {
   type NodeGeometry,
 } from '@sue/board-core';
 import {
+  MindKind,
   mindBranchColor,
   mindBranchPorts,
   resolvedMindBranchShape,
@@ -73,12 +74,14 @@ const branchDrawing = (
   const path =
     shape === 'bight'
       ? terminalCurvePath(source, target)
-      : polylinePath(
+      : decoratedPolylinePath(
           edgeRoutePoints(
             { ...cell, route: { mode: 'orthogonal' } },
             source,
             target,
           ),
+          [],
+          8,
         );
   const stroke = resolveThemeColor(
     cell.appearance?.strokeColor,
@@ -93,7 +96,7 @@ const branchDrawing = (
         { branchAppearance?: { strokeWidth?: number } } | undefined
     )?.branchAppearance?.strokeWidth ??
     cell.appearance?.strokeWidth ??
-    2;
+    (sourceNode.kind === MindKind.mindRoot ? 2.25 : 1.75);
   const style = (
     targetNode.data as
       { branchAppearance?: { strokeStyle?: string } } | undefined
@@ -121,6 +124,8 @@ const VisibleBranch = memo(function VisibleBranch({
       fill="none"
       stroke={drawing.stroke}
       strokeWidth={drawing.width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       strokeDasharray={
         drawing.style === 'dashed'
           ? '8 4'

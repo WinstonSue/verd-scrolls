@@ -1,5 +1,18 @@
 # @sue/board-mermaid-to-board
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-architecture@0.2.2
+  - @sue/board-core@0.2.2
+  - @sue/board-draw@0.2.2
+  - @sue/board-uml@0.2.2
+  - @sue/board-workflow@0.2.2
+  - @sue/board-common@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

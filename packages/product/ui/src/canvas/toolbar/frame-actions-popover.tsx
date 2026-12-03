@@ -44,6 +44,7 @@ import {
   Layers,
   Link,
   Lock,
+  MessageSquare,
   Maximize,
   Scan,
   Scissors,
@@ -72,6 +73,7 @@ export function FrameActionsPopover({
   onFailure,
   onAgentSelection,
   onOptimizeNodes,
+  onCommentSelection,
 }: {
   point: [number, number];
   store: CellStore;
@@ -81,6 +83,7 @@ export function FrameActionsPopover({
   onFailure(message: string): void;
   onAgentSelection?(fileId: string, cellIds: string[]): void;
   onOptimizeNodes?(fileId: string, cellIds: string[]): void;
+  onCommentSelection?(fileId: string, cellIds: string[]): void;
 }) {
   const { t, language } = useI18n();
   useActionSource(controller.actionSource);
@@ -148,8 +151,52 @@ export function FrameActionsPopover({
   const frameId =
     [...selection.focus].reverse().find((id) => isFrameCell(store.cells[id])) ??
     store.rootId;
+  const selectedReference =
+    selection.ids.length === 1 ? store.cells[selection.ids[0]] : undefined;
+  const sourceFileId =
+    selectedReference &&
+    (isFrameReferenceCell(selectedReference)
+      ? selectedReference.data.targetFrameId
+      : isDocumentCell(selectedReference)
+        ? selectedReference.data.targetDocumentId
+        : undefined);
   const items: FrameCommandMenuItem[] = selection.ids.length
     ? [
+        ...(onCommentSelection
+          ? [
+              {
+                id: 'comment',
+                label: sourceFileId
+                  ? language === 'zh'
+                    ? '注释引用外壳'
+                    : 'Comment on reference'
+                  : language === 'zh'
+                    ? '添加注释'
+                    : 'Add comment',
+                icon: MessageSquare,
+                group: 'objects',
+                onSelect() {
+                  if (valid()) onCommentSelection(frameId, [...selection.ids]);
+                },
+              },
+              ...(sourceFileId
+                ? [
+                    {
+                      id: 'comment-source',
+                      label:
+                        language === 'zh'
+                          ? '注释源文件'
+                          : 'Comment on source file',
+                      icon: MessageSquare,
+                      group: 'objects',
+                      onSelect() {
+                        if (valid()) onCommentSelection(sourceFileId, []);
+                      },
+                    },
+                  ]
+                : []),
+            ]
+          : []),
         ...command('canvas.clipboard.cut', Scissors, 'clipboard'),
         ...command('canvas.clipboard.copy', Copy, 'clipboard'),
         ...command('canvas.clipboard.paste', ClipboardPaste, 'clipboard'),
@@ -194,7 +241,6 @@ export function FrameActionsPopover({
           : []),
         ...command('canvas.link.copy', Link, 'links', true),
         ...command('product.reference.duplicate', CopyPlus, 'links', true),
-        ...command('canvas.selection.delete', Trash2, 'delete'),
       ]
     : [
         ...command('canvas.clipboard.paste', ClipboardPaste, 'clipboard'),
@@ -262,6 +308,8 @@ export function FrameActionsPopover({
         },
       });
   }
+  if (selection.ids.length)
+    items.push(...command('canvas.selection.delete', Trash2, 'delete'));
   return (
     <FrameCommandMenu
       key={JSON.stringify(point)}

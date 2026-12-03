@@ -1,4 +1,5 @@
 export { FrameAppMenu } from './canvas/toolbar/frame-app-menu';
+export * from './shared/comments-panel';
 export { PreviewMountProvider, usePreviewMount } from '@sue/board-react';
 export type {
   FrameCanvasController,

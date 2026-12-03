@@ -1,15 +1,37 @@
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import { readWorkspaceProjectContext } from './workspace-project';
+import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import { checkedAuthoringLease } from './authoring-lease';
+import {
+  withWorkspaceLock,
+  assertWorkspaceEditAccessUnlocked,
+} from '@sue/verd-board-file-workspace';
+import { migrateWorkspaceMetadataUnlocked } from './workspace-metadata';
 
 /** Explicitly mutating counterpart of context/doctor; Desktop uses the same host open path. */
 export async function initializeWorkspaceProject(
   root: string,
-  options: { name?: string; resources?: string } = {},
+  options: {
+    name?: string;
+    resources?: string;
+    editCredential?: WorkspaceEditCredential;
+  } = {},
 ) {
+  await checkedAuthoringLease(root, options.editCredential);
+  await withWorkspaceLock(root, async () => {
+    await assertWorkspaceEditAccessUnlocked(
+      root,
+      { credential: options.editCredential },
+      'agent',
+    );
+    await migrateWorkspaceMetadataUnlocked(root);
+  });
   const host = createFsWorkspaceHost({
     defaultRoot: () => root,
     sharedResources: options.resources ? () => options.resources! : undefined,
     initializeAgent: true,
+    editActor: 'agent',
+    editLease: () => options.editCredential,
   });
   const handle = await host.openWorkspace({
     path: root,

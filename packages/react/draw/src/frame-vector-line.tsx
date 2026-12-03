@@ -1,5 +1,6 @@
 import {
   isNodeCell,
+  resolveBoardTheme,
   roundFramePoint,
   roundNodeGeometry,
   unrotateNodePoint,
@@ -15,7 +16,10 @@ import {
   vectorLinePath,
   type VectorLineData,
 } from '@sue/board-draw';
-import type { FrameRenderContext } from '@sue/board-react';
+import {
+  frameInteractiveColors,
+  type FrameRenderContext,
+} from '@sue/board-react';
 import { memo, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { resolveDrawAppearance } from './frame-draw-theme';
 const VisibleVectorPath = memo(function VisibleVectorPath({
@@ -189,51 +193,60 @@ export function FrameVectorLine(context: FrameRenderContext) {
           data-vector-hit="true"
         />
       )}
-      {selected && writable && (
-        <g
-          data-vector-controls={cell.id}
-          fill="#fff"
-          stroke="#6366f1"
-          strokeWidth={1 / scale}
-        >
-          {points.slice(0, closed ? -1 : undefined).map((point, index) => (
-            <circle
-              key={`point-${index}`}
-              data-vector-point={index}
-              cx={point[0]}
-              cy={point[1]}
-              r={size}
-              style={{ cursor: 'move' }}
-              onPointerDown={(event) => start(event, index, false)}
-              onPointerMove={(event) => update(event, false)}
-              onPointerUp={(event) => update(event, true)}
-              onPointerCancel={cancel}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                if (points.length - (closed ? 1 : 0) > 2)
-                  commit(removeVectorLinePoint(line, index));
-              }}
-            />
-          ))}
-          {midpoints.map((middle, index) => {
-            return (
-              <rect
-                key={`insert-${index}`}
-                data-vector-insert={index}
-                x={middle[0] - size * 0.7}
-                y={middle[1] - size * 0.7}
-                width={size * 1.4}
-                height={size * 1.4}
-                style={{ cursor: 'copy' }}
-                onPointerDown={(event) => start(event, index, true)}
-                onPointerMove={(event) => update(event, false)}
-                onPointerUp={(event) => update(event, true)}
-                onPointerCancel={cancel}
-              />
-            );
-          })}
-        </g>
-      )}
+      {selected &&
+        writable &&
+        (() => {
+          const interactive = frameInteractiveColors(
+            context.theme ?? resolveBoardTheme(),
+          );
+          return (
+            <g
+              data-vector-controls={cell.id}
+              fill={interactive.controlFill}
+              stroke={interactive.stroke}
+              strokeWidth={1.5 / scale}
+            >
+              {points.slice(0, closed ? -1 : undefined).map((point, index) => (
+                <circle
+                  key={`point-${index}`}
+                  data-vector-point={index}
+                  cx={point[0]}
+                  cy={point[1]}
+                  r={size}
+                  style={{ cursor: 'move' }}
+                  onPointerDown={(event) => start(event, index, false)}
+                  onPointerMove={(event) => update(event, false)}
+                  onPointerUp={(event) => update(event, true)}
+                  onPointerCancel={cancel}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    if (points.length - (closed ? 1 : 0) > 2)
+                      commit(removeVectorLinePoint(line, index));
+                  }}
+                />
+              ))}
+              {midpoints.map((middle, index) => {
+                return (
+                  <rect
+                    key={`insert-${index}`}
+                    data-vector-insert={index}
+                    x={middle[0] - size * 0.7}
+                    y={middle[1] - size * 0.7}
+                    width={size * 1.4}
+                    height={size * 1.4}
+                    rx={size * 0.25}
+                    ry={size * 0.25}
+                    style={{ cursor: 'copy' }}
+                    onPointerDown={(event) => start(event, index, true)}
+                    onPointerMove={(event) => update(event, false)}
+                    onPointerUp={(event) => update(event, true)}
+                    onPointerCancel={cancel}
+                  />
+                );
+              })}
+            </g>
+          );
+        })()}
     </g>
   );
 }

@@ -92,6 +92,7 @@ export const createDrawUIPlugin = (): FrameUIPlugin => ({
     },
     geometry: { edgeKind: 'arrow' },
     image: { edgeKind: 'arrow' },
+    swimlane: { background: true },
     'vector-line': { resizeHandles: false },
   },
   pasteImage: (c) =>

@@ -41,6 +41,7 @@ import {
 import {
   FrameThemeContext,
   FrameThemeGroup,
+  frameInteractiveColors,
   frameThemeStyle,
   useFrameAppearance,
 } from './frame-theme';
@@ -299,6 +300,8 @@ export interface FramePresentation {
   fill?: string;
   color?: string;
   stroke?: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic';
 }
 export interface FrameMovePreviewContext extends CellMoveContext {
   store: CellStore;
@@ -356,6 +359,12 @@ export interface FrameRenderExtension {
     context: FrameRenderContext,
   ) => import('@sue/board-core').RectangleClient;
   presentation?: (context: FrameRenderContext) => FramePresentation | undefined;
+  /** Optional highlight filter bounds for custom-rendered edges whose geometry extends beyond route points. */
+  highlightBounds?: (
+    store: CellStore,
+    cell: Cell,
+    geometry: ReadonlyMap<string, NodeGeometry>,
+  ) => RectangleClient | undefined;
   /** Hover controls. Wrappers are excluded from image export. */
   renderControls?: (context: FrameRenderContext) => ReactNode;
   visible?: (context: FrameRenderContext) => boolean;
@@ -2762,6 +2771,10 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     () => resolveBoardTheme(view?.theme, props.appearance),
     [view?.theme, props.appearance],
   );
+  const rootInteractiveColors = useMemo(
+    () => frameInteractiveColors(resolvedTheme),
+    [resolvedTheme],
+  );
   const themeForFrame = useMemo(() => {
     const themes = new WeakMap<object, ResolvedBoardTheme>();
     return (frame: import('@sue/board-core').FrameCell) => {
@@ -4849,6 +4862,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         appearance === props.appearance
           ? themeForFrame(frame)
           : resolveBoardTheme(frame.view?.theme, appearance);
+      const interactiveColors = frameInteractiveColors(theme);
       const base = (scene?.layouts ?? frameLayouts)(id);
       const displayedFrame = shellGeometry
         ? { ...frame, geometry: shellGeometry }
@@ -5410,6 +5424,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               radius={nodeOwner ? 5 : 6}
               scale={zoom * parentScale * placement.scale}
               selected={group.selected}
+              blocked={group.blocked}
               nodeId={candidate.boundNodeId}
               endpoint={owner.kind === 'edge'}
               cursor={group.blocked ? 'not-allowed' : 'move'}
@@ -5557,6 +5572,8 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                         scale={zoom * parentScale * placement.scale}
                         visible={!!visible}
                         selected={primary}
+                        active={snapping}
+                        blocked={ambiguous}
                         controlKey={JSON.stringify([cell.id, port.id])}
                         nodeId={cell.id}
                         endpoint={!!owner}
@@ -5862,7 +5879,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       };
       const renderCellBody = (
         cellId: string,
-        layer: 'body' | 'controls' = 'body',
+        layer: 'body' | 'controls' | 'handles' = 'body',
       ) => {
         const cell =
           !drawingPreview && edgePreview?.id === cellId
@@ -6009,6 +6026,38 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           };
           svgRef.current?.setPointerCapture(event.pointerId);
         };
+        if (layer === 'handles') {
+          if (
+            !selected ||
+            !renderEditable ||
+            !bounds ||
+            cell.locked ||
+            editing === cellId
+          )
+            return null;
+          const canResize =
+            allowed.resize &&
+            frameCellUI(props.extensions, cell.kind).resizeHandles !== false;
+          if (!canResize && !allowed.rotate) return null;
+          return (
+            <FrameScaleContent
+              key={`${cellId}-handles`}
+              camera={cameraStore}
+              cellId={drawingPreview ? undefined : cellId}
+              render={(zoom) => (
+                <FrameSelectionHandles
+                  id={cellId}
+                  geometry={bounds}
+                  scale={zoom * parentScale * placement.scale}
+                  resize={canResize}
+                  rotate={allowed.rotate}
+                  outline={false}
+                  onStart={beginGeometryEdit}
+                />
+              )}
+            />
+          );
+        }
         const beginFrameMove = (event: React.PointerEvent<SVGElement>) => {
           if (
             (event.target as Element).closest('a[href]') &&
@@ -6383,6 +6432,28 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   </div>
                 </foreignObject>
               </FrameShell>
+              {selected && renderEditable && !cell.locked && bounds && (
+                <FrameScaleContent
+                  camera={cameraStore}
+                  cellId={drawingPreview ? undefined : cellId}
+                  render={(zoom) => (
+                    <FrameSelectionHandles
+                      id={cellId}
+                      geometry={bounds}
+                      scale={zoom * parentScale * placement.scale}
+                      resize={
+                        allowed.resize &&
+                        frameCellUI(props.extensions, cell.kind)
+                          .resizeHandles !== false
+                      }
+                      rotate={false}
+                      inset
+                      outline={false}
+                      onStart={beginGeometryEdit}
+                    />
+                  )}
+                />
+              )}
             </g>
           );
         }
@@ -7022,10 +7093,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                 }
               }}
             >
-              <FrameCellShadow
-                shadow={cell.appearance?.shadow}
-                bounds={shadowBounds}
-              >
+              <FrameCellShadow shadow={visual.shadow} bounds={shadowBounds}>
                 {(filter) => (
                   <>
                     {(() => {
@@ -7068,7 +7136,15 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                             rounded={
                               readableEdge &&
                               (cell.route.mode === 'auto' ||
-                                cell.route.mode === 'orthogonal')
+                                cell.route.mode === 'orthogonal' ||
+                                (cell.route.mode === 'fixed' &&
+                                  points.length >= 3 &&
+                                  points.every(
+                                    (point, idx) =>
+                                      idx === 0 ||
+                                      point[0] === points[idx - 1][0] ||
+                                      point[1] === points[idx - 1][1],
+                                  )))
                             }
                             relatedSelected={
                               readableEdge &&
@@ -7186,6 +7262,8 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                                     />
                                   </foreignObject>
                                 );
+                              const labelHasText =
+                                (label.text ?? '').trim().length > 0;
                               return (
                                 <g
                                   key={at}
@@ -7199,8 +7277,27 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                                     y={labelBounds.y}
                                     width={labelBounds.width}
                                     height={labelBounds.height}
-                                    fill="transparent"
-                                    stroke="none"
+                                    rx={6}
+                                    ry={6}
+                                    fill={
+                                      labelHasText
+                                        ? interactiveColors.canvas
+                                        : 'transparent'
+                                    }
+                                    fillOpacity={
+                                      labelHasText ? 0.95 : undefined
+                                    }
+                                    stroke={
+                                      labelHasText
+                                        ? theme.adaptive
+                                          ? theme.stroke
+                                          : '#cbd5e1'
+                                        : 'none'
+                                    }
+                                    strokeOpacity={
+                                      labelHasText ? 0.22 : undefined
+                                    }
+                                    strokeWidth={labelHasText ? 1 : undefined}
                                   />
                                   <foreignObject
                                     x={labelBounds.x}
@@ -7325,6 +7422,8 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
             fill: presentation?.fill,
             color: presentation?.color,
             stroke: presentation?.stroke,
+            fontWeight: presentation?.fontWeight,
+            fontStyle: presentation?.fontStyle,
           };
         };
         const text = isBoardTextDocument(cell.content?.text)
@@ -7338,12 +7437,16 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           fill,
           color,
           stroke,
+          fontWeight,
+          fontStyle,
         }: FrameNodeAppearanceValue) => {
           const textStyle = {
             fontSize:
               (cell.data as { fontSize?: number })?.fontSize ??
               frameCellUI(props.extensions, cell.kind).defaultFontSize ??
               16,
+            ...(fontWeight !== undefined ? { fontWeight } : {}),
+            ...(fontStyle !== undefined ? { fontStyle } : {}),
             color:
               color ??
               (theme.adaptive
@@ -7382,7 +7485,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   />
                 );
                 return (
-                  <g data-frame-node-outline>
+                  <g data-frame-node-outline strokeLinejoin="round">
                     {shapeExtension?.renderShape ? (
                       <FrameScaleContent
                         camera={cameraStore}
@@ -7444,6 +7547,8 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                     textBounds.width,
                     textBounds.height,
                     textStyle.color,
+                    fontWeight,
+                    fontStyle,
                     editing === cellId,
                   ],
                   createFallback,
@@ -7461,7 +7566,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           );
           const createShadow = () => (
             <FrameStaticShadow
-              shadow={cell.appearance?.shadow}
+              shadow={visual.shadow}
               bounds={bounds}
               content={content}
               opacity={cell.appearance?.opacity}
@@ -7472,12 +7577,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               ? createShadow()
               : nativeContent(
                   cellId,
-                  [
-                    content,
-                    bounds,
-                    cell.appearance?.shadow,
-                    cell.appearance?.opacity,
-                  ],
+                  [content, bounds, visual.shadow, cell.appearance?.opacity],
                   createShadow,
                   'shadow',
                 );
@@ -7490,9 +7590,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               data-cell-kind={drawingPreview ? undefined : cell.kind}
               data-draft-cell-kind={drawingPreview ? cell.kind : undefined}
               fill={fill ?? visual.fill ?? '#fff'}
-              data-node-shape={bounds.outline}
+              data-node-shape={outline}
               stroke={stroke ?? visual.strokeColor ?? '#64748b'}
-              strokeWidth={cell.appearance?.strokeWidth ?? 1.5}
+              strokeWidth={cell.appearance?.strokeWidth ?? 2}
               strokeDasharray={
                 cell.appearance?.strokeStyle === 'dashed'
                   ? '8 4'
@@ -7533,7 +7633,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               {selected &&
                 renderEditable &&
                 !cell.locked &&
-                editing !== cellId && (
+                editing !== cellId &&
+                !frameCellUI(props.extensions, cell.kind).background &&
+                !runtime.registry.get(cell.kind)?.lanes?.(cell)?.length && (
                   <FrameScaleContent
                     camera={cameraStore}
                     cellId={drawingPreview ? undefined : cellId}
@@ -7681,7 +7783,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       };
       const renderCell = (
         cellId: string,
-        layer: 'body' | 'controls' = 'body',
+        layer: 'body' | 'controls' | 'handles' = 'body',
       ) => {
         let node = renderCellBody(cellId, layer);
         const cell =
@@ -7710,7 +7812,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                 isFrameReferenceCell(cell) ||
                 isDocumentCell(cell)
                   ? 1
-                  : 1.5)
+                  : 2)
               }
               primary={
                 runtime.selection.ids.includes(cellId) ||
@@ -7740,13 +7842,36 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           )
         ) {
           const points = base.routes.get(cellId)?.points ?? [];
-          const x = Math.min(...points.map((point) => point[0]));
-          const y = Math.min(...points.map((point) => point[1]));
+          const customBounds = props.extensions
+            ?.filter(
+              (extension) =>
+                (!extension.kind || extension.kind === cell.kind) &&
+                extension.highlightBounds,
+            )
+            .map((extension) =>
+              extension.highlightBounds?.(laidOut, cell, geometry),
+            )
+            .find((value) => value !== undefined);
+          const allEdgePoints: Point[] = [
+            ...points,
+            ...(customBounds
+              ? [
+                  [customBounds.x, customBounds.y] as Point,
+                  [
+                    customBounds.x + customBounds.width,
+                    customBounds.y + customBounds.height,
+                  ] as Point,
+                ]
+              : []),
+          ];
+          const x = Math.min(...allEdgePoints.map((point) => point[0]));
+          const y = Math.min(...allEdgePoints.map((point) => point[1]));
           const edgeBounds = {
             x: x - 16,
             y: y - 16,
-            width: Math.max(...points.map((point) => point[0])) - x + 32,
-            height: Math.max(...points.map((point) => point[1])) - y + 32,
+            width: Math.max(...allEdgePoints.map((point) => point[0])) - x + 32,
+            height:
+              Math.max(...allEdgePoints.map((point) => point[1])) - y + 32,
           };
           const terminals = [cell.source, cell.target].flatMap((terminal) =>
             'cellId' in terminal ? [terminal.cellId] : [],
@@ -7803,15 +7928,17 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           />
         );
       };
+      const isBackgroundCell = (cell: Cell) =>
+        !!frameCellUI(props.extensions, cell.kind).background ||
+        !!runtime.registry.get(cell.kind)?.lanes?.(cell)?.length;
       const paintOrder = framePaintOrder(
         laidOut,
         scene?.children ?? frame.children,
         !staticScene && !drawingPreview && !presenting && !props.exporting
           ? runtime.selection.ids
           : [],
-        (cell) =>
-          !!frameCellUI(props.extensions, cell.kind).background ||
-          !!runtime.registry.get(cell.kind)?.lanes?.(cell)?.length,
+        isBackgroundCell,
+        (cell) => !!frameCellUI(props.extensions, cell.kind).foreground,
       );
       return (
         <FrameThemeGroup
@@ -7838,35 +7965,6 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                 />
               );
             })()}
-          {!staticScene &&
-            !drawingPreview &&
-            !presenting &&
-            frame.groups.map((groupId) => {
-              const group = store.cells[groupId];
-              if (
-                !isGroupCell(group) ||
-                !runtime.selection.ids.includes(groupId)
-              )
-                return null;
-              const bounds = groupBounds(laidOut, groupId);
-              if (!bounds) return null;
-              const { x, y, width, height } = bounds;
-              return (
-                <rect
-                  key={groupId}
-                  data-cell-id={groupId}
-                  data-frame-export-exclude
-                  pointerEvents="none"
-                  x={x - 4}
-                  y={y - 4}
-                  width={width + 8}
-                  height={height + 8}
-                  fill="none"
-                  stroke="#6366f1"
-                  strokeDasharray="4 3"
-                />
-              );
-            })}
           <FrameVirtualLayer
             camera={cameraStore}
             svg={svgRef}
@@ -7938,7 +8036,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                         data-frame-export-exclude
                         pointerEvents="none"
                         fill="none"
-                        stroke="#ef4444"
+                        stroke={interactiveColors.danger}
                         strokeWidth={2 / (zoom * parentScale * placement.scale)}
                       >
                         {bounds ? (
@@ -7973,6 +8071,47 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               );
             }}
           </FrameVirtualLayer>
+          {!staticScene &&
+            !drawingPreview &&
+            !presenting &&
+            frame.groups.map((groupId) => {
+              const group = store.cells[groupId];
+              if (
+                !isGroupCell(group) ||
+                !runtime.selection.ids.includes(groupId)
+              )
+                return null;
+              const bounds = groupBounds(laidOut, groupId);
+              if (!bounds) return null;
+              const { x, y, width, height } = bounds;
+              return (
+                <rect
+                  key={groupId}
+                  data-cell-id={groupId}
+                  data-frame-export-exclude
+                  pointerEvents="none"
+                  x={x - 4}
+                  y={y - 4}
+                  width={width + 8}
+                  height={height + 8}
+                  rx={6}
+                  fill="none"
+                  stroke={interactiveColors.stroke}
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                  strokeDasharray="4 3"
+                />
+              );
+            })}
+          {!staticScene &&
+            !drawingPreview &&
+            !presenting &&
+            !props.exporting &&
+            (scene?.children ?? frame.children).map((cellId) => {
+              const cell = laidOut.cells[cellId];
+              if (!cell || !isBackgroundCell(cell)) return null;
+              return renderCell(cellId, 'handles');
+            })}
           {!drawingPreview &&
             dragRef.current?.frameId === id &&
             alignmentGuides.length > 0 && (
@@ -7981,7 +8120,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                 data-frame-export-exclude
                 pointerEvents="none"
                 aria-hidden="true"
-                stroke="#3b82f6"
+                stroke={interactiveColors.guide}
                 strokeDasharray="4 3"
               >
                 {alignmentGuides.map((guide) => (
@@ -7997,6 +8136,26 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   />
                 ))}
               </g>
+            )}
+          {!drawingPreview &&
+            connectionScene &&
+            connectionPreview?.frameId === id && (
+              <FrameRichTextPreviewContext.Provider value={true}>
+                <g
+                  data-drawing-preview="connection"
+                  data-frame-export-exclude
+                  aria-hidden="true"
+                  pointerEvents="none"
+                >
+                  {renderFrame(
+                    id,
+                    focus,
+                    false,
+                    parentScale * placement.scale,
+                    connectionScene,
+                  )}
+                </g>
+              </FrameRichTextPreviewContext.Provider>
             )}
           {!staticScene && !drawingPreview && (
             <FrameControlLayer
@@ -8096,9 +8255,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                       y={parent.y - 3}
                       width={parent.width + 6}
                       height={parent.height + 6}
-                      rx={5}
+                      rx={8}
                       fill="none"
-                      stroke="#6366f1"
+                      stroke={interactiveColors.stroke}
                       strokeWidth={2}
                       vectorEffect="non-scaling-stroke"
                       transform={
@@ -8123,26 +8282,6 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                 </FrameRichTextPreviewContext.Provider>
               );
             })()}
-          {!drawingPreview &&
-            connectionScene &&
-            connectionPreview?.frameId === id && (
-              <FrameRichTextPreviewContext.Provider value={true}>
-                <g
-                  data-drawing-preview="connection"
-                  data-frame-export-exclude
-                  aria-hidden="true"
-                  pointerEvents="none"
-                >
-                  {renderFrame(
-                    id,
-                    focus,
-                    false,
-                    parentScale * placement.scale,
-                    connectionScene,
-                  )}
-                </g>
-              </FrameRichTextPreviewContext.Provider>
-            )}
         </FrameThemeGroup>
       );
     },
@@ -8646,10 +8785,20 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                   touchAction: 'none',
                   backgroundColor: resolvedTheme.background,
                   backgroundImage: view?.theme?.gridEnabled
-                    ? `radial-gradient(circle, ${resolvedTheme.grid} 1px, transparent 1px)`
+                    ? `radial-gradient(circle, ${resolvedTheme.grid} 1px, transparent 1.25px)`
                     : undefined,
                   backgroundSize: view?.theme?.gridEnabled
-                    ? `${Math.max(4, view.theme.gridSize ?? 20) * zoom}px ${Math.max(4, view.theme.gridSize ?? 20) * zoom}px`
+                    ? (() => {
+                        const baseStep = Math.max(4, view.theme.gridSize ?? 20);
+                        const step =
+                          zoom < 0.25
+                            ? baseStep * 4
+                            : zoom < 0.45
+                              ? baseStep * 2
+                              : baseStep;
+                        const px = step * zoom;
+                        return `${px}px ${px}px`;
+                      })()
                     : undefined,
                   backgroundPosition: `${-origin[0] * zoom}px ${-origin[1] * zoom}px`,
                 }}
@@ -9962,11 +10111,11 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                           vectorDraftRef.current.points[0][0] &&
                         gesturePreview.at(-1)![1] ===
                           vectorDraftRef.current.points[0][1]
-                          ? '#6366f1'
-                          : '#fff'
+                          ? rootInteractiveColors.stroke
+                          : rootInteractiveColors.controlFill
                       }
-                      stroke="#6366f1"
-                      strokeWidth={1 / zoom}
+                      stroke={rootInteractiveColors.stroke}
+                      strokeWidth={1.25 / zoom}
                       pointerEvents="none"
                     />
                   )}
@@ -10002,9 +10151,10 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                         height={Math.abs(
                           gesturePreview.at(-1)![1] - gesturePreview[0][1],
                         )}
-                        fill="#6366f1"
+                        rx={2 / zoom}
+                        fill={rootInteractiveColors.stroke}
                         fillOpacity={0.1}
-                        stroke="#6366f1"
+                        stroke={rootInteractiveColors.stroke}
                         strokeWidth={1 / zoom}
                         pointerEvents="none"
                       />
@@ -10015,9 +10165,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                         cx={gesturePreview.at(-1)![0]}
                         cy={gesturePreview.at(-1)![1]}
                         r={10 / zoom}
-                        fill="#ef4444"
+                        fill={rootInteractiveColors.danger}
                         fillOpacity={0.08}
-                        stroke="#ef4444"
+                        stroke={rootInteractiveColors.danger}
                         strokeWidth={1 / zoom}
                         pointerEvents="none"
                       />
@@ -10042,7 +10192,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                           gesturePreview.at(-1)![1] - gesturePreview[0][1],
                         )}
                         fill="none"
-                        stroke="#6366f1"
+                        stroke={rootInteractiveColors.stroke}
                         strokeWidth={2 / zoom}
                         pointerEvents="none"
                       />
@@ -10061,8 +10211,10 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                             : [gesturePreview[0], gesturePreview.at(-1)!],
                         )}
                         fill="none"
-                        stroke="#6366f1"
+                        stroke={rootInteractiveColors.stroke}
                         strokeWidth={2 / zoom}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                         pointerEvents="none"
                       />
                     ))}
@@ -10208,10 +10360,19 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                     position: 'absolute',
                     bottom: 8,
                     left: 8,
+                    zIndex: 10,
                     maxWidth: 420,
                     maxHeight: 200,
                     overflow: 'auto',
-                    background: 'var(--background-color, white)',
+                    background:
+                      'var(--vm-background, var(--board-surface, #ffffff))',
+                    color: 'var(--vm-foreground, var(--board-text, #1f2937))',
+                    border:
+                      '1px solid var(--vm-border, var(--board-border, #e2e8f0))',
+                    borderRadius: 8,
+                    boxShadow:
+                      'var(--vm-shadow-card, 0 4px 12px rgb(15 23 42 / 12%))',
+                    fontSize: 12,
                     padding: 8,
                   }}
                 >

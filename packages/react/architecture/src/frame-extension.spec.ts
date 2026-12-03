@@ -72,20 +72,20 @@ it('colors layers and members in structural order and recomputes only for new sn
         );
         if (i > 0) {
           const module = visual(store, modules[i].id);
+          const layerFill = visual(store, layer.id).fill!;
           expect(module).toMatchObject({
-            fill: resolveThemeSeries(theme, i, 'node', 'overlay').fill,
+            fill: compositeThemeFill(
+              resolveThemeSeries(theme, i, 'node', 'overlay').fill,
+              layerFill,
+            ),
             styleLevel: 'node',
             styleFamily: `series-${(i % 6) + 1}`,
           });
-          const fill = compositeThemeFill(
-            module.fill!,
-            visual(store, layer.id).fill!,
-          );
-          expect(colorContrast(fill, module.textColor!)).toBeGreaterThanOrEqual(
-            4.5,
-          );
           expect(
-            colorContrast(fill, module.strokeColor!),
+            colorContrast(module.fill!, module.textColor!),
+          ).toBeGreaterThanOrEqual(4.5);
+          expect(
+            colorContrast(module.fill!, module.strokeColor!),
           ).toBeGreaterThanOrEqual(3);
         }
       });
@@ -93,9 +93,7 @@ it('colors layers and members in structural order and recomputes only for new sn
         fill: '#ffffff',
         strokeColor: '#aabbcc',
       });
-      expect(visual(store, edge.id).strokeColor).toBe(
-        resolveThemeSeries(theme, 0).strokeColor,
-      );
+      expect(visual(store, edge.id).strokeColor).toBe(theme.stroke);
       expect(visual(store, layers[0].id).fill).toBe(
         visual(store, layers[6].id).fill,
       );
@@ -109,11 +107,13 @@ it('colors layers and members in structural order and recomputes only for new sn
           },
         },
       };
-      expect(visual(reordered, layers[1].id).fill).toBe(
-        resolveThemeSeries(theme, 0, 'subtle').fill,
-      );
+      const reorderedLayerFill = resolveThemeSeries(theme, 0, 'subtle').fill;
+      expect(visual(reordered, layers[1].id).fill).toBe(reorderedLayerFill);
       expect(visual(reordered, modules[1].id).fill).toBe(
-        resolveThemeSeries(theme, 0, 'node', 'overlay').fill,
+        compositeThemeFill(
+          resolveThemeSeries(theme, 0, 'node', 'overlay').fill,
+          reorderedLayerFill,
+        ),
       );
       const moved = {
         ...store,
@@ -163,7 +163,7 @@ it('uses the first family for unlayered modules and their edges without persisti
       const before = JSON.stringify(store);
       const automatic = visual(module.id);
       expect(automatic).toMatchObject({
-        ...resolveThemeSeries(theme, 0, 'node', 'overlay'),
+        ...resolveThemeSeries(theme, 0, 'node', 'opaque'),
         styleFamily: 'series-1',
       });
       expect(JSON.stringify(store)).toBe(before);
@@ -171,12 +171,10 @@ it('uses the first family for unlayered modules and their edges without persisti
       expect(visual(module.id)).toMatchObject(automatic);
       module.appearance = { styleColor: 'series-6' };
       expect(visual(edge.id)).toMatchObject({
-        styleFamily: 'series-6',
-        strokeColor: resolveThemeSeries(theme, 5, 'node', 'overlay')
-          .strokeColor,
+        strokeColor: theme.stroke,
       });
       delete module.appearance;
       expect(visual(module.id)).toMatchObject(automatic);
-      expect(visual(edge.id)).toMatchObject({ styleFamily: 'series-1' });
+      expect(visual(edge.id)).toMatchObject({ strokeColor: theme.stroke });
     }
 });

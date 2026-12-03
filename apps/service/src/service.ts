@@ -185,6 +185,7 @@ export async function createLocalService(options: LocalServiceOptions) {
       return manager.open({ path: rootFor(next) });
     },
     readSnapshot: (h) => host.readSnapshot(h),
+    editLock: (h, request) => host.editLock!(h, request),
     initializeAgent: (h) => host.initializeAgent!(h),
     readFile: (h, relative) => host.readFile(h, relative),
     readResource: (h, key) => host.readResource(h, key),

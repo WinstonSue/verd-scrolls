@@ -21,7 +21,10 @@ import {
   type CellOperation,
   type CellStore,
 } from '@sue/board-core';
-import { createDocumentSchema } from '@sue/board-react-text/schema';
+import {
+  createDocumentSchema,
+  reconcileTextComments,
+} from '@sue/board-react-text/schema';
 import {
   createWorkspaceCellRegistry,
   isWorkspaceContentPath,
@@ -217,6 +220,8 @@ export function prepareLocalOptimization(
   const file = structuredClone(before.file);
 
   const validate = (): WorkspaceFile | undefined => {
+    if (file.format === 'verd-document' && file.comments)
+      file.comments = reconcileTextComments(file.text.content, file.comments);
     if (JSON.stringify(file) === JSON.stringify(before.file)) return;
     const errors = (
       entries: NativeSnapshot['entries'] | { path: string; file: unknown }[],

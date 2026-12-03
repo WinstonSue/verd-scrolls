@@ -3,7 +3,13 @@ import {
   createBlockText,
   createInlineText,
   deriveBoardTextPlainText,
+  isCommentThreads,
+  type CommentThread,
 } from '@sue/board-common';
+import {
+  reconcileTextComments,
+  resolveTextCommentAnchor,
+} from '@sue/board-react-text/schema';
 import {
   applyCellOperations,
   createFrameCell,
@@ -113,8 +119,71 @@ export function runOperations(
         op.file.format !== e.file.format
       )
         throw new Error('Replacement must preserve file identity and kind');
+      const comments = e.file.comments;
       e.file = clone(op.file);
+      if (e.file.comments === undefined && comments) e.file.comments = comments;
+      if (e.file.format === 'verd-document' && e.file.comments)
+        e.file.comments = reconcileTextComments(
+          e.file.text.content,
+          e.file.comments,
+        );
       if (e.file.format === 'verd-frame') delete e.file.organization;
+      continue;
+    }
+    if (op.type === 'comment.create') {
+      if (!op.body.trim()) throw new Error('Comment body must not be empty');
+      const id = allocate(op.id);
+      if (e.file.comments?.some((thread) => thread.id === id))
+        throw new Error('Comment identity already exists: ' + id);
+      const thread: CommentThread = {
+        id,
+        anchor: clone(op.anchor),
+        status: 'open',
+        messages: [
+          {
+            id: makeId(),
+            role: 'agent',
+            body: op.body.trim(),
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+      if (!isCommentThreads([thread])) throw new Error('Invalid comment');
+      if (
+        thread.anchor.kind === 'cells' &&
+        (e.file.format !== 'verd-frame' ||
+          thread.anchor.cellIds.some(
+            (cellId) =>
+              e.file.format !== 'verd-frame' ||
+              (cellId !== e.file.frame.id &&
+                !Object.hasOwn(e.file.cells, cellId)),
+          ))
+      )
+        throw new Error('Comment cells are unavailable');
+      if (
+        thread.anchor.kind === 'text' &&
+        (e.file.format !== 'verd-document' ||
+          !resolveTextCommentAnchor(e.file.text.content, thread.anchor))
+      )
+        throw new Error('Comment text is unavailable');
+      e.file.comments = [...(e.file.comments ?? []), thread];
+      continue;
+    }
+    if (op.type === 'comment.reply' || op.type === 'comment.setStatus') {
+      const thread = e.file.comments?.find(
+        (comment) => comment.id === op.commentId,
+      );
+      if (!thread) throw new Error('Unknown comment: ' + op.commentId);
+      if (op.type === 'comment.setStatus') thread.status = op.status;
+      else {
+        if (!op.body.trim()) throw new Error('Comment body must not be empty');
+        thread.messages.push({
+          id: makeId(),
+          role: 'agent',
+          body: op.body.trim(),
+          createdAt: new Date().toISOString(),
+        });
+      }
       continue;
     }
     if (op.type === 'file.move') {
@@ -187,6 +256,11 @@ export function runOperations(
         e.file.text.content.content = blocks;
       }
       e.file.text.plainText = deriveBoardTextPlainText(e.file.text.content);
+      if (e.file.comments)
+        e.file.comments = reconcileTextComments(
+          e.file.text.content,
+          e.file.comments,
+        );
       continue;
     }
     if (e.file.format !== 'verd-frame')
@@ -650,7 +724,7 @@ export function runOperations(
       geometryDiagnostics.push(...plan.diagnostics);
       apply(plan.operations);
     }
-    file = frameFileFor(store, store.rootId);
+    file = { ...file, ...frameFileFor(store, store.rootId) };
     delete file.organization;
     e.file = file;
   }

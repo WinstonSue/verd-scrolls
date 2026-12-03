@@ -1,5 +1,28 @@
 # @sue/verd-board-agent
 
+## 0.2.3
+
+### Patch Changes
+
+- Inspect comment threads and apply reviewed content changes with per-thread replies. Require a workspace edit lease for external Agent writes and preserve transaction receipts for confirmation.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @sue/board-architecture@0.2.2
+  - @sue/board-core@0.2.2
+  - @sue/board-draw@0.2.2
+  - @sue/board-layouts@0.2.1
+  - @sue/board-mind@0.2.2
+  - @sue/board-uml@0.2.2
+  - @sue/board-workflow@0.2.2
+  - @sue/verd-board-agent-patterns@0.2.3
+  - @sue/board-common@0.2.1
+  - @sue/board-react-text@0.2.3
+  - @sue/verd-board-workspace@0.2.3
+  - @sue/verd-board-file-workspace@0.2.1
+  - @sue/board-mermaid-to-board@0.2.2
+  - @sue/board-markdown-to-text@0.2.2
+
 ## 0.2.2
 
 ### Patch Changes

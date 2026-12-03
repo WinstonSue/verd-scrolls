@@ -1,4 +1,4 @@
-import { resolvePort } from '../port';
+import { findPort, resolvePort } from '../port';
 import type { ResolvedAnchor } from '../anchor';
 import { resolveTerminal } from '../terminal/resolve';
 import type { Terminal } from '../terminal/types';
@@ -291,6 +291,19 @@ function planFrameRoutes(
     end: 'source' | 'target';
     other: Point;
     side: GeometrySide;
+    portLocked: boolean;
+  };
+  const isCenteredSidePort = (
+    node: import('../cell/types').NodeCell,
+    portId: string | undefined,
+  ) => {
+    if (!portId) return true;
+    const port = findPort(node, portId);
+    if (!port || (port.offset ?? 0.5) !== 0.5) return false;
+    return (
+      (node.ports ?? []).filter((candidate) => candidate.side === port.side)
+        .length === 1
+    );
   };
   const exits = new Map<string, Exit[]>();
   for (const edge of allEdges) {
@@ -374,11 +387,12 @@ function planFrameRoutes(
       virtualTarget = virtualPosition('target');
     for (const end of ['source', 'target'] as const) {
       const terminal = edge[end];
-      if (!('cellId' in terminal) || terminal.portId) continue;
+      if (!('cellId' in terminal) || terminal.anchor) continue;
       const node = store.cells[terminal.cellId];
       if (
         !isNodeCell(node) ||
-        (geometry?.get(node.id) ?? node.geometry).rotation
+        (geometry?.get(node.id) ?? node.geometry).rotation ||
+        !isCenteredSidePort(node, terminal.portId)
       )
         continue;
       const position = end === 'source' ? virtualSource : virtualTarget;
@@ -389,6 +403,7 @@ function planFrameRoutes(
         end,
         other: end === 'source' ? virtualTarget.point : virtualSource.point,
         side: position.side,
+        portLocked: !!terminal.portId,
       });
       exits.set(key, list);
     }
@@ -399,14 +414,19 @@ function planFrameRoutes(
     position: TerminalPosition,
   ) => {
     const t = edge[end];
+    const dynamicRoute =
+      automaticRoute(edge, context.registry) ||
+      (edge.route.mode === 'orthogonal' && edge.route.origin === 'generated');
     if (
-      automaticRoute(edge, context.registry) &&
+      dynamicRoute &&
       !context.fixedTerminalIds?.has(edge.id) &&
       'cellId' in t &&
-      !t.anchor &&
-      !t.portId
-    )
-      terminals.get(edge.id)![end] = position;
+      !t.anchor
+    ) {
+      const node = store.cells[t.cellId];
+      if (isNodeCell(node) && isCenteredSidePort(node, t.portId))
+        terminals.get(edge.id)![end] = position;
+    }
   };
   // A short node side cannot accommodate arbitrarily many arrowheads.
   for (const [, list] of [...exits].sort(([a], [b]) => a.localeCompare(b))) {
@@ -424,7 +444,13 @@ function planFrameRoutes(
       (a, b) =>
         a.other[axis] - b.other[axis] || a.edge.id.localeCompare(b.edge.id),
     );
-    for (const exit of list.splice(capacity)) {
+    const overflow = list.splice(capacity);
+    const keepBack: Exit[] = [];
+    for (const exit of overflow) {
+      if (exit.portLocked) {
+        keepBack.push(exit);
+        continue;
+      }
       const candidates: GeometrySide[] = verticalSide
         ? ['top', 'bottom']
         : ['left', 'right'];
@@ -440,6 +466,7 @@ function planFrameRoutes(
       exits.set(nextKey, next);
       assignExit(exit.edge, exit.end, resolvePort(bounds, { side }));
     }
+    if (keepBack.length) list.push(...keepBack);
   }
   for (const list of exits.values()) {
     if (list.length < 2) continue;
@@ -464,10 +491,12 @@ function planFrameRoutes(
           side,
           offset: (() => {
             const size = axis === 0 ? bounds.width : bounds.height;
-            const padding = Math.min(16, size / (list.length + 1));
-            return (
-              (padding + ((size - 2 * padding) * at) / (list.length - 1)) / size
-            );
+            const margin = Math.min(24, Math.max(10, size * 0.22));
+            const usable = Math.max(0, size - 2 * margin);
+            const step = Math.min(28, usable / Math.max(1, list.length - 1));
+            const span = step * (list.length - 1);
+            const offsetPx = size / 2 - span / 2 + at * step;
+            return Math.max(0.08, Math.min(0.92, offsetPx / Math.max(1, size)));
           })(),
         }),
       );
@@ -935,6 +964,22 @@ export const edgeRoutePoints = (
     );
   }
   if ('points' in edge.route && edge.route.points?.length) {
+    if (
+      routing &&
+      edge.route.mode === 'orthogonal' &&
+      edge.route.origin === 'generated'
+    ) {
+      routing.prepare?.();
+      const planned = routing.terminals?.get(edge.id);
+      if (
+        planned?.edge === edge &&
+        sameTerminal(source, planned.originalSource) &&
+        sameTerminal(target, planned.originalTarget)
+      ) {
+        source = planned.source;
+        target = planned.target;
+      }
+    }
     const points = edge.route.points.map((point) => [...point] as Point);
     const moved = (point: Point, next: Point) =>
       point[0] !== next[0] || point[1] !== next[1];
@@ -1065,12 +1110,14 @@ export const terminalCurvePath = (
 export interface ArrowMarkerGeometry {
   path: string;
   fill: 'none' | 'stroke' | 'background';
+  /** Distance to shorten the visible edge shaft so it meets the marker cleanly. */
+  retract?: number;
 }
 export const arrowMarkerGeometry = (
   points: readonly Point[],
   marker: string,
   source = false,
-  size = 12,
+  size = 11,
 ): ArrowMarkerGeometry | undefined => {
   if (marker === 'none' || points.length < 2) return;
   const end = source ? points[0] : points.at(-1)!;
@@ -1082,15 +1129,16 @@ export const arrowMarkerGeometry = (
     uy = dy / length;
   const point = (along: number, across: number) =>
     `${end[0] - ux * along - uy * across} ${end[1] - uy * along + ux * across}`;
-  const triangle = `M${point(size, size * 0.5)} L${point(0, 0)} L${point(size, -size * 0.5)}`;
+  const wing = size * 0.44;
+  const triangle = `M${point(size, wing)} L${point(0, 0)} L${point(size, -wing)}`;
   if (marker === 'single-slash')
     return {
-      path: `M${point(size * 0.5, size * 0.5)} L${point(-size * 0.2, -size * 0.5)}`,
+      path: `M${point(size * 0.72, wing)} L${point(size * 0.18, -wing)}`,
       fill: 'none',
     };
   if (marker === 'one-side-up' || marker === 'one-side-down')
     return {
-      path: `M${point(0, 0)} L${point(size, marker === 'one-side-up' ? size * 0.5 : -size * 0.5)}`,
+      path: `M${point(0, 0)} L${point(size, marker === 'one-side-up' ? wing : -wing)}`,
       fill: 'none',
     };
   if (
@@ -1098,27 +1146,28 @@ export const arrowMarkerGeometry = (
     marker === 'diamond_outline' ||
     marker === 'composition' ||
     marker === 'aggregation'
-  )
+  ) {
+    const filled = marker === 'composition' || marker === 'diamond';
     return {
-      path: `M${point(0, 0)} L${point(size * 0.5, size * 0.4)} L${point(size, 0)} L${point(size * 0.5, -size * 0.4)} Z`,
-      fill:
-        marker === 'composition' || marker === 'diamond'
-          ? 'stroke'
-          : 'background',
+      path: `M${point(0, 0)} L${point(size * 0.5, size * 0.38)} L${point(size, 0)} L${point(size * 0.5, -size * 0.38)} Z`,
+      fill: filled ? 'stroke' : 'background',
+      retract: filled ? size * 0.5 : size,
     };
+  }
   if (marker === 'circle' || marker === 'lollipop')
     return {
-      path: `M${point(size * 0.5, size * 0.4)} A${size * 0.4} ${size * 0.4} 0 1 0 ${point(size * 0.5, -size * 0.4)} A${size * 0.4} ${size * 0.4} 0 1 0 ${point(size * 0.5, size * 0.4)}`,
+      path: `M${point(size * 0.5, size * 0.38)} A${size * 0.38} ${size * 0.38} 0 1 0 ${point(size * 0.5, -size * 0.38)} A${size * 0.38} ${size * 0.38} 0 1 0 ${point(size * 0.5, size * 0.38)}`,
       fill: 'background',
+      retract: size * 0.88,
     };
   if (marker === 'cross')
     return {
-      path: `M${point(0, size * 0.4)} L${point(size, -size * 0.4)} M${point(size, size * 0.4)} L${point(0, -size * 0.4)}`,
+      path: `M${point(size * 0.1, size * 0.38)} L${point(size * 0.9, -size * 0.38)} M${point(size * 0.9, size * 0.38)} L${point(size * 0.1, -size * 0.38)}`,
       fill: 'none',
     };
   if (marker === 'solid-triangle' || marker === 'sharp-arrow')
-    return { path: `${triangle} Z`, fill: 'stroke' };
+    return { path: `${triangle} Z`, fill: 'stroke', retract: size * 0.55 };
   if (marker === 'hollow-triangle' || marker === 'triangle_outline')
-    return { path: `${triangle} Z`, fill: 'background' };
+    return { path: `${triangle} Z`, fill: 'background', retract: size };
   return { path: triangle, fill: 'none' };
 };

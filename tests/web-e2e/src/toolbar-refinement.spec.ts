@@ -158,7 +158,7 @@ for (const width of [800, 1440]) {
     const world = canvas.locator('> [data-frame-world]');
     const camera = await world.getAttribute('transform');
     const toolbar = active(page).getByRole('toolbar', { name: 'App actions' });
-    await expect(toolbar.locator('button')).toHaveCount(4);
+    await expect(toolbar.locator('button')).toHaveCount(5);
     await expect(toolbar.locator('button').nth(0)).toHaveAttribute(
       'aria-label',
       '查找',
@@ -170,11 +170,12 @@ for (const width of [800, 1440]) {
     await expect(
       page.getByRole('tooltip', { name: '发起 Agent' }),
     ).toBeVisible();
-    await expect(toolbar.locator('button').nth(2)).toHaveAttribute(
+    await expect(toolbar.locator('button').nth(2)).toHaveAccessibleName('注释');
+    await expect(toolbar.locator('button').nth(3)).toHaveAttribute(
       'aria-label',
       '演示',
     );
-    await expect(toolbar.locator('button').nth(3)).toHaveAttribute(
+    await expect(toolbar.locator('button').nth(4)).toHaveAttribute(
       'aria-label',
       '更多',
     );

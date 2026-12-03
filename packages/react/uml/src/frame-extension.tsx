@@ -17,12 +17,13 @@ import {
   layoutUmlSequence,
   moveUmlEvent,
   sequenceEventLocations,
+  umlClassHeaderHeight,
   umlClassMetrics,
   type UmlClassData,
   type UmlFragmentData,
   type UmlParticipantData,
 } from '@sue/board-uml';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import {
   resolveUmlPartAppearance,
   umlThemeAppearance,
@@ -30,6 +31,7 @@ import {
 
 function UmlShape(context: FrameRenderContext) {
   const { cell, geometry: b, store, frameId } = context;
+  const clipScope = `uml-${useId().replace(/:/g, '')}`;
   if (!isNodeCell(cell) || !b) return null;
   const theme = context.theme ?? resolveBoardTheme();
   const appearanceContext = {
@@ -63,45 +65,66 @@ function UmlShape(context: FrameRenderContext) {
       ? resolveUmlPartAppearance(appearanceContext, 'title')
       : visual;
     const data = cell.data as UmlClassData,
+      headerHeight = umlClassHeaderHeight(data.classifier),
       metrics = umlClassMetrics({
         ...cell,
         geometry: b,
       } as NodeCell<UmlClassData>),
       divider = b.y + metrics.divider;
+    const radius = 8;
+    const rw = Math.max(0, b.width - 2 * radius);
+    const rh = Math.max(0, b.height - 2 * radius);
+    const borderPath = `M ${b.x + radius} ${b.y} h ${rw} a ${radius} ${radius} 0 0 1 ${radius} ${radius} v ${rh} a ${radius} ${radius} 0 0 1 ${-radius} ${radius} h ${-rw} a ${radius} ${radius} 0 0 1 ${-radius} ${-radius} v ${-rh} a ${radius} ${radius} 0 0 1 ${radius} ${-radius} Z`;
     return (
       <g data-uml-class>
         <rect
           data-uml-class-body
           data-frame-export-fill={visual.exportFill}
           x={b.x}
-          y={b.y + (theme.adaptive ? 54 : 0)}
+          y={b.y}
           width={b.width}
-          height={Math.max(0, b.height - (theme.adaptive ? 54 : 0))}
+          height={b.height}
+          rx={radius}
+          ry={radius}
           fill={fill}
           stroke={stroke}
         />
         {theme.adaptive && (
-          <rect
-            data-uml-class-header
-            data-frame-export-fill={title.exportFill}
-            x={b.x}
-            y={b.y}
-            width={b.width}
-            height={54}
-            fill={title.fill}
-            stroke={title.strokeColor}
-          />
+          <>
+            <defs>
+              <clipPath id={`${clipScope}-class`}>
+                <path d={borderPath} />
+              </clipPath>
+            </defs>
+            <g
+              clipPath={`url(#${clipScope}-class)`}
+              data-frame-interaction-ignore
+            >
+              <rect
+                data-uml-class-header
+                data-frame-export-fill={title.exportFill}
+                x={b.x}
+                y={b.y}
+                width={b.width}
+                height={headerHeight}
+                fill={title.fill}
+                stroke="none"
+              />
+            </g>
+          </>
         )}
         <path
           data-frame-interaction-ignore
-          d={`M ${b.x} ${b.y + 54} H ${b.x + b.width} M ${b.x} ${divider} H ${b.x + b.width}`}
+          d={`M ${b.x} ${b.y + headerHeight} H ${b.x + b.width} M ${b.x} ${divider} H ${b.x + b.width}`}
           stroke={stroke}
         />
         {data.classifier !== 'class' && (
           <text
             x={b.x + b.width / 2}
             y={b.y + 17}
-            fontSize={12}
+            fontSize={11}
+            fontStyle="italic"
+            letterSpacing="0.02em"
             textAnchor="middle"
             stroke="none"
             fill={theme.adaptive ? title.textColor : textColor}
@@ -111,15 +134,15 @@ function UmlShape(context: FrameRenderContext) {
           <foreignObject
             key={i}
             x={b.x + 10}
-            y={b.y + row.y + 2}
+            y={b.y + row.y}
             width={Math.max(1, b.width - 20)}
             height={row.height}
             stroke="none"
           >
             <div
               style={{
-                fontSize: 14,
-                lineHeight: '24px',
+                fontSize: 13,
+                lineHeight: '22px',
                 color: textColor,
                 whiteSpace: 'pre-wrap',
                 overflowWrap: 'anywhere',
@@ -146,15 +169,22 @@ function UmlShape(context: FrameRenderContext) {
     return (
       <g data-uml-lifeline>
         <line
+          data-frame-interaction-ignore
           x1={cx}
           x2={cx}
-          y1={b.y + (actor ? 84 : 65)}
+          y1={b.y + (actor ? 84 : 52)}
           y2={b.y + b.height}
           stroke={theme.adaptive ? lifeline.strokeColor : stroke}
           strokeDasharray="6 5"
+          strokeLinecap="round"
         />
         {actor ? (
-          <g fill="none" stroke={stroke}>
+          <g
+            fill="none"
+            stroke={stroke}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <circle cx={cx} cy={b.y + 10} r={8} fill={fill} />
             <path
               d={`M ${cx} ${b.y + 18} v 18 m -20 -10 h 40 m -20 10 l -15 14 m 15 -14 l 15 14`}
@@ -166,6 +196,8 @@ function UmlShape(context: FrameRenderContext) {
             y={b.y}
             width={b.width}
             height={52}
+            rx={6}
+            ry={6}
             fill={fill}
             stroke={stroke}
           />
@@ -175,12 +207,15 @@ function UmlShape(context: FrameRenderContext) {
           .map((a) => (
             <rect
               key={a.startId}
+              data-frame-interaction-ignore
               data-uml-activation={a.startId}
               data-frame-export-fill={activation.exportFill}
               x={a.x}
               y={a.y}
               width={a.width}
               height={a.height}
+              rx={3}
+              ry={3}
               fill={activation.fill}
               stroke={theme.adaptive ? activation.strokeColor : stroke}
               onPointerDown={(e) => {
@@ -200,27 +235,53 @@ function UmlShape(context: FrameRenderContext) {
     const label = theme.adaptive
       ? resolveUmlPartAppearance(appearanceContext, 'fragment-label')
       : visual;
+    const fragmentFill = theme.adaptive
+      ? fill
+      : (cell.appearance?.fill ?? 'none');
+    const tabWidth = Math.min(
+      Math.max(68, data.operator.length * 9 + 34),
+      Math.max(68, b.width - 16),
+    );
+    const bevel = 12;
     return (
       <g
         data-uml-fragment
-        fill={fill}
+        fill={fragmentFill}
         stroke={stroke}
         pointerEvents="visiblePainted"
       >
-        <rect x={b.x} y={b.y} width={b.width} height={b.height} />
-        <path
-          data-uml-fragment-label
-          data-uml-fragment-tab
-          d={`M ${b.x} ${b.y + 28} h 65 l 12 -12 v -16${theme.adaptive ? ' h -77 Z' : ''}`}
-          fill={theme.adaptive ? label.fill : undefined}
-          stroke={theme.adaptive ? label.strokeColor : stroke}
-        />
+        <defs>
+          <clipPath id={`${clipScope}-fragment`}>
+            <rect
+              x={b.x}
+              y={b.y}
+              width={b.width}
+              height={b.height}
+              rx={6}
+              ry={6}
+            />
+          </clipPath>
+        </defs>
+        <rect x={b.x} y={b.y} width={b.width} height={b.height} rx={6} ry={6} />
+        <g
+          clipPath={`url(#${clipScope}-fragment)`}
+          data-frame-interaction-ignore
+        >
+          <path
+            data-uml-fragment-label
+            data-uml-fragment-tab
+            d={`M ${b.x} ${b.y + 28} h ${tabWidth - bevel} l ${bevel} -12 v -16${theme.adaptive ? ` h ${-tabWidth} Z` : ''}`}
+            fill={theme.adaptive ? label.fill : undefined}
+            stroke={theme.adaptive ? label.strokeColor : stroke}
+          />
+        </g>
         <text
-          x={b.x + 8}
-          y={b.y + 20}
+          x={b.x + 10}
+          y={b.y + 19}
           fill={theme.adaptive ? label.textColor : textColor}
           stroke="none"
-          fontSize={14}
+          fontSize={13}
+          fontWeight={600}
         >
           {data.operator}
         </text>
@@ -231,6 +292,7 @@ function UmlShape(context: FrameRenderContext) {
               <g key={operand.id}>
                 {i > 0 && (
                   <line
+                    data-frame-interaction-ignore
                     x1={b.x}
                     x2={b.x + b.width}
                     y1={row.y}
@@ -243,7 +305,7 @@ function UmlShape(context: FrameRenderContext) {
                   y={row.y + 20}
                   fill={textColor}
                   stroke="none"
-                  fontSize={14}
+                  fontSize={13}
                 >{`[${operand.guard}]`}</text>
               </g>
             )
@@ -252,16 +314,22 @@ function UmlShape(context: FrameRenderContext) {
       </g>
     );
   }
+  const fold = Math.min(14, b.width / 4, b.height / 4);
   return (
-    <rect
-      data-uml-note
-      x={b.x}
-      y={b.y}
-      width={b.width}
-      height={b.height}
-      fill={theme.adaptive ? fill : (cell.appearance?.fill ?? theme.note)}
-      stroke={stroke}
-    />
+    <g strokeLinejoin="round">
+      <path
+        data-uml-note
+        d={`M ${b.x} ${b.y} H ${b.x + b.width - fold} L ${b.x + b.width} ${b.y + fold} V ${b.y + b.height} H ${b.x} Z`}
+        fill={theme.adaptive ? fill : (cell.appearance?.fill ?? theme.note)}
+        stroke={stroke}
+      />
+      <path
+        data-frame-interaction-ignore
+        d={`M ${b.x + b.width - fold} ${b.y} V ${b.y + fold} H ${b.x + b.width}`}
+        fill="none"
+        stroke={stroke}
+      />
+    </g>
   );
 }
 function MessageDrag(context: FrameRenderContext) {
@@ -347,6 +415,7 @@ function MessageDrag(context: FrameRenderContext) {
         r={9 / context.scale}
         fill="var(--board-surface, #fff)"
         stroke="var(--board-primary, #6366f1)"
+        strokeWidth={1.5 / Math.max(0.02, context.scale)}
       />
       <ArrowUp
         x={x - 7 / context.scale}
@@ -377,8 +446,22 @@ export function createUmlFrameExtensions(
           kind === 'uml-class' || kind === 'uml-fragment'
             ? (context: FrameRenderContext) => {
                 const theme = context.theme ?? resolveBoardTheme();
-                if (!theme.adaptive) return undefined;
+                const base =
+                  kind === 'uml-class'
+                    ? {
+                        fontWeight: 600,
+                        fontStyle:
+                          'data' in context.cell &&
+                          (context.cell.data as UmlClassData | undefined)
+                            ?.classifier === 'abstract'
+                            ? ('italic' as const)
+                            : undefined,
+                      }
+                    : {};
+                if (!theme.adaptive)
+                  return Object.keys(base).length ? base : undefined;
                 return {
+                  ...base,
                   color: resolveUmlPartAppearance(
                     { ...context, theme },
                     kind === 'uml-fragment' ? 'fragment-label' : 'title',
@@ -391,17 +474,16 @@ export function createUmlFrameExtensions(
           const b = geometry ?? (cell as NodeCell).geometry;
           if (kind === 'uml-fragment')
             return { x: b.x, y: b.y, width: 0, height: 0 };
-          if (kind === 'uml-class')
+          if (kind === 'uml-class') {
+            const isPlainClass =
+              (cell as NodeCell<UmlClassData>).data!.classifier === 'class';
             return {
               x: b.x,
-              y:
-                b.y +
-                ((cell as NodeCell<UmlClassData>).data!.classifier === 'class'
-                  ? 8
-                  : 20),
+              y: b.y + (isPlainClass ? 4 : 20),
               width: b.width,
-              height: 34,
+              height: isPlainClass ? 32 : 30,
             };
+          }
           if (kind === 'uml-participant')
             return {
               x: b.x,
@@ -409,10 +491,21 @@ export function createUmlFrameExtensions(
                 b.y +
                 ((cell as NodeCell<UmlParticipantData>).data!.actorType ===
                 'actor'
-                  ? 48
+                  ? 52
                   : 8),
               width: b.width,
-              height: 36,
+              height:
+                (cell as NodeCell<UmlParticipantData>).data!.actorType ===
+                'actor'
+                  ? 32
+                  : 36,
+            };
+          if (kind === 'uml-note')
+            return {
+              x: b.x,
+              y: b.y,
+              width: Math.max(24, b.width - 16),
+              height: b.height,
             };
           return b;
         },

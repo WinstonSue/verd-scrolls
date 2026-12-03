@@ -6,7 +6,9 @@ import {
   type BoardTextFormatDefaults,
   type BoardTextFormatPatch,
 } from '@sue/board-common';
+import { Bold, Italic, Strikethrough, Underline } from 'lucide-react';
 import { useMemo } from 'react';
+import { useFrameI18n } from './frame-i18n';
 import { useFrameTheme } from './frame-theme';
 import { FrameColorInput } from './frame-color-input';
 
@@ -32,6 +34,8 @@ export function BoardTextFormatControls({
   /** Whether "跟随主题" clears the color override. */
   showThemeFollow?: boolean;
 }) {
+  const { language } = useFrameI18n();
+  const zh = language === 'zh';
   const theme = useFrameTheme();
   const state = boardTextFormatState(document, {
     ...defaults,
@@ -49,29 +53,34 @@ export function BoardTextFormatControls({
   }, [sizeValue]);
   return (
     <>
-      <div role="toolbar" aria-label="Text marks">
+      <div
+        className="frame-property-icons"
+        role="toolbar"
+        aria-label={zh ? '文字格式' : 'Text marks'}
+      >
         {(
           [
-            ['bold', '粗体'],
-            ['italic', '斜体'],
-            ['underline', '下划线'],
-            ['strike', '删除线'],
+            ['bold', zh ? '粗体' : 'Bold', Bold],
+            ['italic', zh ? '斜体' : 'Italic', Italic],
+            ['underline', zh ? '下划线' : 'Underline', Underline],
+            ['strike', zh ? '删除线' : 'Strikethrough', Strikethrough],
           ] as const
-        ).map(([mark, label]) => (
+        ).map(([mark, label, Icon]) => (
           <button
             key={mark}
             type="button"
             aria-label={`Format ${mark}`}
+            title={label}
             aria-pressed={state[mark] === 'mixed' ? 'mixed' : state[mark]}
             disabled={readonly || state.empty}
             onClick={() => onChange({ [mark]: state[mark] !== true })}
           >
-            {label}
+            <Icon size={16} aria-hidden="true" />
           </button>
         ))}
       </div>
       <label>
-        字号
+        {zh ? '字号' : 'Font size'}
         <FrameSettingsControl
           field={{
             key: 'Text font size',
@@ -83,13 +92,15 @@ export function BoardTextFormatControls({
                 <>
                   {state.fontSize === 'mixed' && (
                     <option value="" disabled>
-                      混合值
+                      {zh ? '混合值' : 'Mixed values'}
                     </option>
                   )}
                   <option value="default">
-                    默认
+                    {zh ? '默认' : 'Default'}
                     {defaults.fontSize
-                      ? `（${parseFloat(defaults.fontSize)}）`
+                      ? zh
+                        ? `（${parseFloat(defaults.fontSize)}）`
+                        : ` (${parseFloat(defaults.fontSize)})`
                       : ''}
                   </option>
                   {sizes.map((size) => (
@@ -108,31 +119,35 @@ export function BoardTextFormatControls({
           }}
         />
       </label>
-      <label>
-        文字颜色
-        <FrameColorInput
-          aria-label="Text color"
-          disabled={readonly || state.empty}
-          value={
-            /^#[0-9a-f]{6}$/i.test(String(state.color))
-              ? String(state.color)
-              : (defaults.color ?? '#475569')
-          }
-          onValue={(value) => onChange({ color: value })}
-        />
-        {showThemeFollow && (
-          <button
-            type="button"
-            disabled={readonly || state.empty || state.color === undefined}
-            onClick={() => onChange({ color: null })}
-          >
-            跟随主题
-          </button>
-        )}
-        {state.color === 'mixed' && <span>混合值</span>}
+      <label className="frame-color-row">
+        <span>{zh ? '文字颜色' : 'Text color'}</span>
+        <span className="frame-color-row__controls">
+          <FrameColorInput
+            aria-label="Text color"
+            disabled={readonly || state.empty}
+            data-mixed={state.color === 'mixed' || undefined}
+            value={
+              /^#[0-9a-f]{6}$/i.test(String(state.color))
+                ? String(state.color)
+                : (defaults.color ?? '#475569')
+            }
+            onValue={(value) => onChange({ color: value })}
+          />
+          {showThemeFollow && (
+            <button
+              type="button"
+              className="frame-color-row__chip"
+              disabled={readonly || state.empty || state.color === undefined}
+              onClick={() => onChange({ color: null })}
+            >
+              {zh ? '跟随主题' : 'Theme'}
+            </button>
+          )}
+          {state.color === 'mixed' && <span>{zh ? '混合值' : 'Mixed'}</span>}
+        </span>
       </label>
       <label>
-        对齐
+        {zh ? '对齐' : 'Alignment'}
         <FrameSettingsControl
           field={{
             key: 'Text alignment',
@@ -144,12 +159,12 @@ export function BoardTextFormatControls({
                 <>
                   {state.align === 'mixed' && (
                     <option value="" disabled>
-                      混合值
+                      {zh ? '混合值' : 'Mixed values'}
                     </option>
                   )}
-                  <option value="left">左对齐</option>
-                  <option value="center">居中</option>
-                  <option value="right">右对齐</option>
+                  <option value="left">{zh ? '左对齐' : 'Left'}</option>
+                  <option value="center">{zh ? '居中' : 'Center'}</option>
+                  <option value="right">{zh ? '右对齐' : 'Right'}</option>
                 </>
               ),
             },
@@ -162,7 +177,13 @@ export function BoardTextFormatControls({
           onCommit={(value) => onChange({ align: value as Alignment })}
         />
       </label>
-      {state.empty && <p role="note">输入笔记内容后可调整文字样式</p>}
+      {state.empty && (
+        <p role="note">
+          {zh
+            ? '输入笔记内容后可调整文字样式'
+            : 'Enter note content to adjust text styling'}
+        </p>
+      )}
     </>
   );
 }

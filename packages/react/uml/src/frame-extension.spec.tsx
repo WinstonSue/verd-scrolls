@@ -180,22 +180,17 @@ it('paints classifier headers and members with coordinated local colors and hono
         await render(snapshot, appearance);
         expect(
           controller.current!.resolveAppearance('relation')?.strokeColor,
-        ).toBe(resolveThemeSeries(theme, 0, 'normal', 'overlay').strokeColor);
+        ).toBe(theme.stroke);
         ['class', 'interface', 'abstract', 'enum'].forEach((id, ordinal) => {
           const element = container.querySelector(`[data-cell-id="${id}"]`)!;
           const body = element.querySelector('[data-uml-class-body]')!;
           const header = element.querySelector('[data-uml-class-header]')!;
-          const bodyTone = resolveThemeSeries(
-            theme,
-            ordinal,
-            'node',
-            'overlay',
-          );
+          const bodyTone = resolveThemeSeries(theme, ordinal, 'node', 'opaque');
           const headerTone = resolveThemeSeries(
             theme,
             ordinal,
             'emphasis',
-            'overlay',
+            'opaque',
           );
           expect(body.getAttribute('fill')).toBe(bodyTone.fill);
           expect(header.getAttribute('fill')).toBe(headerTone.fill);
@@ -237,12 +232,7 @@ it('paints classifier headers and members with coordinated local colors and hono
     );
     await render(edited, 'dark');
     expect(controller.current!.resolveAppearance('relation')?.strokeColor).toBe(
-      resolveThemeSeries(
-        resolveBoardTheme(undefined, 'dark'),
-        0,
-        'normal',
-        'overlay',
-      ).strokeColor,
+      resolveBoardTheme(undefined, 'dark').stroke,
     );
     const editedClass = container.querySelector('[data-cell-id="class"]')!;
     for (const rect of editedClass.querySelectorAll(
@@ -270,12 +260,12 @@ it('paints classifier headers and members with coordinated local colors and hono
       container
         .querySelector('[data-cell-id="class"] [data-uml-class-body]')
         ?.getAttribute('fill'),
-    ).toBe(resolveThemeSeries(theme, 0, 'node', 'overlay').fill);
+    ).toBe(resolveThemeSeries(theme, 0, 'node', 'opaque').fill);
     expect(
       container
         .querySelector('[data-cell-id="class"] [data-uml-class-header]')
         ?.getAttribute('fill'),
-    ).toBe(resolveThemeSeries(theme, 0, 'emphasis', 'overlay').fill);
+    ).toBe(resolveThemeSeries(theme, 0, 'emphasis', 'opaque').fill);
     await render(store);
     expect(
       container
@@ -379,18 +369,18 @@ it('shares sequence families across participant parts and messages and reassigns
           participant
             .querySelector('[data-uml-lifeline] > rect')
             ?.getAttribute('fill'),
-        ).toBe(resolveThemeSeries(theme, 1, 'node', 'overlay').fill);
+        ).toBe(resolveThemeSeries(theme, 1, 'node', 'opaque').fill);
         expect(
           participant
             .querySelector('[data-uml-activation]')
             ?.getAttribute('fill'),
-        ).toBe(resolveThemeSeries(theme, 1, 'emphasis', 'overlay').fill);
+        ).toBe(resolveThemeSeries(theme, 1, 'emphasis', 'opaque').fill);
         expect(
           controller.current!.resolveAppearance('message')?.strokeColor,
-        ).toBe(resolveThemeSeries(theme, 0, 'node', 'overlay').strokeColor);
+        ).toBe(theme.stroke);
         expect(
           container.querySelector('[data-uml-note]')?.getAttribute('fill'),
-        ).toBe(resolveThemeSeries(theme, 2, 'node', 'overlay').fill);
+        ).toBe(resolveThemeSeries(theme, 2, 'node', 'opaque').fill);
         for (const [operator, role] of [
           ['alt', 'tertiary'],
           ['opt', 'secondary'],
@@ -449,7 +439,7 @@ it('shares sequence families across participant parts and messages and reassigns
         ?.getAttribute('fill'),
     ).toBe('#ffffff');
     expect(controller.current!.resolveAppearance('message')?.strokeColor).toBe(
-      resolveThemeSeries(resolveBoardTheme(undefined, 'dark'), 0).strokeColor,
+      resolveBoardTheme(undefined, 'dark').stroke,
     );
     const rootCell = store.cells.root;
     if (!isNodeCell(rootCell)) throw new Error('Missing UML root');
@@ -469,10 +459,10 @@ it('shares sequence families across participant parts and messages and reassigns
     await render(reordered, 'light');
     const theme = resolveBoardTheme(undefined, 'light');
     expect(controller.current!.resolveAppearance('participant')?.fill).toBe(
-      resolveThemeSeries(theme, 0, 'node', 'overlay').fill,
+      resolveThemeSeries(theme, 0, 'node', 'opaque').fill,
     );
     expect(controller.current!.resolveAppearance('message')?.strokeColor).toBe(
-      resolveThemeSeries(theme, 1, 'node', 'overlay').strokeColor,
+      theme.stroke,
     );
     const actor = store.cells.actor;
     if (!isNodeCell(actor)) throw new Error('Missing actor');

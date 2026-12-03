@@ -272,20 +272,73 @@ function computeUmlSequence(
       });
   }
   // The same anchors are consumed by paint, hit testing, labels and export.
+  const activeSpanAt = (participantId: string, py: number) => {
+    const matching = activations.filter(
+      (bar) =>
+        bar.participantId === participantId &&
+        py >= bar.y - 0.5 &&
+        py <= bar.y + bar.height + 0.5,
+    );
+    if (!matching.length) return undefined;
+    return {
+      left: Math.min(...matching.map((bar) => bar.x)),
+      right: Math.max(...matching.map((bar) => bar.x + bar.width)),
+    };
+  };
   for (const [id, edge] of edges) {
     const points = 'points' in edge.route ? edge.route.points! : [];
-    if ('cellId' in edge.source && 'cellId' in edge.target) {
+    if ('cellId' in edge.source && 'cellId' in edge.target && points.length) {
       const source = geometry.get(edge.source.cellId)!,
         target = geometry.get(edge.target.cellId)!;
+      let adjusted: Point[] = points;
+      if (points.length === 2) {
+        const goingRight = points[1][0] >= points[0][0];
+        const srcBar = activeSpanAt(edge.source.cellId, points[0][1]);
+        const tgtBar = activeSpanAt(edge.target.cellId, points[1][1]);
+        const startX = srcBar
+          ? goingRight
+            ? srcBar.right
+            : srcBar.left
+          : points[0][0];
+        const endX = tgtBar
+          ? goingRight
+            ? tgtBar.left
+            : tgtBar.right
+          : points[1][0];
+        if (goingRight ? endX > startX : startX > endX)
+          adjusted = [
+            [startX, points[0][1]],
+            [endX, points[1][1]],
+          ];
+      } else if (points.length === 4) {
+        const srcBar = activeSpanAt(edge.source.cellId, points[0][1]);
+        const tgtBar = activeSpanAt(edge.target.cellId, points[3][1]);
+        const startX = srcBar ? srcBar.right : points[0][0];
+        const endX = tgtBar ? tgtBar.right : points[3][0];
+        const bendX = Math.max(startX, endX) + 54;
+        adjusted = [
+          [startX, points[0][1]],
+          [bendX, points[1][1]],
+          [bendX, points[2][1]],
+          [endX, points[3][1]],
+        ];
+      }
       edges.set(id, {
         ...edge,
+        route: { mode: 'fixed', points: adjusted },
         source: {
           ...edge.source,
-          anchor: [0.5, (points[0][1] - source.y) / source.height],
+          anchor: [
+            (adjusted[0][0] - source.x) / source.width,
+            (adjusted[0][1] - source.y) / source.height,
+          ],
         },
         target: {
           ...edge.target,
-          anchor: [0.5, (points.at(-1)![1] - target.y) / target.height],
+          anchor: [
+            (adjusted.at(-1)![0] - target.x) / target.width,
+            (adjusted.at(-1)![1] - target.y) / target.height,
+          ],
         },
       });
     }
@@ -353,8 +406,12 @@ export function layoutUmlEdges(
   return result;
 }
 
+export const umlClassHeaderHeight = (
+  classifier?: UmlClassData['classifier'],
+) => (classifier === 'class' ? 40 : 54);
+
 export function umlClassMetrics(cell: NodeCell<UmlClassData>) {
-  let y = 54;
+  let y = umlClassHeaderHeight(cell.data?.classifier);
   const rows = (values: string[]) =>
     values.map((text) => {
       const width = Math.max(30, cell.geometry.width - 20);

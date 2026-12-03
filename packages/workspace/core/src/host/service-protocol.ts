@@ -110,6 +110,7 @@ export type ServiceHostApi = Pick<
   | 'readBuiltinUpdate'
   | 'revealBuiltinBackups'
   | 'readSnapshot'
+  | 'editLock'
   | 'initializeAgent'
   | 'readFile'
   | 'readResource'

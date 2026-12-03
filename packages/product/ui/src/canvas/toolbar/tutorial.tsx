@@ -27,9 +27,9 @@ export const Tutorial: React.FC<{ onSkip?: () => void }> = ({ onSkip }) => {
           <div className="feature-pointer top-left">
             <svg
               className="pointer-arrow-svg"
-              width="130"
-              height="100"
-              viewBox="0 0 130 100"
+              width="120"
+              height="80"
+              viewBox="0 0 120 80"
             >
               <defs>
                 <marker
@@ -41,28 +41,31 @@ export const Tutorial: React.FC<{ onSkip?: () => void }> = ({ onSkip }) => {
                   orient="auto"
                   markerUnits="strokeWidth"
                 >
-                  <path d="M0,0 L0,6 L6,3 z" fill="#888" />
+                  <path
+                    d="M0,0 L0,6 L6,3 z"
+                    fill="var(--vm-foreground-tertiary)"
+                  />
                 </marker>
               </defs>
               <path
-                d="M 80,70 Q 35,60 15,15"
+                d="M 105,56 Q 55,54 14,32"
                 fill="none"
-                stroke="#aaa"
+                stroke="var(--vm-foreground-tertiary)"
                 strokeWidth="1.5"
                 markerEnd="url(#arrow-left)"
               />
             </svg>
             <div className="pointer-content">
-              <p>{t('tutorial.appToolbar')}</p>
+              <p>{t('tutorial.creationToolbar')}</p>
             </div>
           </div>
 
-          <div className="feature-pointer top-center">
+          <div className="feature-pointer top-right">
             <svg
               className="pointer-arrow-svg"
-              width="100"
-              height="130"
-              viewBox="0 0 100 130"
+              width="120"
+              height="90"
+              viewBox="0 0 120 90"
             >
               <defs>
                 <marker
@@ -74,28 +77,31 @@ export const Tutorial: React.FC<{ onSkip?: () => void }> = ({ onSkip }) => {
                   orient="auto"
                   markerUnits="strokeWidth"
                 >
-                  <path d="M0,0 L0,6 L6,3 z" fill="#888" />
+                  <path
+                    d="M0,0 L0,6 L6,3 z"
+                    fill="var(--vm-foreground-tertiary)"
+                  />
                 </marker>
               </defs>
               <path
-                d="M 45,90 Q 20,50 45,10"
+                d="M 35,76 Q 75,60 96,14"
                 fill="none"
-                stroke="#aaa"
+                stroke="var(--vm-foreground-tertiary)"
                 strokeWidth="1.5"
                 markerEnd="url(#arrow-top)"
               />
             </svg>
             <div className="pointer-content">
-              <p>{t('tutorial.creationToolbar')}</p>
+              <p>{t('tutorial.appToolbar')}</p>
             </div>
           </div>
 
           <div className="feature-pointer bottom-right">
             <svg
               className="pointer-arrow-svg"
-              width="180"
-              height="100"
-              viewBox="0 0 180 100"
+              width="160"
+              height="90"
+              viewBox="0 0 160 90"
             >
               <defs>
                 <marker
@@ -107,13 +113,16 @@ export const Tutorial: React.FC<{ onSkip?: () => void }> = ({ onSkip }) => {
                   orient="auto"
                   markerUnits="strokeWidth"
                 >
-                  <path d="M0,0 L0,6 L6,3 z" fill="#888" />
+                  <path
+                    d="M0,0 L0,6 L6,3 z"
+                    fill="var(--vm-foreground-tertiary)"
+                  />
                 </marker>
               </defs>
               <path
-                d="M 20,25 Q 75,20 105,70"
+                d="M 20,24 Q 75,20 112,68"
                 fill="none"
-                stroke="#aaa"
+                stroke="var(--vm-foreground-tertiary)"
                 strokeWidth="1.5"
                 markerEnd="url(#arrow-right)"
               />

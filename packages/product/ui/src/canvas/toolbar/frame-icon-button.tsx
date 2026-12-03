@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ComponentPropsWithoutRef, MouseEventHandler, Ref } from 'react';
 import type { Placement } from '@floating-ui/react';
 import { FrameTooltip } from './frame-tooltip';
@@ -55,14 +55,7 @@ export function FrameIconButton({
         {...buttonProps}
       >
         <Icon size={18} strokeWidth={1.75} aria-hidden />
-        {hasPopup && (
-          <ChevronDown
-            strokeWidth={1.75}
-            className="frame-tool-menu-caret"
-            size={8}
-            aria-hidden
-          />
-        )}
+        {hasPopup && <span className="frame-tool-menu-caret" aria-hidden />}
       </button>
     </FrameTooltip>
   );

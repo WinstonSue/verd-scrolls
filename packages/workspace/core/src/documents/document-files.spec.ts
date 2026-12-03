@@ -31,6 +31,40 @@ const file = (id: string, title = id): DocumentFileV1 => ({
 });
 
 describe('isDocumentFileV1', () => {
+  it('validates comments while accepting absent comments on older documents', () => {
+    const doc = file('comments');
+    expect(isDocumentFileV1(doc)).toBe(true);
+    doc.comments = [
+      {
+        id: 'review',
+        anchor: { kind: 'file' },
+        status: 'open',
+        messages: [
+          {
+            id: 'message',
+            role: 'user',
+            body: 'Review',
+            createdAt: '2026-12-03T00:00:00Z',
+          },
+        ],
+      },
+    ];
+    expect(isDocumentFileV1(doc)).toBe(true);
+    expect(
+      isDocumentFileV1({
+        ...doc,
+        comments: [{ ...doc.comments[0], status: 'deleted' }],
+      }),
+    ).toBe(false);
+    let seq = 0;
+    const copied = duplicateDocumentFile(doc, () => `copied-${++seq}`);
+    expect(copied.comments?.[0].id).not.toBe(doc.comments[0].id);
+    expect(copied.comments?.[0].messages[0].id).not.toBe(
+      doc.comments[0].messages[0].id,
+    );
+    expect(copied.comments?.[0].messages[0].body).toBe('Review');
+  });
+
   it('accepts a valid document file', () => {
     expect(isDocumentFileV1(file('doc-1', 'Notes'))).toBe(true);
   });

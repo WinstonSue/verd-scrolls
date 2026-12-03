@@ -62,6 +62,14 @@ export function FrameCommandMenu({
   const [childId, setChildId] = useState<string | null>(null);
   const focusChild = useRef(false);
   const parentButton = useRef<HTMLButtonElement | null>(null);
+  const hoverCloseTimer = useRef<number | null>(null);
+  const clearHoverTimer = () => {
+    if (hoverCloseTimer.current !== null) {
+      window.clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+  };
+  useEffect(() => clearHoverTimer, []);
   const childItem = items.find((item) => item.id === childId);
   const viewportSize = size({
     padding: 8,
@@ -204,10 +212,18 @@ export function FrameCommandMenu({
         title={item.reason}
         tabIndex={-1}
         onPointerEnter={(event) => {
-          if (isChild) return;
+          if (isChild) {
+            clearHoverTimer();
+            return;
+          }
+          clearHoverTimer();
           if (item.children && !item.disabled)
             openChild(item, event.currentTarget, false);
-          else setChildId(null);
+          else if (childId)
+            hoverCloseTimer.current = window.setTimeout(() => {
+              hoverCloseTimer.current = null;
+              setChildId(null);
+            }, 140);
         }}
         onFocus={() => {
           if (!isChild && childId !== item.id) setChildId(null);
@@ -253,6 +269,7 @@ export function FrameCommandMenu({
           tabIndex={-1}
           className="frame-actions-popover frame-actions-popover--submenu"
           style={child.floatingStyles}
+          onPointerEnter={clearHoverTimer}
           onKeyDown={(event) => keyDown(event, true)}
           onContextMenu={(event) => event.preventDefault()}
         >

@@ -1,5 +1,11 @@
 # @sue/board-layouts
 
+## 0.2.1
+
+### Patch Changes
+
+- Refine diagram arrangement, edge routing, theme colors, and the canvas editing controls used across diagram types.
+
 ## 0.2.0
 
 ### Minor Changes

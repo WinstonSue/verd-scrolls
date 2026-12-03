@@ -460,7 +460,7 @@ describe('frame-wide connector planning', () => {
       ),
     ).toEqual({
       point: [100, 0],
-      bounds: { x: 0, y: -26, width: 200, height: 36 },
+      bounds: { x: 68.5, y: -13, width: 63, height: 26 },
     });
   });
 });

@@ -435,11 +435,15 @@ export function FrameTextEditor({
         if (restoringRef.current || editingLink.current) return;
         const next = event.relatedTarget as Node | null;
         const scope = event.currentTarget.closest('[data-action-scope]');
+        const panel =
+          next instanceof Element ? next.closest('[data-action-panel]') : null;
+        const scopeId = scope?.getAttribute('data-action-scope');
         if (
           scope &&
-          next instanceof Element &&
-          next.closest('[data-action-panel]') &&
-          next.closest('[data-action-scope]') === scope
+          panel &&
+          (panel.closest('[data-action-scope]') === scope ||
+            (!!scopeId &&
+              panel.getAttribute('data-action-panel-scope') === scopeId))
         )
           return;
         if (

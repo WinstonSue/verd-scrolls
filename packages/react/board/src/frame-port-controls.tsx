@@ -22,6 +22,8 @@ import {
   FrameScaleContent,
   type FrameCameraStore,
 } from './frame-camera-store';
+import { selectionHandlesByElement } from './frame-selection-handles';
+import { frameInteractiveColors, useFrameTheme } from './frame-theme';
 import type {
   ResolvedPortGroup,
   SelectedEndpointPlan,
@@ -74,6 +76,7 @@ const ControlContext = createContext<{
   remove(element: SVGCircleElement): void;
   refresh(control: ControlEntry): void;
 } | null>(null);
+type SelectionHandle = ReturnType<typeof selectionHandlesByElement.get>;
 
 /** Resolve overlapping targets in screen space, independently of SVG paint order. */
 export function FrameControlLayer({
@@ -114,8 +117,9 @@ export function FrameControlLayer({
   const applyCursor = useCallback((control: ControlEntry | null) => {
     cursor.current?.hover(source.current, control?.current ?? null);
   }, []);
-  const selectHover = (next: ControlEntry | null) => {
-    applyCursor(next);
+  const selectHover = (next: ControlEntry | null, handle?: SelectionHandle) => {
+    if (handle) cursor.current?.hover(source.current, handle);
+    else applyCursor(next);
     const target =
       next?.element ??
       (pointer.current
@@ -207,12 +211,32 @@ export function FrameControlLayer({
           priority[a.control.current.kind] - priority[b.control.current.kind] ||
           a.control.current.key.localeCompare(b.control.current.key),
     );
-    return eligible[0]?.control ?? fallback ?? null;
+    const nearest = eligible[0];
+    const insideMark =
+      nearest && nearest.distance <= nearest.control.current.markRadius + 0.5;
+    // Prioritize the mark at its center and the selection handle in the port's padding.
+    // The padded SVG hit region can paint above a handle, so route the event explicitly.
+    const handle = insideMark
+      ? undefined
+      : elements
+          .map((hit) =>
+            hit.closest('svg') === element.current?.ownerSVGElement
+              ? selectionHandlesByElement.get(hit)
+              : undefined,
+          )
+          .find(Boolean);
+    return {
+      control: handle ? null : (nearest?.control ?? fallback ?? null),
+      distance: nearest?.distance ?? 0,
+      handle,
+      elements,
+    };
   };
   reconcile.current = () => {
-    if (pointer.current && element.current?.ownerDocument.elementsFromPoint)
-      selectHover(resolveAt(pointer.current));
-    else if (
+    if (pointer.current && element.current?.ownerDocument.elementsFromPoint) {
+      const { control, handle } = resolveAt(pointer.current);
+      selectHover(control, handle);
+    } else if (
       hovered.current &&
       (!hovered.current.element ||
         controls.current.get(hovered.current.element) !== hovered.current)
@@ -261,8 +285,8 @@ export function FrameControlLayer({
     return resolveAt(pointer.current, event.target as SVGCircleElement);
   };
   const move = (event: PointerEvent<SVGGElement>) => {
-    const control = resolve(event);
-    selectHover(control);
+    const { control, handle } = resolve(event);
+    selectHover(control, handle);
   };
   return (
     <ControlContext.Provider value={registry}>
@@ -273,23 +297,15 @@ export function FrameControlLayer({
         onPointerMoveCapture={move}
         onPointerLeave={scheduleReconcile}
         onPointerDownCapture={(event) => {
-          const control = resolve(event);
+          const { control, distance, handle, elements } = resolve(event);
+          if (handle) {
+            selectHover(null, handle);
+            handle.down(event);
+            if (event.button === 0 && event.defaultPrevented)
+              cursor.current?.lock(source.current, handle, event.pointerId);
+            return;
+          }
           if (control) {
-            const hit = control.element;
-            const matrix = hit?.getScreenCTM?.();
-            const distance =
-              hit && matrix
-                ? Math.hypot(
-                    matrix.a * Number(hit.getAttribute('cx')) +
-                      matrix.c * Number(hit.getAttribute('cy')) +
-                      matrix.e -
-                      event.clientX,
-                    matrix.b * Number(hit.getAttribute('cx')) +
-                      matrix.d * Number(hit.getAttribute('cy')) +
-                      matrix.f -
-                      event.clientY,
-                  )
-                : 0;
             // Enlarged port padding must not consume the body of a selected
             // movable node. The visible mark remains a dedicated control.
             if (
@@ -299,12 +315,7 @@ export function FrameControlLayer({
               (!control.current.visible ||
                 distance > control.current.markRadius + 0.5)
             ) {
-              const bodies =
-                element.current?.ownerDocument.elementsFromPoint?.(
-                  event.clientX,
-                  event.clientY,
-                ) ?? [];
-              const body = bodies
+              const body = elements
                 .map((item) => item.closest('[data-cell-id]'))
                 .find(Boolean);
               if (body && onNodeBodyPointerDown(event, body)) {
@@ -378,6 +389,8 @@ export function FrameControlHandle({
   cursor = 'move',
   visible = true,
   selected = false,
+  active = false,
+  blocked = false,
   kind = 'port',
   controlKey,
   nodeId,
@@ -394,6 +407,8 @@ export function FrameControlHandle({
   cursor?: string;
   visible?: boolean;
   selected?: boolean;
+  active?: boolean;
+  blocked?: boolean;
   kind?: Control['kind'];
   controlKey: string;
   nodeId?: string;
@@ -404,7 +419,10 @@ export function FrameControlHandle({
   onPointerLeave?(): void;
 }) {
   const layer = useContext(ControlContext);
+  const theme = useFrameTheme();
+  const colors = frameInteractiveColors(theme);
   const [hovered, setHovered] = useState(false);
+  const growth = hovered ? 1.5 : active ? 1.25 : 1;
   const entry = useRef<ControlEntry>({ current: null! });
   entry.current.current = {
     key: controlKey,
@@ -413,8 +431,8 @@ export function FrameControlHandle({
     cursor,
     nodeId,
     endpoint,
-    markRadius: radius * (hovered ? 1.5 : 1),
-    visible: visible || hovered,
+    markRadius: radius * growth,
+    visible: visible || hovered || active,
     hover: setHovered,
     enter: onPointerEnter,
     leave: onPointerLeave,
@@ -433,7 +451,10 @@ export function FrameControlHandle({
     [layer],
   );
   const factor = Math.max(1e-8, scale);
-  const markRadius = (radius * (hovered ? 1.5 : 1)) / factor;
+  const markRadius = (radius * growth) / factor;
+  const accent = blocked ? colors.danger : colors.stroke;
+  const fill = active ? accent : colors.controlFill;
+  const strokeWidth = (active || hovered ? 1.75 : 1.5) / factor;
   return (
     <g data-control-hovered={hovered ? 'true' : 'false'}>
       <circle
@@ -450,12 +471,25 @@ export function FrameControlHandle({
           cursor: `var(--frame-control-cursor, ${frameControlCursor(cursor)})`,
         }}
       />
+      {(active || hovered) && !square && (
+        <circle
+          data-control-halo
+          cx={point[0]}
+          cy={point[1]}
+          r={markRadius * 1.65}
+          fill={accent}
+          fillOpacity={active ? 0.22 : 0.14}
+          stroke="none"
+          pointerEvents="none"
+        />
+      )}
       <g
         data-control-mark
-        visibility={visible || hovered ? undefined : 'hidden'}
-        fill="#fff"
-        stroke="#6366f1"
-        strokeWidth={1 / factor}
+        visibility={visible || hovered || active ? undefined : 'hidden'}
+        fill={fill}
+        stroke={accent}
+        strokeWidth={strokeWidth}
+        strokeDasharray={blocked ? `${2.5 / factor} ${2 / factor}` : undefined}
         pointerEvents="none"
       >
         {square ? (
@@ -464,6 +498,8 @@ export function FrameControlHandle({
             y={point[1] - markRadius}
             width={2 * markRadius}
             height={2 * markRadius}
+            rx={1.5 / factor}
+            ry={1.5 / factor}
           />
         ) : (
           <circle cx={point[0]} cy={point[1]} r={markRadius} />

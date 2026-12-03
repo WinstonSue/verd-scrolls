@@ -70,6 +70,15 @@ export function prepareFileAgentTask(
     )
   )
     throw new Error('TARGET_CHANGED');
+  if (
+    target.commentIds?.some(
+      (id) =>
+        !entry.file.comments?.some(
+          (thread) => thread.id === id && thread.status === 'open',
+        ),
+    )
+  )
+    throw new Error('TARGET_CHANGED');
   return {
     request: {
       task,
@@ -77,6 +86,12 @@ export function prepareFileAgentTask(
         fileId: target.fileId,
         text: target.text,
         cellIds: target.cellIds,
+        commentIds: target.commentIds,
+        comments: target.commentIds
+          ? entry.file.comments?.filter((thread) =>
+              target.commentIds!.includes(thread.id),
+            )
+          : undefined,
         version: entry.version,
       },
     },

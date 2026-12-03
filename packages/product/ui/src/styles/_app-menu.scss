@@ -17,37 +17,57 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 38px;
-    padding: 8px 10px;
+    min-height: 32px;
+    padding: 6px 10px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 7px;
     color: inherit;
     background: transparent;
     font: inherit;
+    font-size: var(--vm-text-sm);
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color 100ms ease,
+      color 100ms ease;
     > svg {
       flex: none;
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
+      color: var(--vm-foreground-secondary);
+      transition: color 100ms ease;
     }
     > span {
       min-width: 0;
       flex: 1;
     }
     &[data-group-start] {
-      border-top: 1px solid var(--vm-border);
-      margin-top: 5px;
-      padding-top: 12px;
+      position: relative;
+      margin-top: 9px;
+      &::before {
+        content: '';
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        top: 0;
+        transform: translateY(-5px);
+        height: 1px;
+        background: var(--vm-border);
+        pointer-events: none;
+      }
     }
     &:hover:not(:disabled),
     &:focus-visible,
     &[aria-expanded='true'],
     &[aria-pressed='true'] {
       background: var(--vm-fill-hover);
+      > svg {
+        color: currentColor;
+      }
     }
     &:focus-visible {
-      outline: none;
+      outline: 2px solid var(--vm-focus);
+      outline-offset: -2px;
     }
     &:disabled {
       opacity: 0.45;
@@ -57,7 +77,14 @@
   kbd {
     margin-left: auto;
     flex: none;
-    font: inherit;
+    font-family: var(--vm-font);
+    font-size: var(--vm-text-2xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--vm-kbd-bg);
+    border: 1px solid var(--vm-kbd-border);
     color: var(--vm-foreground-secondary);
     white-space: nowrap;
   }

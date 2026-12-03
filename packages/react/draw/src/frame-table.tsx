@@ -29,6 +29,7 @@ import {
   type TableTrack,
 } from '@sue/board-draw';
 import {
+  frameInteractiveColors,
   useFrameI18n,
   FrameRichText,
   FrameTextEditor,
@@ -442,7 +443,7 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
             }}
           >
             <rect
-              data-frame-node-outline
+              data-frame-interaction-ignore
               x={x}
               y={y}
               width={width}
@@ -523,20 +524,41 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                 </foreignObject>
               </g>
             )}
-            {selected && ids.includes(entry.id) && !editing && (
-              <rect
-                x={x + 1}
-                y={y + 1}
-                width={Math.max(1, width - 2)}
-                height={Math.max(1, height - 2)}
-                fill="#6366f120"
-                stroke="#6366f1"
-                pointerEvents="none"
-              />
-            )}
+            {selected &&
+              ids.includes(entry.id) &&
+              !editing &&
+              (() => {
+                const interactive = frameInteractiveColors(theme);
+                return (
+                  <rect
+                    x={x + 1}
+                    y={y + 1}
+                    width={Math.max(1, width - 2)}
+                    height={Math.max(1, height - 2)}
+                    fill={interactive.stroke}
+                    fillOpacity={0.14}
+                    stroke={interactive.stroke}
+                    pointerEvents="none"
+                  />
+                );
+              })()}
           </g>
         );
       })}
+      <rect
+        data-frame-node-outline
+        x={bounds.x}
+        y={bounds.y}
+        width={bounds.width}
+        height={bounds.height}
+        rx={6}
+        ry={6}
+        fill="none"
+        stroke={
+          visual.strokeColor ?? (theme.adaptive ? theme.stroke : '#94a3b8')
+        }
+        pointerEvents="none"
+      />
       {selected && writable && !editing && (
         <>
           <rect
@@ -546,7 +568,10 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
             y={bounds.y - 16}
             width={bounds.width}
             height={12}
-            fill="#cbd5e1"
+            rx={4}
+            ry={4}
+            fill={theme.adaptive ? theme.stroke : '#cbd5e1'}
+            fillOpacity={theme.adaptive ? 0.45 : undefined}
             stroke="none"
             style={{ cursor: 'move' }}
           />
@@ -704,7 +729,7 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                 aria-label="Cell text direction"
               >
                 <RotateCw size={16} strokeWidth={1.75} aria-hidden="true" />{' '}
-                文本
+                {language === 'zh' ? '文本' : 'Text'}
               </button>
               {cell.kind === 'swimlane' ? (
                 <>
@@ -716,11 +741,15 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                         commit(transposeSwimlane(table));
                     }}
                   >
-                    <option value="horizontal">水平</option>
-                    <option value="vertical">垂直</option>
+                    <option value="horizontal">
+                      {language === 'zh' ? '水平' : 'Horizontal'}
+                    </option>
+                    <option value="vertical">
+                      {language === 'zh' ? '垂直' : 'Vertical'}
+                    </option>
                   </select>
                   <label>
-                    标题
+                    {language === 'zh' ? '标题' : 'Header'}
                     <input
                       type="checkbox"
                       aria-label="Swimlane title"
@@ -737,7 +766,7 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                     />
                   </label>
                   <label>
-                    泳道
+                    {language === 'zh' ? '泳道' : 'Lanes'}
                     <input
                       type="number"
                       aria-label="Lane count"
@@ -776,7 +805,12 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                     }
                   >
                     <Rows3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Plus strokeWidth={1.75} size={14} aria-hidden="true" /> 行
+                    <Plus
+                      strokeWidth={1.75}
+                      size={14}
+                      aria-hidden="true"
+                    />{' '}
+                    {language === 'zh' ? '行' : 'Row'}
                   </button>
                   <button
                     aria-label="Delete row"
@@ -790,7 +824,7 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                       size={14}
                       aria-hidden="true"
                     />{' '}
-                    行
+                    {language === 'zh' ? '行' : 'Row'}
                   </button>
                   <button
                     aria-label="Insert column"
@@ -806,7 +840,12 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                     }
                   >
                     <Columns3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Plus strokeWidth={1.75} size={14} aria-hidden="true" /> 列
+                    <Plus
+                      strokeWidth={1.75}
+                      size={14}
+                      aria-hidden="true"
+                    />{' '}
+                    {language === 'zh' ? '列' : 'Col'}
                   </button>
                   <button
                     aria-label="Delete column"
@@ -820,14 +859,14 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                       size={14}
                       aria-hidden="true"
                     />{' '}
-                    列
+                    {language === 'zh' ? '列' : 'Col'}
                   </button>
                   <button
                     aria-label="Merge cells"
                     disabled={ids.length < 2}
                     onClick={() => commit(mergeTableRange(table, range))}
                   >
-                    合并
+                    {language === 'zh' ? '合并' : 'Merge'}
                   </button>
                   <button
                     aria-label="Split cell"
@@ -836,7 +875,7 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                       commit(splitTableEntry(table, active.id, allocate))
                     }
                   >
-                    拆分
+                    {language === 'zh' ? '拆分' : 'Split'}
                   </button>
                 </>
               )}

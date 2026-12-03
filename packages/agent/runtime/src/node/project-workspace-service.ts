@@ -121,6 +121,7 @@ export async function createProjectWorkspaceService(
     revealBuiltinBackups: unsupported,
     updateBuiltinWorkspace: unsupported,
     readSnapshot: (h) => host.readSnapshot(h),
+    editLock: (h, request) => host.editLock!(h, request),
     initializeAgent: (h) => host.initializeAgent!(h),
     readFile: (h, file) => host.readFile(h, file),
     readResource: (h, key) => host.readResource(h, key),

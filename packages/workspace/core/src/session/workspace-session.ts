@@ -1,4 +1,5 @@
 import { createGitVersionProvider } from '../git/version-provider';
+import { reconcileTextComments } from '@sue/board-react-text/schema';
 import type {
   VersionRequest,
   VersionResult,
@@ -299,6 +300,20 @@ interface FileSnapshot {
   path: string;
 }
 
+export interface WorkspaceExternalEdit {
+  transactionId: string;
+  label?: string;
+  before: { path: string; file: WorkspaceFile }[];
+  after: { path: string; file: WorkspaceFile }[];
+}
+
+interface TrackedExternalEdit {
+  signature: string;
+  label?: string;
+  before: Map<CellId, FileSnapshot | undefined>;
+  after: Map<CellId, FileSnapshot | undefined>;
+}
+
 interface HistoryEntry {
   storage?: {
     undo: Extract<WorkspaceCommand, { type: 'organize-entries' }>;
@@ -322,6 +337,8 @@ interface HistoryEntry {
 }
 
 export interface WorkspaceSessionSnapshot {
+  editLease?: import('../host/edit-lease').WorkspaceEditLeaseSnapshot;
+  contentLocked?: boolean;
   readonly: boolean;
   /** File-only feedback; navigation/configuration commits never dirty these states. */
   filePersistence: ReadonlyMap<CellId, FilePersistenceState>;
@@ -357,6 +374,10 @@ export interface WorkspaceSessionSnapshot {
 }
 
 export interface WorkspaceSession {
+  /** Registers a reviewed external batch; history is adopted only after disk confirms it. */
+  trackExternalEdit?(edit: WorkspaceExternalEdit): boolean;
+  discardExternalEdit?(transactionId: string): void;
+  takeOverEditing?(): Promise<void>;
   /** Git operations share the canonical save barrier and reload authoritative host state. */
   /** Compatibility/admin API; product content uses versions(). */
   git(request: WorkspaceGitRequest): Promise<WorkspaceGitResult>;
@@ -419,6 +440,7 @@ export interface WorkspaceSession {
 }
 
 export interface WorkspaceSessionOptions {
+  editLockClient?: { prepare(): Promise<boolean> };
   registry?: CellRegistry;
   /** Autosave debounce. */
   delayMs?: number;
@@ -521,7 +543,11 @@ const invalid = (message: string, frameId?: CellId): CommandResult => ({
  * candidates through the same pipeline, so invalid states can never be
  * reached by either direction.
  */
+const initialEditRegistrations = new WeakMap<WorkspaceSession, Promise<void>>();
+
 export const createWorkspaceSession = (options: {
+  editLockClient?: WorkspaceSessionOptions['editLockClient'];
+  editLease?: import('../host/edit-lease').WorkspaceEditLeaseSnapshot;
   host: WorkspaceHost;
   handle: WorkspaceHandle;
   registry?: CellRegistry;
@@ -540,7 +566,28 @@ export const createWorkspaceSession = (options: {
   diagnostics: FrameFileDiagnostic[];
   failedFiles?: ReadonlyMap<string, FailedWorkspaceFile>;
 }): WorkspaceSession => {
-  const { host, handle } = options;
+  const { handle } = options;
+  const editClientId =
+    options.editLockClient && options.host.editLock ? uuid() : undefined;
+  const host: WorkspaceHost = Object.create(options.host);
+  host.commit = (h, request) =>
+    options.host.commit(
+      h,
+      editClientId && !request.editLease
+        ? { ...request, editLease: { clientId: editClientId } }
+        : request,
+    );
+  let editLease = options.editLease;
+  let editConnectionUnknown = !!editClientId;
+  let editTakingOver = false;
+  let editDraining = false;
+  let editControlFlight = false;
+  let editRequestHandled: string | undefined;
+  const contentLocked = () =>
+    !!editClientId &&
+    (editTakingOver ||
+      editConnectionUnknown ||
+      (editLease?.phase !== undefined && editLease.phase !== 'idle'));
   const registry = options.registry ?? createWorkspaceCellRegistry();
   const delayMs = options.delayMs ?? 400;
   const createId = options.createId ?? uuid;
@@ -583,6 +630,8 @@ export const createWorkspaceSession = (options: {
   let references: WorkspaceReferenceGraph;
   const undoStack: HistoryEntry[] = [];
   const redoStack: HistoryEntry[] = [];
+  const externalEdits = new Map<string, TrackedExternalEdit>();
+  const completedExternalEdits = new Map<string, string>();
   // Track identities at the actual removal, so reusing a path for a different
   // live file does not make its unrelated history a purge target.
   const trashIdentities = new Map<string, Set<CellId>>();
@@ -625,6 +674,8 @@ export const createWorkspaceSession = (options: {
   let frozen = false;
   const hostReadonly = handle.readonly === true;
   let workspaceReadonly = hostReadonly;
+  const cannotEdit = () =>
+    workspaceReadonly || (contentLocked() && !editDraining);
   /** Organization batch: content and file mutations wait; navigation does not. */
   let mutationsPaused = false;
   let gitFlight = false;
@@ -1125,7 +1176,7 @@ export const createWorkspaceSession = (options: {
           settleReceipt(request, receipt);
           continue;
         }
-        if (receipt.reason === 'io-error') {
+        if (receipt.reason === 'io-error' || receipt.reason === 'edit-locked') {
           // Unknown outcome: replay the same transactionId on the next flush.
           retryCommit = request;
           setStatus('error');
@@ -1497,7 +1548,15 @@ export const createWorkspaceSession = (options: {
         const previous = files.get(id);
         if (previous && previous.file.format !== entry.file.format)
           return invalid('File kind cannot change', id);
-        candidate.set(id, { file: clone(entry.file), path: entry.path });
+        const file = clone(entry.file);
+        if (file.comments === undefined && previous?.file.comments)
+          file.comments = clone(previous.file.comments);
+        if (file.format === 'verd-document' && file.comments)
+          file.comments = reconcileTextComments(
+            file.text.content,
+            file.comments,
+          );
+        candidate.set(id, { file, path: entry.path });
       }
       const occupied = new Set<string>();
       for (const entry of candidate.values()) {
@@ -1571,7 +1630,12 @@ export const createWorkspaceSession = (options: {
         const dir = parentWorkspacePath(path) ?? '';
         path = workspacePathFor(command.file, dir, taken);
       }
-      candidate.set(fileId, { file: clone(command.file), path });
+      const file = clone(command.file);
+      if (file.comments === undefined && existing?.file.comments)
+        file.comments = clone(existing.file.comments);
+      if (file.format === 'verd-document' && file.comments)
+        file.comments = reconcileTextComments(file.text.content, file.comments);
+      candidate.set(fileId, { file, path });
       return { candidate };
     }
     if (command.type === 'move-file') {
@@ -2044,6 +2108,12 @@ export const createWorkspaceSession = (options: {
       try {
         const receipt = await commitFiles(operation.request);
         if (receipt.outcome !== 'applied') {
+          if (receipt.reason === 'edit-locked') {
+            setStatus('error');
+            return invalid(
+              'EDIT_LOCKED: retained proposal until editing is available',
+            );
+          }
           if (receipt.reason !== 'io-error') atomicContentPending = null;
           setStatus('error');
           if (operation.conditionalFileId) {
@@ -2645,6 +2715,41 @@ export const createWorkspaceSession = (options: {
     void syncFromHost().catch(() => {});
   };
 
+  const sameSnapshot = (
+    left: FileSnapshot | undefined,
+    right: FileSnapshot | undefined,
+  ) =>
+    left === undefined || right === undefined
+      ? left === right
+      : left.path === right.path && sameFile(left.file, right.file);
+
+  const matchesExternalFiles = (
+    expected: TrackedExternalEdit['before'],
+    actual: ReadonlyMap<CellId, FileSnapshot>,
+    relevantPaths: ReadonlySet<string>,
+    rawEntries?: readonly WorkspaceEntryMeta[],
+  ) => {
+    for (const [id, value] of expected)
+      if (!sameSnapshot(value, actual.get(id))) return false;
+    const expectedPaths = new Set(
+      [...expected.values()].flatMap((value) => (value ? [value.path] : [])),
+    );
+    for (const path of relevantPaths) {
+      if (expectedPaths.has(path)) continue;
+      if ([...actual.values()].some((value) => value.path === path))
+        return false;
+      if (rawEntries?.some((entry) => entry.path === path)) return false;
+    }
+    return true;
+  };
+
+  const externalEditPaths = (edit: TrackedExternalEdit) =>
+    new Set(
+      [...edit.before.values(), ...edit.after.values()].flatMap((value) =>
+        value ? [value.path] : [],
+      ),
+    );
+
   /**
    * Merges an external snapshot: clean files adopt disk state (including
    * moves and new files), dirty files keep local state and turn conflicted
@@ -2697,6 +2802,30 @@ export const createWorkspaceSession = (options: {
       return;
     }
     const diskById = loaded.files;
+    const confirmedExternalEdits: [string, TrackedExternalEdit][] = [];
+    for (const [transactionId, edit] of externalEdits) {
+      const paths = externalEditPaths(edit);
+      const clean = [...edit.before.keys()].every((id) => {
+        const entry = files.get(id);
+        return (
+          !entry ||
+          (!entry.dirty && !entry.conflicted && !filePersistence.hasError(id))
+        );
+      });
+      if (!clean || !matchesExternalFiles(edit.before, files, paths)) {
+        externalEdits.delete(transactionId);
+        continue;
+      }
+      if (matchesExternalFiles(edit.after, diskById, paths, snapshot.entries)) {
+        confirmedExternalEdits.push([transactionId, edit]);
+      } else if (
+        !matchesExternalFiles(edit.before, diskById, paths, snapshot.entries)
+      ) {
+        // An unexpected version is not the reviewed transaction. Preserve the
+        // existing external-change invalidation rules for those files.
+        externalEdits.delete(transactionId);
+      }
+    }
     let changed =
       JSON.stringify([...failedFiles]) !==
         JSON.stringify([...loaded.failedFiles]) ||
@@ -2766,6 +2895,23 @@ export const createWorkspaceSession = (options: {
       filePersistence.adoptDisk(id);
       changed = true;
     });
+    for (const [transactionId, edit] of confirmedExternalEdits) {
+      const clean = [...edit.after.keys()].every((id) => {
+        const entry = files.get(id);
+        return (
+          !entry ||
+          (!entry.dirty && !entry.conflicted && !filePersistence.hasError(id))
+        );
+      });
+      if (
+        !clean ||
+        !matchesExternalFiles(edit.after, files, externalEditPaths(edit))
+      )
+        continue;
+      for (const id of edit.after.keys()) externallyChanged.delete(id);
+      externalEdits.delete(transactionId);
+      completedExternalEdits.set(transactionId, edit.signature);
+    }
     if (externallyChanged.size) {
       const touches = (entry: HistoryEntry) =>
         [...entry.before.keys(), ...entry.after.keys()].some((id) =>
@@ -2774,6 +2920,18 @@ export const createWorkspaceSession = (options: {
       for (let at = undoStack.length - 1; at >= 0; at -= 1)
         if (touches(undoStack[at])) undoStack.splice(at, 1);
       redoStack.length = 0;
+    }
+    for (const [transactionId, edit] of confirmedExternalEdits) {
+      if (completedExternalEdits.get(transactionId) !== edit.signature)
+        continue;
+      undoStack.push({
+        label: edit.label ?? 'agent-edit',
+        primaryFileId: edit.after.keys().next().value,
+        before: edit.before,
+        after: edit.after,
+      });
+      redoStack.length = 0;
+      changed = true;
     }
     changed ||=
       JSON.stringify(entries) !== JSON.stringify(snapshot.entries) ||
@@ -2897,7 +3055,12 @@ export const createWorkspaceSession = (options: {
   const replayHistory = async (
     direction: 'undo' | 'redo',
   ): Promise<CommandResult> => {
-    if (workspaceReadonly || mutationsPaused || frozen)
+    if (
+      cannotEdit() ||
+      mutationsPaused ||
+      frozen ||
+      (contentLocked() && !editDraining)
+    )
       return invalid('Workspace is unavailable');
     const source = direction === 'undo' ? undoStack : redoStack;
     const destination = direction === 'undo' ? redoStack : undoStack;
@@ -2911,7 +3074,121 @@ export const createWorkspaceSession = (options: {
     return result;
   };
 
-  const unsubscribeHost = host.subscribe(handle, requestSync);
+  const receiveEditLease = (
+    next: import('../host/edit-lease').WorkspaceEditLeaseSnapshot,
+  ) => {
+    if (
+      editLease &&
+      editLease.coordinationGeneration === next.coordinationGeneration &&
+      next.fence < editLease.fence
+    )
+      return;
+    const changed =
+      JSON.stringify(editLease) !== JSON.stringify(next) ||
+      editConnectionUnknown;
+    editLease = next;
+    editConnectionUnknown = false;
+    if (changed) emit();
+    const requestId = next.requestId;
+    if (
+      !editClientId ||
+      !requestId ||
+      editControlFlight ||
+      editRequestHandled === requestId ||
+      !['preparing', 'recovering'].includes(next.phase)
+    )
+      return;
+    editControlFlight = true;
+    void (async () => {
+      let ready = false;
+      try {
+        if (next.phase === 'preparing') {
+          editDraining = true;
+          ready = await options.editLockClient!.prepare();
+          if (ready) ready = await api.flush();
+        } else {
+          await syncFromHost();
+          ready =
+            !hasPendingContent() &&
+            ![...files.values()].some((entry) => entry.conflicted);
+        }
+        const result = await host.editLock!(handle, {
+          type: 'ack',
+          clientId: editClientId,
+          requestId,
+          outcome: ready ? 'ready' : 'blocked',
+          message: ready ? undefined : 'Editing or saving is not ready',
+        });
+        editRequestHandled = requestId;
+        receiveEditLease(result.state);
+      } catch {
+        editConnectionUnknown = true;
+        emit();
+      } finally {
+        editDraining = false;
+        editControlFlight = false;
+      }
+    })();
+  };
+  const unsubscribeHost = host.subscribe(handle, (hint) => {
+    if (hint.editLease) receiveEditLease(hint.editLease);
+    if (!hint.editLease || hint.paths?.length) requestSync();
+  });
+  let editPollBusy = false;
+  const pollEditLease = async () => {
+    if (!editClientId || disposed || editPollBusy) return;
+    editPollBusy = true;
+    try {
+      const result = await host.editLock!(handle, {
+        type: 'heartbeat',
+        clientId: editClientId,
+      });
+      if (!disposed) receiveEditLease(result.state);
+    } catch (cause) {
+      if (!disposed) {
+        editConnectionUnknown = true;
+        emit();
+        if (String(cause).includes('EDIT_UI_NOT_REGISTERED')) {
+          try {
+            const result = await host.editLock!(handle, {
+              type: 'register',
+              clientId: editClientId,
+            });
+            if (result.state.phase === 'idle') await api.flush();
+            await syncFromHost();
+            if (!disposed) receiveEditLease(result.state);
+          } catch {
+            /* Keep input paused and local drafts intact until reconnection. */
+          }
+        }
+      }
+    } finally {
+      editPollBusy = false;
+    }
+  };
+  const editPollTimer = editClientId
+    ? setInterval(() => void pollEditLease(), 1000)
+    : undefined;
+  const initialEditRegistration = editClientId
+    ? Promise.resolve()
+        .then(() =>
+          host.editLock!(handle, {
+            type: 'register',
+            clientId: editClientId,
+          }),
+        )
+        .then(
+          (result) => {
+            if (!disposed) receiveEditLease(result.state);
+          },
+          () => {
+            if (!disposed) {
+              editConnectionUnknown = true;
+              emit();
+            }
+          },
+        )
+    : Promise.resolve();
 
   const runVersionOperation = async <
     T extends WorkspaceGitResult | VersionResult,
@@ -2920,7 +3197,7 @@ export const createWorkspaceSession = (options: {
     execute: () => Promise<T>,
   ): Promise<T> => {
     const write = !['status', 'log', 'list', 'read'].includes(request.type);
-    if (disposed || frozen || (write && workspaceReadonly))
+    if (disposed || frozen || (write && (workspaceReadonly || contentLocked())))
       throw new Error('Workspace is unavailable or read-only');
     if (gitFlight || mutationsPaused || storageRetry || atomicContentPending)
       throw new Error('Another workspace operation is in progress');
@@ -3037,7 +3314,95 @@ export const createWorkspaceSession = (options: {
       if (gitOperation === operation) gitOperation = null;
     });
   };
-  return {
+  const api: WorkspaceSession = {
+    trackExternalEdit(edit) {
+      if (
+        disposed ||
+        !edit.transactionId ||
+        atomicContentPending ||
+        storageRetry ||
+        inflight
+      )
+        return false;
+      try {
+        const snapshots = (values: WorkspaceExternalEdit['before']) => {
+          const result = new Map<CellId, FileSnapshot>();
+          const paths = new Set<string>();
+          for (const value of values) {
+            if (!isWorkspaceFile(value.file)) return null;
+            const id = workspaceFileId(value.file);
+            const path = normalizeWorkspacePath(value.path);
+            if (
+              path !== value.path ||
+              result.has(id) ||
+              paths.has(path) ||
+              (value.file.format === 'verd-document'
+                ? !isDocumentPath(path)
+                : !isCanvasPath(path))
+            )
+              return null;
+            result.set(id, { path, file: clone(value.file) });
+            paths.add(path);
+          }
+          return result;
+        };
+        const original = snapshots(edit.before);
+        const proposed = snapshots(edit.after);
+        if (!original || !proposed) return false;
+        const ids = [...new Set([...original.keys(), ...proposed.keys()])]
+          .filter((id) => !sameSnapshot(original.get(id), proposed.get(id)))
+          .sort();
+        const before = new Map(ids.map((id) => [id, original.get(id)]));
+        const after = new Map(ids.map((id) => [id, proposed.get(id)]));
+        const signature = JSON.stringify(
+          ids.map((id) => [id, before.get(id), after.get(id)]),
+        );
+        const completed = completedExternalEdits.get(edit.transactionId);
+        if (completed !== undefined) return completed === signature;
+        const existing = externalEdits.get(edit.transactionId);
+        if (existing && existing.signature !== signature) return false;
+        const tracked: TrackedExternalEdit = {
+          signature,
+          label: edit.label,
+          before,
+          after,
+        };
+        if (
+          ids.some((id) => {
+            const entry = files.get(id);
+            return (
+              entry?.dirty || entry?.conflicted || filePersistence.hasError(id)
+            );
+          }) ||
+          !matchesExternalFiles(
+            before,
+            files,
+            externalEditPaths(tracked),
+            entries,
+          )
+        )
+          return false;
+        const candidate = new Map<CellId, FileSnapshot>(
+          [...files].map(([id, entry]) => [
+            id,
+            { file: entry.file, path: entry.path },
+          ]),
+        );
+        after.forEach((value, id) => {
+          if (value) candidate.set(id, value);
+          else candidate.delete(id);
+        });
+        if (validateCandidate({ candidate }).length) return false;
+        if (ids.length) externalEdits.set(edit.transactionId, tracked);
+        else completedExternalEdits.set(edit.transactionId, signature);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    discardExternalEdit(transactionId) {
+      externalEdits.delete(transactionId);
+    },
     versionDiagnostic() {
       return versionDiagnostic;
     },
@@ -3111,6 +3476,8 @@ export const createWorkspaceSession = (options: {
             canvasEntries.set(id, entry as WorkspaceFileEntry<FrameFileV2>);
         });
       cachedSnapshot = {
+        editLease,
+        contentLocked: contentLocked(),
         readonly: workspaceReadonly,
         filePersistence: filePersistence.snapshot(),
         store,
@@ -3133,8 +3500,8 @@ export const createWorkspaceSession = (options: {
           : clone(config),
         savedConfig: clone(config),
         diagnostics: [...diagnostics],
-        canUndo: undoStack.length > 0,
-        canRedo: redoStack.length > 0,
+        canUndo: !contentLocked() && undoStack.length > 0,
+        canRedo: !contentLocked() && redoStack.length > 0,
         dirty:
           [...files.values()].some((entry) => entry.dirty) ||
           hasPending() ||
@@ -3145,6 +3512,10 @@ export const createWorkspaceSession = (options: {
       return cachedSnapshot;
     },
     apply: (command) => {
+      if (contentLocked() && !editDraining)
+        return Promise.resolve(
+          invalid('EDIT_LOCKED: Agent controls this workspace'),
+        );
       if (workspaceReadonly)
         return Promise.resolve(invalid('Workspace is read-only'));
       if (mutationsPaused)
@@ -3167,7 +3538,7 @@ export const createWorkspaceSession = (options: {
     undo: () => replayHistory('undo'),
     redo: () => replayHistory('redo'),
     retryTrashOperation: () => {
-      if (workspaceReadonly || mutationsPaused || frozen)
+      if (cannotEdit() || mutationsPaused || frozen)
         return Promise.resolve(invalid('Workspace is unavailable'));
       return (
         storageRetry?.resume() ?? Promise.resolve({ ok: true, diagnostics: [] })
@@ -3180,8 +3551,8 @@ export const createWorkspaceSession = (options: {
       emit();
     },
     setWorkspaceConfig(value) {
-      if (workspaceReadonly || mutationsPaused || storageRetry || frozen)
-        return;
+      if (contentLocked() && !editDraining) return;
+      if (cannotEdit() || mutationsPaused || storageRetry || frozen) return;
       pending.config = {
         value: clone(value),
         expectedVersion: config.version,
@@ -3190,7 +3561,7 @@ export const createWorkspaceSession = (options: {
       emit();
     },
     mkdir(path) {
-      if (workspaceReadonly || mutationsPaused || frozen || storageRetry)
+      if (cannotEdit() || mutationsPaused || frozen || storageRetry)
         return invalid('Workspace is unavailable');
       const normalized = path.replace(/\/+$/, '');
       if (!normalized || entries.some((entry) => entry.path === normalized))
@@ -3210,7 +3581,7 @@ export const createWorkspaceSession = (options: {
     async ensureFolderId(path) {
       const normalized = normalizeWorkspacePath(path);
       const writable = () =>
-        !workspaceReadonly &&
+        !cannotEdit() &&
         !mutationsPaused &&
         !frozen &&
         !storageRetry &&
@@ -3250,7 +3621,7 @@ export const createWorkspaceSession = (options: {
     async commitWorkspaceSkills(request) {
       const writable = () =>
         !disposed &&
-        !workspaceReadonly &&
+        !cannotEdit() &&
         !mutationsPaused &&
         !frozen &&
         !storageRetry;
@@ -3326,14 +3697,14 @@ export const createWorkspaceSession = (options: {
     },
     async commitResources(writes, liveFileIds = []) {
       if (
-        workspaceReadonly ||
+        cannotEdit() ||
         mutationsPaused ||
         frozen ||
         storageRetry ||
         !(await flush())
       )
         throw new Error('Workspace is not ready to save resources');
-      if (workspaceReadonly || mutationsPaused || frozen || storageRetry)
+      if (cannotEdit() || mutationsPaused || frozen || storageRetry)
         throw new Error('Workspace became unavailable');
       if (liveFileIds.some((id) => !files.has(id)))
         throw new Error('Resource source was removed while saving');
@@ -3348,7 +3719,7 @@ export const createWorkspaceSession = (options: {
       return receipt;
     },
     async resolveConflict(fileId, action) {
-      if (workspaceReadonly || mutationsPaused || frozen || storageRetry)
+      if (cannotEdit() || mutationsPaused || frozen || storageRetry)
         return invalid('Workspace is unavailable');
       const entry = files.get(fileId);
       if (!entry) return invalid(`Unknown file: ${fileId}`, fileId);
@@ -3607,11 +3978,42 @@ export const createWorkspaceSession = (options: {
     },
     dispose() {
       disposed = true;
+      if (editPollTimer) clearInterval(editPollTimer);
+      if (editClientId)
+        void host.editLock!(handle, {
+          type: 'unregister',
+          clientId: editClientId,
+        }).catch(() => {});
       if (timer) clearTimeout(timer);
       unsubscribeHost();
       listeners.clear();
     },
   };
+  api.takeOverEditing = async () => {
+    if (!editClientId) throw new Error('EDIT_LOCK_UNSUPPORTED');
+    if (editTakingOver) throw new Error('EDIT_TAKEOVER_PENDING');
+    editTakingOver = true;
+    emit();
+    try {
+      if (editLease?.phase === 'idle') {
+        editDraining = true;
+        if (!(await options.editLockClient!.prepare()) || !(await api.flush()))
+          throw new Error('SAVE_FAILED');
+      }
+      const result = await host.editLock!(handle, {
+        type: 'takeover',
+        clientId: editClientId,
+      });
+      editRequestHandled = undefined;
+      receiveEditLease(result.state);
+    } finally {
+      editDraining = false;
+      editTakingOver = false;
+      emit();
+    }
+  };
+  initialEditRegistrations.set(api, initialEditRegistration);
+  return api;
 };
 
 /**
@@ -3627,7 +4029,7 @@ export const openWorkspaceSession = async (
   const snapshot = await host.readSnapshot(handle);
   const registry = options.registry ?? createWorkspaceCellRegistry();
   const loaded = await readWorkspaceFiles(host, handle, snapshot, registry);
-  return createWorkspaceSession({
+  const session = createWorkspaceSession({
     host,
     handle,
     registry,
@@ -3635,6 +4037,8 @@ export const openWorkspaceSession = async (
     createId: options.createId,
     onStatus: options.onStatus,
     onCommitted: options.onCommitted,
+    editLockClient: options.editLockClient,
+    editLease: snapshot.editLease,
     files: loaded.files,
     failedFiles: loaded.failedFiles,
     context: snapshot.context,
@@ -3647,6 +4051,8 @@ export const openWorkspaceSession = async (
     resources: snapshot.resources,
     diagnostics: loaded.diagnostics,
   });
+  await initialEditRegistrations.get(session);
+  return session;
 };
 
 /** Helpers for callers that map between canvas paths and identities. */

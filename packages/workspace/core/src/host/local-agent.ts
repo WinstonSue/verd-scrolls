@@ -10,6 +10,8 @@ export type LocalAgentTarget =
       version?: string;
       text?: string;
       cellIds?: string[];
+      commentIds?: string[];
+      comments?: import('@sue/board-common').CommentThread[];
     }
   | { kind: 'folder'; path: string; folderId?: string }
   | { kind: 'resource'; path: string };
@@ -43,6 +45,8 @@ export function formatLocalAgentPrompt(
           fileId: target.fileId,
           link: createWorkspaceLink({ kind: 'file', fileId: target.fileId }),
           selection: target.text,
+          commentIds: target.commentIds,
+          comments: target.comments,
           elements: target.cellIds?.map((cellId) =>
             createWorkspaceLink({
               kind: 'cell',
@@ -78,7 +82,7 @@ export interface LocalAgentChange {
 
 export type LocalAgentState =
   | { state: 'running' | 'cancelled' | 'missing' }
-  | { state: 'answer'; answer: string }
+  | { state: 'answer'; answer: string; unhandledCommentIds?: string[] }
   | { state: 'failed' | 'stale'; message: string; answer?: string }
   | {
       state: 'review' | 'applying' | 'unconfirmed' | 'applied';
@@ -86,6 +90,8 @@ export type LocalAgentState =
       transactionId: string;
       changes: LocalAgentChange[];
       diagnostics: AuthoringDiagnostic[];
+      unhandledCommentIds?: string[];
+      applyMode?: 'agent' | 'host';
     };
 
 export interface LocalAgentPreviewFile {

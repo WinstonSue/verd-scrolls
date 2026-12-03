@@ -3,6 +3,10 @@ import { watch, type Dirent, type Stats } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { digest, withWorkspaceLock } from './file-lock.js';
+import {
+  assertWorkspaceEditWriteUnlocked,
+  type WorkspaceEditAccess,
+} from './edit-lease.js';
 
 const runtimeDirectory = '.verdscrolls';
 const recoveryDirectory = runtimeDirectory + '/file-recovery';
@@ -13,6 +17,8 @@ export interface FileWorkspaceRead {
 }
 
 export interface FileWorkspaceWriteOptions {
+  editLease?: WorkspaceEditAccess;
+  editActor?: 'ui' | 'agent';
   /** Called synchronously with absolute content paths immediately before publication. */
   beforePublish?: (paths: readonly string[], recoveryPath?: string) => void;
   /** Retain the old bytes of a successful replacement, as well as its journal. */
@@ -186,6 +192,11 @@ export async function openFileWorkspace(
     transact(edit, options = {}) {
       return withWorkspaceLock(root, async () => {
         await assertRoot();
+        await assertWorkspaceEditWriteUnlocked(
+          root,
+          options.editLease,
+          options.editActor,
+        );
         let active = true;
         const transactionId = randomUUID();
         const completed: string[] = [];
@@ -214,6 +225,11 @@ export async function openFileWorkspace(
         ) {
           for (let attempt = 0; ; attempt++) {
             await verify();
+            await assertWorkspaceEditWriteUnlocked(
+              root,
+              options.editLease,
+              options.editActor,
+            );
             options.beforePublish?.(paths, recoveryPath);
             try {
               await apply();
@@ -238,6 +254,11 @@ export async function openFileWorkspace(
                 return null;
               });
               if (existing?.isDirectory()) return;
+              await assertWorkspaceEditWriteUnlocked(
+                root,
+                options.editLease,
+                options.editActor,
+              );
               options.beforePublish?.([target]);
               await fs.mkdir(target, { recursive: true });
             },

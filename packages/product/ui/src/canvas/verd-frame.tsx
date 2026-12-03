@@ -1,5 +1,5 @@
 import type { CellChange, CellSelection, FrameSnapshot } from '@sue/board-core';
-import type { WorkspaceFileTarget } from '@sue/board-common';
+import type { CommentAnchor, WorkspaceFileTarget } from '@sue/board-common';
 import {
   measureBoardText,
   type FrameHistoryAdapter,
@@ -16,6 +16,8 @@ import { createVerdFramePluginSet } from './frame-plugins';
 import { FrameProductShell } from './frame-product-shell';
 import { useMindMaxWidth } from '../shared/preferences/mind-preferences';
 export interface VerdFrameProps {
+  onCommentTarget?(fileId: string, anchor: CommentAnchor): void;
+  commentSurface?: import('../shared/comments-panel').CommentSurfaceProps;
   onAgentSelection?(fileId: string, cellIds: string[]): void;
   onOptimizeNodes?(fileId: string, cellIds: string[]): void;
   onOptimizeLayout?(fileId: string, selection: CellSelection): void;

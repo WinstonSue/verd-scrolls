@@ -2,9 +2,9 @@ import { memo, useId, type ReactNode } from 'react';
 import type { RectangleClient } from '@sue/board-core';
 
 const shadows = {
-  sm: { dy: 1, blur: 2, opacity: 0.16 },
-  md: { dy: 4, blur: 8, opacity: 0.18 },
-  lg: { dy: 12, blur: 20, opacity: 0.22 },
+  sm: { dy: 2, blur: 6, opacity: 0.1 },
+  md: { dy: 4, blur: 12, opacity: 0.14 },
+  lg: { dy: 12, blur: 22, opacity: 0.18 },
 };
 export const frameShadowFilter = (scope: string, shadow?: string) =>
   shadow && Object.hasOwn(shadows, shadow)
@@ -49,7 +49,10 @@ export function FrameCellShadow({
       ? shadows[shadow as keyof typeof shadows]
       : undefined;
   if (!preset) return <>{children()}</>;
-  const padding = Math.ceil(preset.blur * 1.5 + Math.abs(preset.dy)) + 2;
+  const padding = Math.max(
+    52,
+    Math.ceil(preset.blur * 1.5 + Math.abs(preset.dy)) + 4,
+  );
   return (
     <>
       <defs>

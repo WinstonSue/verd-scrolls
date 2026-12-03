@@ -30,8 +30,8 @@ export const createWorkflowStartCell = (
   geometry: {
     x: origin[0],
     y: origin[1],
-    width: 120,
-    height: 40,
+    width: 128,
+    height: 48,
     outline: 'terminal',
   },
   ports: workflowCellPorts(true),
@@ -48,9 +48,9 @@ export const createWorkflowTaskCell = (
   geometry: {
     x: 0,
     y: 0,
-    width: decision ? 120 : 160,
-    height: decision ? 80 : 48,
-    outline: decision ? 'diamond' : 'roundRectangle',
+    width: decision ? 168 : 168,
+    height: decision ? 96 : 48,
+    outline: decision ? 'diamond' : { kind: 'roundRectangle', radius: 10 },
     derived: true,
   },
   ports: workflowCellPorts(),

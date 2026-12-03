@@ -102,6 +102,20 @@ for (const name of ['@sue/verd-board-app', '@sue/verd-board-ui']) {
 const base = process.cwd(), root = path.join(base, 'content-'+Date.now());
 const cli = path.join(base, 'node_modules/.bin/verd');
 const run = args => { const r=spawnSync(cli,args,{encoding:'utf8'}); assert.equal(r.status,0,r.stderr); return JSON.parse(r.stdout); };
+const acquire = async (target, owner) => {
+ const credentialFile=path.join(base,'credential-'+crypto.randomUUID()+'.json');
+ const result=run(['edit-lock','acquire','--workspace',target,'--owner',owner,'--out',credentialFile]);
+ assert.equal(result.state.phase,'active');
+ assert.equal('credential' in result,false);
+ const {credential}=JSON.parse(await fs.readFile(credentialFile,'utf8'));
+ assert.equal(typeof credential.token,'string');
+ return {credential,credentialFile};
+};
+const renew = (target, lease) => run(['edit-lock','renew','--workspace',target,'--lease',lease.credentialFile]);
+const release = async (target, lease) => {
+ run(['edit-lock','release','--workspace',target,'--lease',lease.credentialFile]);
+ await fs.rm(lease.credentialFile);
+};
 await fs.mkdir(root,{recursive:true});
 const doctorBefore = await fs.readdir(root);
 const unreadyDoctor = spawnSync(cli,['doctor','--workspace',root,'--json'],{encoding:'utf8'});
@@ -145,6 +159,8 @@ if (process.argv.includes('--preview')) {
   console.log(JSON.stringify({previews})); process.exit(0);
 }
 // Recommendation changes cannot become executable defaults or change instantiated content.
+let lease=await acquire(root,'consumer-authoring');
+try {
 const defaults=Object.fromEntries(['describe','rules','patterns','skill'].map(command=>[command,run([command,'--json'])]));
 const recommendationFile=new URL('rich-document/模板.verd-doc.json',recommendationWorkspaceUrl);
 const recommendationOriginal=await fs.readFile(recommendationFile,'utf8');
@@ -164,20 +180,29 @@ try {
 const initial=await readNativeSnapshot(root);
 const plan=await prepareAuthoringBatch(initial,patterns.map(p=>({type:'pattern.instantiate',patternId:p.id,dir:p.id})));
 assertValid(plan.diagnostics);
-assert.equal((await applyPreparedBatch(root,plan)).outcome,'applied');
+renew(root,lease);
+assert.equal((await applyPreparedBatch(root,plan,lease.credential)).outcome,'applied');
 assert.equal((await applyPreparedBatch(root,plan)).transactionId,plan.transactionId);
 assertValid(validateNativeWorkspace((await readNativeSnapshot(root)).entries));
 const basis=await readNativeSnapshot(root);
 const make=title=>prepareAuthoringBatch(basis,[{type:'file.create',kind:'document',title,id:title,path:title+'.verd-doc.json'}]);
 const a=await make('A'),b=await make('B');
 await fs.writeFile(path.join(base,'a.json'),JSON.stringify(a));await fs.writeFile(path.join(base,'b.json'),JSON.stringify(b));
-const invoke=plan=>new Promise(resolve=>{const p=spawn(cli,['apply','--workspace',root,'--plan',plan],{stdio:['ignore','pipe','pipe']});let err='';p.stderr.on('data',d=>err+=d);p.on('exit',code=>resolve({code,err}));});
+const invoke=plan=>new Promise(resolve=>{const p=spawn(cli,['apply','--workspace',root,'--plan',plan,'--lease',lease.credentialFile],{stdio:['ignore','pipe','pipe']});let err='';p.stderr.on('data',d=>err+=d);p.on('exit',code=>resolve({code,err}));});
+renew(root,lease);
 const results=await Promise.all([invoke(path.join(base,'a.json')),invoke(path.join(base,'b.json'))]);
 assert.deepEqual(results.map(r=>r.code).sort(),[0,3],JSON.stringify(results));
-const copied=path.join(base,'library-'+Date.now());run(['patterns','workspace','--dest',copied]);
+const copied=path.join(base,'library-'+Date.now());
+const copiedLease=await acquire(copied,'consumer-pattern-copy');
+try {
+ run(['patterns','workspace','--dest',copied,'--lease',copiedLease.credentialFile]);
 assertValid(validateNativeWorkspace((await readNativeSnapshot(copied)).entries));
-assert.notEqual(spawnSync(cli,['patterns','workspace','--dest',copied]).status,0);
-// A live Desktop-style session retains its unsaved draft when the CLI publishes newer bytes.
+assert.notEqual(spawnSync(cli,['patterns','workspace','--dest',copied,'--lease',copiedLease.credentialFile]).status,0);
+} finally {await release(copied,copiedLease);}
+// A headless consumer session retains its unsaved draft when the CLI publishes newer bytes.
+// Product UI sessions register their separate draft-draining handshake; this contract
+// intentionally tests the SDK's unregistered session conflict protection.
+await release(root,lease);lease=undefined;
 const snapshot=await readNativeSnapshot(root),doc=snapshot.entries.find(e=>e.file.format==='verd-document');
 const worker=spawn(process.execPath,['--input-type=module','-e',\
   "import {createFsWorkspaceHost} from '@sue/verd-board-agent/node';import {openWorkspaceSession} from '@sue/verd-board-workspace';"+\
@@ -185,8 +210,11 @@ const worker=spawn(process.execPath,['--input-type=module','-e',\
   "const f=structuredClone(s.getState().documents.get(process.env.TEST_DOC).file);f.title='Desktop unsaved';await s.apply({type:'file',file:f});console.log('ready');process.stdin.once('data',async()=>{const saved=await s.flush();console.log(JSON.stringify({saved,dirty:s.getState().dirty}));s.dispose();await h.closeWorkspace(key);process.exit(saved?1:0);});"\
 ],{cwd:base,env:{...process.env,TEST_ROOT:root,TEST_DOC:doc.file.id},stdio:['pipe','pipe','pipe']});
 let stdout='';await new Promise((resolve,reject)=>{worker.stdout.on('data',data=>{stdout+=data;if(stdout.includes('ready'))resolve();});worker.on('error',reject);worker.on('exit',code=>{if(!stdout.includes('ready'))reject(new Error('Desktop worker exited '+code));});});
+lease=await acquire(root,'consumer-conflicting-edit');
 const changed=await prepareAuthoringBatch(await readNativeSnapshot(root),[{type:'document.splice',fileId:doc.file.id,index:0,deleteCount:0,blocks:[{type:'paragraph',content:[{type:'text',text:'CLI current'}]}]}]);
-await applyPreparedBatch(root,changed);worker.stdin.write('flush');
+await applyPreparedBatch(root,changed,lease.credential);
+await release(root,lease);lease=undefined;
+worker.stdin.write('flush');
 await new Promise((resolve,reject)=>worker.on('exit',code=>code===0?resolve():reject(new Error(stdout))));
 assert.ok(stdout.includes('"saved":false'));
 
@@ -214,6 +242,7 @@ await new Promise((resolve,reject)=>{dead.stdout.once('data',resolve);dead.on('e
 const died=new Promise(resolve=>dead.once('exit',resolve));dead.kill('SIGKILL');await died;
 assertValid(validateNativeWorkspace((await readNativeSnapshot(root)).entries));
 console.log(JSON.stringify({patterns:patterns.length,files:(await readNativeSnapshot(root)).entries.length,concurrent:results.map(r=>r.code),desktopConflict:true,deadLockRecovered:true}));
+} finally { if(lease)await release(root,lease); }
 `,
 );
 console.log(

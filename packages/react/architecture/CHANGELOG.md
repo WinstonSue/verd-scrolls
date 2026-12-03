@@ -1,5 +1,15 @@
 # @sue/board-react-architecture
 
+## 0.2.3
+
+### Patch Changes
+
+- Refine diagram arrangement, edge routing, theme colors, and the canvas editing controls used across diagram types.
+- Updated dependencies
+  - @sue/board-architecture@0.2.2
+  - @sue/board-core@0.2.2
+  - @sue/board-react@0.2.3
+
 ## 0.2.2
 
 ### Patch Changes

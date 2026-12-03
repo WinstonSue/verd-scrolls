@@ -363,16 +363,22 @@ export function FrameGeometryControls({
       label: shortLabels
         ? key
         : key === 'width'
-          ? language === 'zh'
-            ? '宽度'
-            : 'Width'
+          ? 'W'
           : key === 'height'
-            ? language === 'zh'
-              ? '高度'
-              : 'Height'
+            ? 'H'
             : key.toUpperCase(),
       props: {
         'aria-label': key,
+        title:
+          key === 'width'
+            ? language === 'zh'
+              ? '宽度'
+              : 'Width'
+            : key === 'height'
+              ? language === 'zh'
+                ? '高度'
+                : 'Height'
+              : key.toUpperCase(),
         min: key === 'width' || key === 'height' ? minDimension : undefined,
         precision,
         step: 1,
@@ -386,8 +392,20 @@ export function FrameGeometryControls({
       identity={`${context.identity}:${identity}`}
       disabled={context.disabled}
       components={{ geometryNumber: NumberEditor }}
-      renderField={({ label, editor }) => (
-        <label>
+      renderField={({ key, label, editor }) => (
+        <label
+          title={
+            key === 'width'
+              ? language === 'zh'
+                ? '宽度'
+                : 'Width'
+              : key === 'height'
+                ? language === 'zh'
+                  ? '高度'
+                  : 'Height'
+                : key.toUpperCase()
+          }
+        >
           {shortLabels ? label : <span>{label}</span>}
           {editor}
         </label>

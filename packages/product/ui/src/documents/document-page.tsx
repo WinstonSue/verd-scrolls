@@ -1,4 +1,9 @@
-import { Bot, ClipboardPaste } from 'lucide-react';
+import { Bot, ClipboardPaste, MessageSquare } from 'lucide-react';
+import {
+  CommentsPanel,
+  type CommentSurfaceProps,
+} from '../shared/comments-panel';
+import type { CommentAnchor } from '@sue/board-common';
 import { IconButton } from '../shared/components/icon-button';
 import {
   agentLaunchLabel,
@@ -96,6 +101,7 @@ export type {
 } from '@sue/board-react-text';
 
 export interface DocumentPageProps {
+  commentSurface?: CommentSurfaceProps;
   selectionAction?: import('@sue/board-react-text').DocumentEditorProps['selectionAction'];
   folding?: import('@sue/board-react-text').DocumentFoldingAdapter;
   onAttachmentFile?: import('@sue/board-react-text').DocumentEditorProps['onAttachmentFile'];
@@ -378,6 +384,7 @@ export function DocumentPage(props: DocumentPageProps) {
 }
 
 function DocumentPageContent({
+  commentSurface,
   value,
   title,
   readonly = false,
@@ -410,6 +417,13 @@ function DocumentPageContent({
   linkChoices,
 }: DocumentPageProps) {
   const t = labels[locale];
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentAnchor, setCommentAnchor] = useState<CommentAnchor>({
+    kind: 'file',
+  });
+  const handledCommentRequest = useRef<string | undefined>(undefined);
+  const commentRequest = commentSurface?.request;
+  const acknowledgeCommentRequest = commentSurface?.onRequestHandled;
   const referenceChoices = useMemo(
     () =>
       linkChoices?.flatMap((choice) =>
@@ -432,6 +446,17 @@ function DocumentPageContent({
   const [controller, setController] = useState<DocumentEditorController | null>(
     null,
   );
+  useEffect(() => {
+    if (!commentRequest || handledCommentRequest.current === commentRequest.id)
+      return;
+    if (commentRequest.anchor.kind === 'text' && !controller) return;
+    handledCommentRequest.current = commentRequest.id;
+    if (commentRequest.anchor.kind === 'text')
+      controller?.revealComment(commentRequest.anchor);
+    setCommentAnchor(commentRequest.anchor);
+    setCommentsOpen(true);
+    acknowledgeCommentRequest?.(commentRequest.id);
+  }, [commentRequest, acknowledgeCommentRequest, controller]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const tocListRef = useRef<HTMLDivElement>(null);
@@ -1283,6 +1308,22 @@ function DocumentPageContent({
                       onClick={onStartAgent}
                     />
                   )}
+                  {commentSurface && (
+                    <IconButton
+                      icon={MessageSquare}
+                      aria-label={locale === 'zh' ? '注释' : 'Comments'}
+                      data-testid="document-comments-toggle"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setCommentAnchor(
+                          controller?.captureCommentAnchor() ?? {
+                            kind: 'file',
+                          },
+                        );
+                        setCommentsOpen((open) => !open);
+                      }}
+                    />
+                  )}
                   {onPresent && (
                     <ToolbarButton
                       title={locale === 'zh' ? '演示' : 'Present'}
@@ -1349,6 +1390,15 @@ function DocumentPageContent({
               aria-label={title || t.untitled}
             >
               <DocumentEditor
+                comments={commentSurface?.threads}
+                onCommentSelection={
+                  commentSurface && !readonly
+                    ? (anchor) => {
+                        setCommentAnchor(anchor);
+                        setCommentsOpen(true);
+                      }
+                    : undefined
+                }
                 selectionAction={
                   selectionAction ??
                   (!readonly && onOptimize
@@ -1391,6 +1441,24 @@ function DocumentPageContent({
                 {charCount} {t.chars}
               </span>
             </footer>
+            {commentSurface && (
+              <CommentsPanel
+                surface={{
+                  ...commentSurface,
+                  captureAnchor: () =>
+                    controller?.captureCommentAnchor() ?? null,
+                  reveal: (thread) => {
+                    if (thread.anchor.kind === 'text')
+                      controller?.revealComment(thread.anchor);
+                  },
+                }}
+                locale={locale}
+                readonly={readonly}
+                open={commentsOpen}
+                anchor={commentAnchor}
+                onClose={() => setCommentsOpen(false)}
+              />
+            )}
           </div>
         </div>
 

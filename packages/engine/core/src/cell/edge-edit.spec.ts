@@ -255,12 +255,12 @@ describe('native edge editing', () => {
     const connector = graph.cells['edge-first'] as EdgeCell;
     const points = edgePolyline(graph, connector);
     expect(points[0][0]).toBe(120);
-    expect(points[0][1]).toBe(16);
+    expect(points[0][1]).toBe(36);
     const bound = bindRouteTerminals(graph, connector, points);
     expect(bound.source).toMatchObject({ cellId: 'source' });
     if (!('cellId' in bound.source)) throw new Error('Missing bound source');
     expect(bound.source.anchor![0]).toBe(1);
-    expect(bound.source.anchor![1]).toBeCloseTo(0.16);
+    expect(bound.source.anchor![1]).toBeCloseTo(0.36);
     for (const edited of [
       moveEdgeRoutePoint(bound, points, 1, [
         points[1][0] + 16,

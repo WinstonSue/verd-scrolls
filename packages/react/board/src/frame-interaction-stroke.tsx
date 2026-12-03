@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { RectangleClient } from '@sue/board-core';
+import { frameInteractiveColors, useFrameTheme } from './frame-theme';
 
 /** Local stroke widths scale with the scene; the soft shadow stays screen-sized. */
 export function FrameInteractionStroke({
@@ -26,6 +27,7 @@ export function FrameInteractionStroke({
     'data-interaction-stroke': string;
   }): ReactNode;
 }) {
+  const colors = frameInteractiveColors(useFrameTheme());
   const id = `frame-interaction-${useId().replace(/:/g, '')}`;
   const zoom = Number.isFinite(scale) && scale > 0 ? scale : 1;
   // User-space bounds also cover zero-height/width lines and their arrowheads.
@@ -56,14 +58,20 @@ export function FrameInteractionStroke({
             stdDeviation={2.25 / zoom}
             result="light-blur"
           />
-          <feFlood floodColor="#fff" floodOpacity={0.9} />
+          <feFlood
+            floodColor={colors.haloLight}
+            floodOpacity={colors.haloLightOpacity}
+          />
           <feComposite in2="light-blur" operator="in" result="light" />
           <feGaussianBlur
             in="shadow-alpha"
             stdDeviation={1.25 / zoom}
             result="dark-blur"
           />
-          <feFlood floodColor="#0f172a" floodOpacity={0.65} />
+          <feFlood
+            floodColor={colors.haloDark}
+            floodOpacity={colors.haloDarkOpacity}
+          />
           <feComposite in2="dark-blur" operator="in" result="dark" />
           <feMerge>
             <feMergeNode in="light" />
@@ -73,7 +81,7 @@ export function FrameInteractionStroke({
         </filter>
       </defs>
       {children({
-        stroke: '#6366f1',
+        stroke: colors.stroke,
         strokeWidth: width,
         strokeDasharray: dash ?? 'none',
         fill: 'none',
