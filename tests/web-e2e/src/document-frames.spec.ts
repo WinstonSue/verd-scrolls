@@ -123,12 +123,13 @@ test('palette shortcuts use the embedded document scope and restore its text sel
   const selection = await page.evaluate(() =>
     window.getSelection()?.toString(),
   );
+  const editorScope = await editor.evaluate((element) =>
+    element.closest('[data-action-scope]')!.getAttribute('data-action-scope')!,
+  );
   await page.keyboard.press('ControlOrMeta+Shift+p');
   const palette = page.getByRole('dialog', { name: '命令面板', exact: true });
   await expect(palette).toHaveCount(1);
-  await expect(
-    shell(page, 'editor-a').locator('[data-document-editing] dialog'),
-  ).toHaveCount(1);
+  await expect(palette).toHaveAttribute('data-action-panel-scope', editorScope);
   await expect(
     palette.locator('[data-action-id="document.toggle-bold"]'),
   ).toHaveAttribute('aria-disabled', 'false');

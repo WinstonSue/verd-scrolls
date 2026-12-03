@@ -35,6 +35,12 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
+
+    > .comments-panel {
+      inset-block-start: var(--document-header-height);
+      // Keep the toolbar and its compact Find popover interactive.
+      z-index: 4;
+    }
   }
 
   &__toc {

@@ -251,7 +251,7 @@ test('Desktop follows system, remembers manual appearance after restart, and lea
     ).toHaveAttribute('fill', '#fff');
     await expect(canvas.getByText('Adaptive shape', { exact: true })).toHaveCSS(
       'color',
-      'rgb(228, 231, 236)',
+      'rgb(232, 236, 242)',
     );
     await expect(canvas.getByText('Fixed white', { exact: true })).toHaveCSS(
       'color',

@@ -369,16 +369,16 @@ test('renders flowchart shapes, directional ports, and viewport controls', async
   await newWorkflow(page);
   await pane(page, 'workflow').getByTestId('palette-task').click();
   await pane(page, 'workflow').getByTestId('palette-decision').click();
-  for (const [kind, shape, ports] of [
-    ['workflow-start', 'terminal', 4],
-    ['workflow-task', 'roundRectangle', 4],
-    ['workflow-decision', 'diamond', 4],
+  for (const [kind, shape, outline, ports] of [
+    ['workflow-start', 'terminal', 'rect[rx]', 4],
+    ['workflow-task', 'roundRectangle', 'rect[rx]', 4],
+    ['workflow-decision', 'diamond', 'path[d]', 4],
   ] as const) {
     await expect(cells(page, kind)).toHaveAttribute('data-node-shape', shape);
     await cells(page, kind).hover();
     await expect(await nodePorts(cells(page, kind))).toHaveCount(ports);
     await expect(
-      cells(page, kind).locator('[data-shape-part]').first(),
+      cells(page, kind).locator(`[data-frame-node-outline] ${outline}`).first(),
     ).toBeVisible();
   }
   await expect(
@@ -612,20 +612,14 @@ test('architecture layer sorting and module ownership changes survive undo, casc
   await placeArchitectureTool(page, '模块');
   const module = cells(page, 'architecture-module');
   const moduleId = (await module.getAttribute('data-cell-id'))!;
-  const firstId = (await cells(page, 'architecture-layer')
-    .first()
-    .getAttribute('data-cell-id'))!;
+  const layers = cells(page, 'architecture-layer');
+  const firstId = (await layers.first().getAttribute('data-cell-id'))!;
   await placeArchitectureTool(page, '添加层');
-  await expect(cells(page, 'architecture-layer')).toHaveCount(2);
-  const secondId = (await cells(page, 'architecture-layer')
-    .filter({ has: page.locator('path') })
-    .evaluateAll(
-      (elements, sourceId) =>
-        elements
-          .find((element) => element.getAttribute('data-cell-id') !== sourceId)!
-          .getAttribute('data-cell-id'),
-      firstId,
-    ))!;
+  await expect(layers).toHaveCount(2);
+  const layer = layers.and(
+    page.locator(`[data-cell-id]:not([data-cell-id="${firstId}"])`),
+  );
+  const secondId = (await layer.getAttribute('data-cell-id'))!;
   await module.click();
   await expectPropertyValue(
     archPane.getByLabel('Architecture layer', { exact: true }),
@@ -654,7 +648,6 @@ test('architecture layer sorting and module ownership changes survive undo, casc
     secondId,
   );
   await archPane.getByRole('button', { name: '适配画布', exact: true }).click();
-  const layer = canvas(page).locator(`[data-cell-id="${secondId}"]`);
   await layer.click({ position: { x: 15, y: 15 } });
   await expandPropertyGroup(archPane);
   await archPane

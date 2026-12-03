@@ -105,6 +105,19 @@ export function DocumentSelectionToolbar({
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
+  const visibleSelectionAction =
+    selectionAction &&
+    (!selectionAction.proseOnly ||
+      hasOptimizableDocumentText(
+        editor.state.doc,
+        editor.state.selection.from,
+        editor.state.selection.to,
+      ))
+      ? selectionAction
+      : undefined;
+  const optionalButtonCount =
+    Number(Boolean(visibleSelectionAction)) +
+    Number(Boolean(onCommentSelection));
   const hidden = new Set<string>();
   const main = [
     ['block', 40],
@@ -125,7 +138,8 @@ export function DocumentSelectionToolbar({
       2 + Number(!hidden.has('block')) + Number(!hidden.has('align'));
     return (
       shown.reduce((total, [, width]) => total + width, 0) +
-      (shown.length - 1) * 2 +
+      optionalButtonCount * 32 +
+      (shown.length + optionalButtonCount - 1) * 2 +
       dividers * 7 +
       10
     );
@@ -742,38 +756,32 @@ export function DocumentSelectionToolbar({
           text('颜色与背景', 'Color and background'),
           Highlighter,
         )}
-        {selectionAction &&
-          (!selectionAction.proseOnly ||
-            hasOptimizableDocumentText(
-              editor.state.doc,
-              editor.state.selection.from,
-              editor.state.selection.to,
-            )) && (
-            <button
-              type="button"
-              aria-label={selectionAction.label}
-              title={selectionAction.label}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                const { doc, selection } = editor.state;
-                const { from, to } = selection;
-                const selected = doc.textBetween(from, to, '\n', '\n');
-                if (
-                  selected &&
-                  (!selectionAction.proseOnly ||
-                    hasOptimizableDocumentText(doc, from, to))
-                )
-                  selectionAction.select(selected, { from, to });
-                close();
-              }}
-            >
-              {selectionAction.icon === 'sparkles' ? (
-                <Sparkles strokeWidth={1.75} size={16} aria-hidden />
-              ) : (
-                <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
-              )}
-            </button>
-          )}
+        {visibleSelectionAction && (
+          <button
+            type="button"
+            aria-label={visibleSelectionAction.label}
+            title={visibleSelectionAction.label}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const { doc, selection } = editor.state;
+              const { from, to } = selection;
+              const selected = doc.textBetween(from, to, '\n', '\n');
+              if (
+                selected &&
+                (!visibleSelectionAction.proseOnly ||
+                  hasOptimizableDocumentText(doc, from, to))
+              )
+                visibleSelectionAction.select(selected, { from, to });
+              close();
+            }}
+          >
+            {visibleSelectionAction.icon === 'sparkles' ? (
+              <Sparkles strokeWidth={1.75} size={16} aria-hidden />
+            ) : (
+              <ArrowUpRight strokeWidth={1.75} size={16} aria-hidden />
+            )}
+          </button>
+        )}
         {onCommentSelection && (
           <button
             type="button"

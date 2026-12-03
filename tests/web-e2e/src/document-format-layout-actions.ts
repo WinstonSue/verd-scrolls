@@ -52,6 +52,7 @@ export async function exerciseDocumentFormatLayout(page: Page) {
     const more = toolbar.getByRole('button', {
       name: en ? 'More formatting' : '更多格式',
     });
+    await expect(more).toBeInViewport({ ratio: 1 });
     await more.click();
     const extra = pane.getByRole('group', {
       name: en ? 'More formatting' : '更多格式',
