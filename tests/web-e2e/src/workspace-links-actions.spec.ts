@@ -30,6 +30,17 @@ const canvas = (page: Page) =>
   pane(page).locator('svg[aria-label="Frame canvas"][data-surface="root"]');
 const cell = (page: Page, id: string) =>
   canvas(page).locator(`[data-cell-id="${id}"]`);
+async function expectLinkedCellSelected(page: Page, id: string) {
+  const target = cell(page, id);
+  await expect(target).toBeInViewport();
+  const selectionColor = await target.evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--board-selection').trim(),
+  );
+  expect(selectionColor).not.toBe('');
+  await expect(
+    target.locator('[data-interaction-stroke="selected"]'),
+  ).toHaveAttribute('stroke', selectionColor);
+}
 const fileRow = (page: Page, name: string) =>
   page.locator('.file-tree-name').filter({ hasText: name });
 const importInput = (page: Page) =>
@@ -275,10 +286,7 @@ test('an imported module link copied through the palette opens from a document a
     .evaluate((element) => element.scrollTop);
   expect(readingPosition).toBeGreaterThan(0);
   await link.click({ modifiers: ['ControlOrMeta'] });
-  await expect(cell(page, 'mod-order')).toBeInViewport();
-  await expect(
-    cell(page, 'mod-order').locator('[data-interaction-stroke="selected"]'),
-  ).toHaveAttribute('stroke', '#6366f1');
+  await expectLinkedCellSelected(page, 'mod-order');
   await page.getByTestId('navigation-return').click();
   await expect(activeTabTitle(page)).toHaveText(source.title);
   await expect
@@ -312,10 +320,7 @@ test('a link expands both collapsed Mind ancestors temporarily while export and 
   );
   await importJson(page, 'mind-links.verd-doc.json', source);
   await openDocumentLink(page, source.title);
-  await expect(cell(page, 'leaf-canvas')).toBeInViewport();
-  await expect(
-    cell(page, 'leaf-canvas').locator('[data-interaction-stroke="selected"]'),
-  ).toHaveAttribute('stroke', '#6366f1');
+  await expectLinkedCellSelected(page, 'leaf-canvas');
   await expect(cell(page, 'topic-features')).toBeVisible();
   await expect
     .poll(async () => (await persistedWorkspace(page))?.records['canvas-mind'])

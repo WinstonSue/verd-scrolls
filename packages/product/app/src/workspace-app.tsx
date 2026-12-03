@@ -4157,6 +4157,11 @@ function WorkspaceAppShell({
       handoffPending.current = false;
     }
   };
+  const optimizationAvailable =
+    !!localAgent &&
+    !readonly &&
+    !snapshot.contentLocked &&
+    !snapshot.mutationsPaused;
   const optimize = (fileId: string, scope: LocalOptimizationScope) => {
     const active = activeWorkspace.current;
     if (
@@ -4169,7 +4174,13 @@ function WorkspaceAppShell({
       return;
     const state = session.getState();
     const entry = state.documents.get(fileId) ?? state.files.get(fileId);
-    if (!entry || state.readonly || state.mutationsPaused) return;
+    if (
+      !entry ||
+      state.readonly ||
+      state.contentLocked ||
+      state.mutationsPaused
+    )
+      return;
     const selectedDocument =
       scope.kind === 'document'
         ? documentControllers.current.get(fileId)?.getDocument().content
@@ -5611,7 +5622,7 @@ function WorkspaceAppShell({
                                               page: true,
                                             }),
                                     onOptimize:
-                                      presenting || readonly || !localAgent
+                                      presenting || !optimizationAvailable
                                         ? undefined
                                         : (range) =>
                                             optimize(tab.fileId, {
@@ -5784,13 +5795,13 @@ function WorkspaceAppShell({
                                         openAgent({ fileId }, { cellIds })
                                 }
                                 onOptimizeNodes={
-                                  readonly || !localAgent
+                                  !optimizationAvailable
                                     ? undefined
                                     : (fileId, ids) =>
                                         optimize(fileId, { kind: 'nodes', ids })
                                 }
                                 onOptimizeLayout={
-                                  readonly || !localAgent
+                                  !optimizationAvailable
                                     ? undefined
                                     : (fileId, selection) =>
                                         optimize(fileId, {

@@ -561,6 +561,7 @@ test.describe('local Codex', () => {
       await menu.getByTestId('document-block-ai-optimize').click();
     };
     const dialog = page.getByTestId('workspace-ai-optimization');
+    const editLock = page.getByTestId('workspace-edit-lock');
     const pidFile = path.join(
       localService.workspace,
       '.verdscrolls/codex-fixture.pid',
@@ -569,8 +570,14 @@ test.describe('local Codex', () => {
     await expect
       .poll(() => fs.readFile(pidFile, 'utf8').catch(() => ''))
       .toMatch(/^\d+$/);
+    await expect(editLock).toBeVisible();
     await dialog.getByRole('button', { name: '取消任务', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(editLock).toHaveCount(0);
+    await expect(active.locator('.tiptap').first()).toHaveAttribute(
+      'contenteditable',
+      'true',
+    );
     await fs.rm(pidFile);
     await optimize();
     await expect
