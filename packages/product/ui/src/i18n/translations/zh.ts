@@ -72,7 +72,7 @@ const zhTranslations: Translations = {
     '拖动时吸附到对象边缘和中心；按住 Alt 临时关闭。',
 
   // Toolbar items
-  'toolbar.hand': '手形工具 — H',
+  'toolbar.hand': '手型 — H',
   'toolbar.selection': '选择 — V',
   'toolbar.mind': '思维导图',
   'toolbar.architecture': '架构图',

@@ -387,10 +387,12 @@ export function ProductQuickFiles({
   actions,
   locale,
   visible = true,
+  onPartialOpenError,
 }: {
   actions: QuickFilesHost;
   locale: Locale;
   visible?: boolean;
+  onPartialOpenError(message: string): void;
 }) {
   const zh = locale === 'zh';
   const [directory, setDirectory] = useState('');
@@ -399,6 +401,10 @@ export function ProductQuickFiles({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [selectedPaths, setSelectedPaths] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const selectionAnchor = useRef<string | undefined>(undefined);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [rename, setRename] = useState<{
     ref: IndependentFileRef;
@@ -416,6 +422,15 @@ export function ProductQuickFiles({
         if (sequence !== loadSequence.current) return;
         setEntries(next);
         setRecent(history);
+        setSelectedPaths((paths) => {
+          if (!paths.size) return paths;
+          const remaining = next
+            .filter(isSelectableQuickFile)
+            .filter((entry) => paths.has(entry.path));
+          return remaining.length === paths.size
+            ? paths
+            : new Set(remaining.map((entry) => entry.path));
+        });
       } catch (cause) {
         if (sequence !== loadSequence.current) return;
         setEntries([]);
@@ -453,6 +468,72 @@ export function ProductQuickFiles({
       setBusy(false);
     }
   };
+  const selectableFiles = entries.filter(isSelectableQuickFile);
+  const selectedFiles = selectableFiles.filter((entry) =>
+    selectedPaths.has(entry.path),
+  );
+  const clearSelection = () => {
+    selectionAnchor.current = undefined;
+    setSelectedPaths(new Set());
+  };
+  const changeDirectory = (location: string) => {
+    if (location === directory) return;
+    clearSelection();
+    setError('');
+    setLoading(true);
+    setDirectory(location);
+  };
+  const selectFile = (path: string, range: boolean) => {
+    if (range) {
+      const start = selectableFiles.findIndex(
+        (entry) => entry.path === selectionAnchor.current,
+      );
+      const end = selectableFiles.findIndex((entry) => entry.path === path);
+      const anchor = start < 0 ? end : start;
+      setSelectedPaths(
+        new Set(
+          selectableFiles
+            .slice(Math.min(anchor, end), Math.max(anchor, end) + 1)
+            .map((entry) => entry.path),
+        ),
+      );
+      if (start < 0) selectionAnchor.current = path;
+      return;
+    }
+    selectionAnchor.current = path;
+    setSelectedPaths((paths) => {
+      const next = new Set(paths);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  };
+  const openFiles = (files: QuickFileEntry[]) =>
+    void run(async () => {
+      const opened = new Set<string>();
+      const failures: string[] = [];
+      for (const entry of files) {
+        try {
+          await actions.openFile({ kind: 'directory-entry', path: entry.path });
+          opened.add(entry.path);
+        } catch (cause) {
+          failures.push(
+            files.length === 1
+              ? String(cause)
+              : `${workspaceFileDisplayName(entry.name)} — ${String(cause)}`,
+          );
+        }
+      }
+      setSelectedPaths((paths) => {
+        if (!paths.size || !opened.size) return paths;
+        return new Set([...paths].filter((path) => !opened.has(path)));
+      });
+      if (failures.length) {
+        await load(directory);
+        const message = failures.join('\n');
+        setError(message);
+        if (opened.size) onPartialOpenError(message);
+      }
+    });
   const rowActions = (
     ref: IndependentFileRef,
     name: string,
@@ -500,7 +581,7 @@ export function ProductQuickFiles({
   const create = (kind: QuickFileKind) =>
     void run(async () => {
       await actions.createQuickFile(kind);
-      setDirectory('');
+      changeDirectory('');
       await load('');
     });
   return (
@@ -558,17 +639,44 @@ export function ProductQuickFiles({
         <div className="product-page__actions">
           <WorkspaceButton
             intent="ghost"
-            onClick={() => {
-              setError('');
-              setDirectory(directory.split('/').slice(0, -1).join('/'));
-            }}
+            disabled={busy}
+            onClick={() =>
+              changeDirectory(directory.split('/').slice(0, -1).join('/'))
+            }
           >
             {zh ? '上一级' : 'Up one level'}
           </WorkspaceButton>
           <span>{directory}</span>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {selectedFiles.length > 0 && (
+        <div className="product-page__actions product-quick-file-selection">
+          <span role="status">
+            {zh
+              ? `已选择 ${selectedFiles.length} 个文件`
+              : `Selected: ${selectedFiles.length}`}
+          </span>
+          <WorkspaceButton
+            intent="primary"
+            disabled={busy || loading}
+            onClick={() => openFiles(selectedFiles)}
+          >
+            {zh ? '打开所选文件' : 'Open selected files'}
+          </WorkspaceButton>
+          <WorkspaceButton
+            intent="ghost"
+            disabled={busy}
+            onClick={clearSelection}
+          >
+            {zh ? '清除选择' : 'Clear selection'}
+          </WorkspaceButton>
+        </div>
+      )}
+      {error && (
+        <p className="product-quick-file-error" role="alert">
+          {error}
+        </p>
+      )}
       {loading && (
         <p role="status">{zh ? '正在读取文件…' : 'Reading files…'}</p>
       )}
@@ -580,6 +688,10 @@ export function ProductQuickFiles({
         aria-busy={loading}
       >
         {entries.map((entry) => {
+          const selectable = isSelectableQuickFile(entry);
+          const title = selectable
+            ? workspaceFileDisplayName(entry.name)
+            : entry.name;
           const Icon =
             entry.kind === 'directory'
               ? FolderOpen
@@ -590,6 +702,21 @@ export function ProductQuickFiles({
                 );
           return (
             <li key={entry.path}>
+              {selectable && (
+                <input
+                  type="checkbox"
+                  aria-label={zh ? `选择 ${title}` : `Select ${title}`}
+                  checked={selectedPaths.has(entry.path)}
+                  disabled={busy || loading}
+                  onChange={(event) =>
+                    selectFile(
+                      entry.path,
+                      event.nativeEvent instanceof MouseEvent &&
+                        event.nativeEvent.shiftKey,
+                    )
+                  }
+                />
+              )}
               {entry.kind === 'other' ? (
                 <span>
                   <File size={16} aria-hidden /> {entry.name}
@@ -599,32 +726,18 @@ export function ProductQuickFiles({
                   type="button"
                   className="vm-btn product-quick-file-open"
                   disabled={busy || loading}
-                  onClick={() => {
-                    setError('');
-                    if (entry.kind === 'directory') setDirectory(entry.path);
-                    else
-                      void run(async () => {
-                        try {
-                          await actions.openFile({
-                            kind: 'directory-entry',
-                            path: entry.path,
-                          });
-                        } catch (cause) {
-                          await load(directory);
-                          throw cause;
-                        }
-                      });
+                  onClick={(event) => {
+                    if (entry.kind === 'directory') changeDirectory(entry.path);
+                    else if (event.shiftKey || event.metaKey || event.ctrlKey)
+                      selectFile(entry.path, event.shiftKey);
+                    else openFiles([entry]);
                   }}
                 >
                   <Icon size={16} aria-hidden />
-                  <span>
-                    {entry.kind === 'directory'
-                      ? entry.name
-                      : workspaceFileDisplayName(entry.name)}
-                  </span>
+                  <span>{title}</span>
                 </button>
               )}
-              {(entry.kind === 'document' || entry.kind === 'canvas') &&
+              {selectable &&
                 rowActions(
                   { kind: 'directory-entry', path: entry.path },
                   entry.name,
@@ -680,4 +793,8 @@ export function ProductQuickFiles({
       )}
     </section>
   );
+}
+
+function isSelectableQuickFile(entry: QuickFileEntry) {
+  return entry.kind === 'document' || entry.kind === 'canvas';
 }

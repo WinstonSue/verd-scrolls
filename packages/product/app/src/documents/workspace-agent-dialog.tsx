@@ -77,7 +77,7 @@ export function knownAgentError(locale: Locale, message: string) {
       'An Agent is editing the workspace. Continue reading or take over editing.',
     ],
     COMMENT_SCOPE_VIOLATION: [
-      '建议超出了所选注释的处理范围，请重新生成。',
+      '建议超出了所选评论的处理范围，请重新生成。',
       'The proposal exceeded the selected comments. Generate it again.',
     ],
     AGENT_TOOLS_REQUIRED: [

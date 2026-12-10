@@ -168,10 +168,10 @@ export function FrameActionsPopover({
                 id: 'comment',
                 label: sourceFileId
                   ? language === 'zh'
-                    ? '注释引用外壳'
+                    ? '评论引用外壳'
                     : 'Comment on reference'
                   : language === 'zh'
-                    ? '添加注释'
+                    ? '添加评论'
                     : 'Add comment',
                 icon: MessageSquare,
                 group: 'objects',
@@ -185,7 +185,7 @@ export function FrameActionsPopover({
                       id: 'comment-source',
                       label:
                         language === 'zh'
-                          ? '注释源文件'
+                          ? '评论源文件'
                           : 'Comment on source file',
                       icon: MessageSquare,
                       group: 'objects',

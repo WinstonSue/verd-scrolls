@@ -13,7 +13,10 @@ import { createDocumentHeadingSlugger } from '@sue/board-react-text';
 import { createWorkspaceLink, type BoardTextNode } from '@sue/board-common';
 import { normalizeWorkspacePath } from '@sue/verd-board-workspace';
 import { isSkillDocumentPath } from '@sue/verd-board-workspace';
-import type { DocumentFileV1, WorkspaceFile } from '@sue/verd-board-workspace';
+import type {
+  DocumentFileV1,
+  WorkspaceFile,
+} from '@sue/verd-board-workspace';
 import { workspaceFileId, isWorkspaceFile } from '@sue/verd-board-workspace';
 const MAX = 256 * 1024 * 1024;
 const decodePath = (value: string) => {

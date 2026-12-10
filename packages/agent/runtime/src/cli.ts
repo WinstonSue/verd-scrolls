@@ -408,6 +408,7 @@ export async function runCli(
               file.format === 'verd-document' ? file.title : file.frame.name,
             ...(file.comments?.length
               ? {
+                  commentCount: file.comments.length,
                   openCommentCount: file.comments.filter(
                     (thread) => thread.status === 'open',
                   ).length,

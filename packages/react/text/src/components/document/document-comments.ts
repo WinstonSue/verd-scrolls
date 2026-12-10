@@ -17,12 +17,14 @@ import {
 
 interface CommentState {
   comments: readonly CommentThread[];
+  activeId?: string;
   ranges: ReadonlyMap<string, { from: number; to: number }>;
 }
 
 export const documentCommentsKey = new PluginKey<CommentState>(
   'document-comments',
 );
+export const activeDocumentComment = 'verd-active-document-comment';
 export const syncDocumentComments = 'verd-document-comments-sync';
 
 /** Replacements own their new text; map boundaries alone cannot prove an old target survived. */
@@ -118,6 +120,10 @@ export const DocumentComments = Extension.create<{
           apply(tr, previous, old) {
             const sync = tr.getMeta(syncDocumentComments) as
               readonly CommentThread[] | undefined;
+            const active = tr.getMeta(activeDocumentComment) as
+              string | null | undefined;
+            const activeId =
+              active === undefined ? previous.activeId : (active ?? undefined);
             if (sync !== undefined) {
               const ranges = new Map<string, { from: number; to: number }>();
               for (const thread of sync) {
@@ -128,9 +134,12 @@ export const DocumentComments = Extension.create<{
                 );
                 if (range) ranges.set(thread.id, range);
               }
-              return { comments: sync, ranges };
+              return { comments: sync, ranges, activeId };
             }
-            if (!tr.docChanged) return previous;
+            if (!tr.docChanged)
+              return active === undefined
+                ? previous
+                : { ...previous, activeId };
             const order = tr.getMeta(blockOrderMapping) as
               BlockOrderMapping | undefined;
             const ranges = new Map<string, { from: number; to: number }>();
@@ -170,15 +179,14 @@ export const DocumentComments = Extension.create<{
                     : { ...anchor, state: 'detached' },
               };
             });
-            return { comments, ranges };
+            return { comments, ranges, activeId };
           },
         },
         props: {
           decorations(state) {
             const marks: Decoration[] = [];
             for (const thread of documentCommentsForState(state)) {
-              if (thread.status !== 'open' || thread.anchor.kind !== 'text')
-                continue;
+              if (thread.anchor.kind !== 'text') continue;
               const range = resolveTextCommentAnchorFromNode(
                 state.doc,
                 thread.anchor,
@@ -186,7 +194,11 @@ export const DocumentComments = Extension.create<{
               if (range)
                 marks.push(
                   Decoration.inline(range.from, range.to, {
-                    class: 'document-comment-range',
+                    class:
+                      documentCommentsKey.getState(state)?.activeId ===
+                      thread.id
+                        ? 'document-comment-range is-active'
+                        : 'document-comment-range',
                     'data-comment-id': thread.id,
                   }),
                 );

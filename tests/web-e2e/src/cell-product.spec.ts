@@ -1330,6 +1330,13 @@ test('swimlane title, direction and lane count persist as native grid data', asy
   await createAt(page, '泳道', 60, 100);
   const lane = cells(page, 'swimlane');
   await lane.locator('[data-table-entry]').first().click();
+  const toolbarBox = (await lane
+    .getByRole('toolbar', { name: 'Table controls' })
+    .boundingBox())!;
+  const moveBox = (await lane
+    .locator('[data-table-move="true"]')
+    .boundingBox())!;
+  expect(toolbarBox.y + toolbarBox.height).toBeLessThan(moveBox.y);
   await lane.getByLabel('Swimlane title', { exact: true }).check();
   await lane.getByLabel('Lane count').fill('4');
   await expect(lane.locator('[data-table-entry]')).toHaveCount(9);
@@ -2685,7 +2692,7 @@ test('workflow ports reject DAG cycles and cross-graph links, while process cycl
       .getByRole('button', { name: '删除', exact: true }),
   ).toBeDisabled();
   await expect(start).toHaveCount(1);
-  await page.getByRole('button', { name: '添加流程图', exact: true }).click();
+  await page.getByRole('button', { name: '流程起点', exact: true }).click();
   const other = cells(page, 'workflow-start').nth(1);
   await expect(await nodePort(other, 'top')).toHaveAttribute(
     'data-port-state',
@@ -2742,7 +2749,7 @@ test('architecture dependencies route across layers, reject self-links and retai
     .first()
     .getAttribute('data-cell-id'))!;
   const first = cell(page, firstId);
-  await placeArchitectureTool(page, '添加层');
+  await placeArchitectureTool(page, '层');
   await placeArchitectureTool(page, '模块');
   const secondId = (await cells(page, 'architecture-module')
     .nth(1)

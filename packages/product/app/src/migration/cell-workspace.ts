@@ -60,7 +60,9 @@ const nativeTableData = (
 ): import('@sue/board-draw').TableCellData => {
   const data = clone(
     source,
-  ) as unknown as import('@sue/board-draw').TableCellData & { shape?: string };
+  ) as unknown as import('@sue/board-draw').TableCellData & {
+    shape?: string;
+  };
   const swimlane = kind === 'swimlane';
   const horizontal = data.direction
     ? data.direction === 'horizontal'

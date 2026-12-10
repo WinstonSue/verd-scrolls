@@ -117,7 +117,6 @@ export function FrameAppMenu({
         label={t('general.more')}
         icon={MoreHorizontal}
         testId={testId}
-        hasPopup
         tooltipDisabled={open}
         onClick={() => {}}
         buttonRef={(node) => {

@@ -81,7 +81,9 @@ export const addWorkflowTask = (
   const frame = Object.values(store.cells).find(
     (cell) =>
       cell.cellType === 'frame' &&
-      (cell as import('@sue/board-core').FrameCell).children.includes(startId),
+      (cell as import('@sue/board-core').FrameCell).children.includes(
+        startId,
+      ),
   );
   if (!frame) throw new Error('Missing workflow frame');
   return [

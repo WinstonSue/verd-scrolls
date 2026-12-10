@@ -2,9 +2,11 @@
 const fields: Record<string, { required: string[]; optional?: string[] }> = {
   'comment.create': {
     required: ['fileId', 'anchor', 'body'],
-    optional: ['id'],
+    optional: ['id', 'kind'],
   },
   'comment.reply': { required: ['fileId', 'commentId', 'body'] },
+  'comment.setKind': { required: ['fileId', 'commentId', 'kind'] },
+  'comment.setAnchor': { required: ['fileId', 'commentId', 'anchor'] },
   'comment.setStatus': { required: ['fileId', 'commentId', 'status'] },
   'pattern.instantiate': {
     required: ['patternId'],
@@ -206,6 +208,8 @@ const property = (field: string, operation: string): ValueSchema => {
     action: ['insert', 'remove', 'resize'],
     status: ['open', 'resolved'],
   };
+  if (field === 'kind' && operation.startsWith('comment.'))
+    return { type: 'string', enum: ['comment', 'todo'] };
   if (field === 'kind' && operation === 'file.create')
     return {
       type: 'string',

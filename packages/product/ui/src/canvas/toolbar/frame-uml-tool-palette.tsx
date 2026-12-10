@@ -28,6 +28,7 @@ export function FrameUmlToolPalette({
   frameId,
   language,
   labelFor,
+  toolLabelFor,
   titleFor,
   stateFor,
   executeAction,
@@ -36,10 +37,12 @@ export function FrameUmlToolPalette({
   frameId: string;
   language: 'zh' | 'en';
   labelFor(id: string): string;
+  toolLabelFor?(id: string): string;
   titleFor(id: string): string;
   stateFor(id: string, args?: unknown): ActionState;
   executeAction(id: string, args?: unknown): Promise<ActionResult>;
 }) {
+  const railLabelFor = toolLabelFor ?? labelFor;
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const [branch, setBranch] = useState('');
@@ -84,7 +87,7 @@ export function FrameUmlToolPalette({
     return state.visible ? (
       <FrameIconButton
         key={id}
-        label={labelFor(id)}
+        label={railLabelFor(id)}
         title={
           state.reason ? `${titleFor(id)} — ${state.reason}` : titleFor(id)
         }
@@ -117,17 +120,19 @@ export function FrameUmlToolPalette({
         ? zh
           ? '组合片段'
           : 'Combined fragment'
-        : labelFor(id);
+        : railLabelFor(id);
     return (
       <FrameToolPopover
         key={kind}
         label={label}
         title={
-          state.reason
-            ? `${label} — ${state.reason}`
-            : kind === 'fragment'
-              ? label
-              : titleFor(id)
+          state.enabled
+            ? label
+            : state.reason
+              ? `${label} — ${state.reason}`
+              : kind === 'fragment'
+                ? label
+                : titleFor(id)
         }
         icon={icon}
         actionId={kind === 'fragment' ? 'uml.fragments' : id}

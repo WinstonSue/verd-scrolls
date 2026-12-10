@@ -4,7 +4,10 @@ import {
   type NodeCell,
 } from '@sue/board-core';
 import { MindKind } from '@sue/board-mind';
-import type { FrameCanvasController, FrameCanvasProps } from '@sue/board-react';
+import type {
+  FrameCanvasController,
+  FrameCanvasProps,
+} from '@sue/board-react';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

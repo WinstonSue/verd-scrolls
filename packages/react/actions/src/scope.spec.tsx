@@ -1,7 +1,10 @@
 import { act, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createActionRegistry, type ActionDefinition } from '@sue/board-common';
+import {
+  createActionRegistry,
+  type ActionDefinition,
+} from '@sue/board-common';
 import { ActionScope, useActionState, type ActionScopeValue } from './scope';
 import { formatActionShortcut, matchesActionShortcut } from './shortcuts';
 (

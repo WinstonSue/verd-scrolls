@@ -3,7 +3,10 @@ import {
   createBlockText,
   createInlineText,
   deriveBoardTextPlainText,
+  isCommentAnchor,
   isCommentThreads,
+  withCommentAnchor,
+  type CommentAnchor,
   type CommentThread,
 } from '@sue/board-common';
 import {
@@ -38,11 +41,32 @@ import {
   remapWorkspaceFiles,
   workspaceFileClosure,
   workspaceFileId,
+  type WorkspaceFile,
 } from '@sue/verd-board-workspace';
 import type { AuthoringEntry, AuthoringOperation } from './types';
 
 const registry = () => createWorkspaceCellRegistry();
 const clone = <T>(value: T): T => structuredClone(value);
+function validateCommentTarget(file: WorkspaceFile, anchor: CommentAnchor) {
+  if (!isCommentAnchor(anchor)) throw new Error('Invalid comment anchor');
+  if (anchor.kind === 'cells') {
+    if (file.format !== 'verd-frame')
+      throw new Error('Comment cells are unavailable');
+    if (
+      anchor.cellIds.some(
+        (id) => id !== file.frame.id && !Object.hasOwn(file.cells, id),
+      )
+    )
+      throw new Error('Comment cells are unavailable');
+  }
+  if (
+    anchor.kind === 'text' &&
+    (file.format !== 'verd-document' ||
+      !resolveTextCommentAnchor(file.text.content, anchor))
+  )
+    throw new Error('Comment text is unavailable');
+}
+
 export function runOperations(
   input: AuthoringEntry[],
   operations: AuthoringOperation[],
@@ -138,6 +162,7 @@ export function runOperations(
       const thread: CommentThread = {
         id,
         anchor: clone(op.anchor),
+        ...(op.kind === undefined ? {} : { kind: op.kind }),
         status: 'open',
         messages: [
           {
@@ -149,33 +174,26 @@ export function runOperations(
         ],
       };
       if (!isCommentThreads([thread])) throw new Error('Invalid comment');
-      if (
-        thread.anchor.kind === 'cells' &&
-        (e.file.format !== 'verd-frame' ||
-          thread.anchor.cellIds.some(
-            (cellId) =>
-              e.file.format !== 'verd-frame' ||
-              (cellId !== e.file.frame.id &&
-                !Object.hasOwn(e.file.cells, cellId)),
-          ))
-      )
-        throw new Error('Comment cells are unavailable');
-      if (
-        thread.anchor.kind === 'text' &&
-        (e.file.format !== 'verd-document' ||
-          !resolveTextCommentAnchor(e.file.text.content, thread.anchor))
-      )
-        throw new Error('Comment text is unavailable');
+      validateCommentTarget(e.file, thread.anchor);
       e.file.comments = [...(e.file.comments ?? []), thread];
       continue;
     }
-    if (op.type === 'comment.reply' || op.type === 'comment.setStatus') {
+    if (
+      op.type === 'comment.reply' ||
+      op.type === 'comment.setStatus' ||
+      op.type === 'comment.setKind' ||
+      op.type === 'comment.setAnchor'
+    ) {
       const thread = e.file.comments?.find(
         (comment) => comment.id === op.commentId,
       );
       if (!thread) throw new Error('Unknown comment: ' + op.commentId);
       if (op.type === 'comment.setStatus') thread.status = op.status;
-      else {
+      else if (op.type === 'comment.setKind') thread.kind = op.kind;
+      else if (op.type === 'comment.setAnchor') {
+        validateCommentTarget(e.file, op.anchor);
+        Object.assign(thread, withCommentAnchor(thread, op.anchor));
+      } else {
         if (!op.body.trim()) throw new Error('Comment body must not be empty');
         thread.messages.push({
           id: makeId(),

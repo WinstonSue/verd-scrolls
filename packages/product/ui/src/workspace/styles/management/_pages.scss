@@ -139,7 +139,10 @@
   font-size: var(--vm-text-xs);
   color: var(--vm-foreground-secondary);
 }
-.workspace-content[data-management-view='all'] {
+.workspace-content:is(
+  [data-management-view='all'],
+  [data-management-view='comments']
+) {
   > .workspace-panes,
   > .chart-library,
   > .workspace-empty,

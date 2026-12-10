@@ -30,7 +30,7 @@ import {
   Check,
   ChevronDown,
   Code,
-  EllipsisVertical,
+  Ellipsis,
   Eraser,
   Highlighter,
   Italic,
@@ -785,8 +785,8 @@ export function DocumentSelectionToolbar({
         {onCommentSelection && (
           <button
             type="button"
-            aria-label={text('添加注释', 'Add comment')}
-            title={text('添加注释', 'Add comment')}
+            aria-label={text('添加评论', 'Add comment')}
+            title={text('添加评论', 'Add comment')}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const anchor = controller.captureCommentAnchor();
@@ -806,12 +806,7 @@ export function DocumentSelectionToolbar({
           </button>
         )}
         {divider}
-        {dropdown(
-          'more',
-          text('更多格式', 'More formatting'),
-          EllipsisVertical,
-          false,
-        )}
+        {dropdown('more', text('更多格式', 'More formatting'), Ellipsis, false)}
       </div>
       {activePanel && (
         <div

@@ -8,6 +8,7 @@ import {
   resolveTextCommentAnchorFromNode,
 } from '../../comment-anchors';
 import {
+  activeDocumentComment,
   documentCommentsForState,
   syncDocumentComments,
 } from './document-comments';
@@ -61,6 +62,30 @@ const current = (editor: Editor) =>
   documentCommentsForState(editor.state)[0].anchor as TextCommentAnchor;
 
 describe('comment transaction mapping', () => {
+  it('keeps a completed todo visible and highlights its exact range when activated', () => {
+    const editor = makeEditor();
+    const [thread] = documentCommentsForState(editor.state);
+    editor.view.dispatch(
+      editor.state.tr
+        .setMeta(syncDocumentComments, [
+          { ...thread, kind: 'todo', status: 'resolved' },
+        ])
+        .setMeta(activeDocumentComment, thread.id),
+    );
+    expect(
+      editor.view.dom.querySelector('.document-comment-range.is-active')
+        ?.textContent,
+    ).toBe('bcd');
+    editor.view.dispatch(editor.state.tr.setMeta(activeDocumentComment, null));
+    const mark = editor.view.dom.querySelector('.document-comment-range');
+    expect(mark?.getAttribute('data-comment-id')).toBe(thread.id);
+    expect(mark?.classList.contains('is-active')).toBe(false);
+    expect(documentCommentsForState(editor.state)[0]).toMatchObject({
+      kind: 'todo',
+      status: 'resolved',
+    });
+  });
+
   it('detaches an entirely replaced range instead of attaching the replacement text', () => {
     const editor = makeEditor();
     editor.view.dispatch(editor.state.tr.insertText('Replacement', 2, 5));

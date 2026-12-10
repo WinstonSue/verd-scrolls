@@ -1,6 +1,7 @@
 import { Bot, ClipboardPaste, MessageSquare } from 'lucide-react';
 import {
   CommentsPanel,
+  type CommentActivation,
   type CommentSurfaceProps,
 } from '../shared/comments-panel';
 import type { CommentAnchor } from '@sue/board-common';
@@ -86,7 +87,10 @@ import {
   type DocumentHistoryAdapter,
   type DocumentSelection,
 } from '@sue/board-react-text';
-import type { BoardTextDocument, WorkspaceFileTarget } from '@sue/board-common';
+import type {
+  BoardTextDocument,
+  WorkspaceFileTarget,
+} from '@sue/board-common';
 import './document-page.scss';
 import {
   WorkspaceLinkEditor,
@@ -418,9 +422,13 @@ function DocumentPageContent({
 }: DocumentPageProps) {
   const t = labels[locale];
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentAnchor, setCommentAnchor] = useState<CommentAnchor>({
-    kind: 'file',
-  });
+  const [composeComment, setComposeComment] = useState<{
+    anchor: CommentAnchor;
+  }>();
+  const [commentActivation, setCommentActivation] =
+    useState<CommentActivation>();
+  const [activeCommentId, setActiveCommentId] = useState<string>();
+  const commentThreads = commentSurface?.threads;
   const handledCommentRequest = useRef<string | undefined>(undefined);
   const commentRequest = commentSurface?.request;
   const acknowledgeCommentRequest = commentSurface?.onRequestHandled;
@@ -449,14 +457,27 @@ function DocumentPageContent({
   useEffect(() => {
     if (!commentRequest || handledCommentRequest.current === commentRequest.id)
       return;
-    if (commentRequest.anchor.kind === 'text' && !controller) return;
+    const anchor =
+      'anchor' in commentRequest
+        ? commentRequest.anchor
+        : commentThreads?.find(({ id }) => id === commentRequest.threadId)
+            ?.anchor;
+    if (anchor?.kind === 'text' && !controller) return;
     handledCommentRequest.current = commentRequest.id;
-    if (commentRequest.anchor.kind === 'text')
-      controller?.revealComment(commentRequest.anchor);
-    setCommentAnchor(commentRequest.anchor);
+    if (anchor?.kind === 'text') controller?.revealComment(anchor);
+    if ('threadId' in commentRequest)
+      setCommentActivation({ threadIds: [commentRequest.threadId] });
+    else setComposeComment({ anchor: commentRequest.anchor });
     setCommentsOpen(true);
     acknowledgeCommentRequest?.(commentRequest.id);
-  }, [commentRequest, acknowledgeCommentRequest, controller]);
+  }, [commentRequest, acknowledgeCommentRequest, controller, commentThreads]);
+  const captureCommentTarget = (): CommentAnchor | null => {
+    if (!controller) return null;
+    const selection = controller.getSelection();
+    return selection && !selection.collapsed
+      ? controller.captureCommentAnchor()
+      : { kind: 'file' };
+  };
   const bodyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const tocListRef = useRef<HTMLDivElement>(null);
@@ -1311,17 +1332,10 @@ function DocumentPageContent({
                   {commentSurface && (
                     <IconButton
                       icon={MessageSquare}
-                      aria-label={locale === 'zh' ? '注释' : 'Comments'}
+                      aria-label={locale === 'zh' ? '评论' : 'Comments'}
                       data-testid="document-comments-toggle"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        setCommentAnchor(
-                          controller?.captureCommentAnchor() ?? {
-                            kind: 'file',
-                          },
-                        );
-                        setCommentsOpen((open) => !open);
-                      }}
+                      onClick={() => setCommentsOpen((open) => !open)}
                     />
                   )}
                   {onPresent && (
@@ -1390,11 +1404,20 @@ function DocumentPageContent({
               aria-label={title || t.untitled}
             >
               <DocumentEditor
-                comments={commentSurface?.threads}
+                comments={commentThreads}
+                activeCommentId={commentsOpen ? activeCommentId : undefined}
+                onCommentActivate={
+                  commentSurface
+                    ? (threadIds) => {
+                        setCommentActivation({ threadIds });
+                        setCommentsOpen(true);
+                      }
+                    : undefined
+                }
                 onCommentSelection={
                   commentSurface && !readonly
                     ? (anchor) => {
-                        setCommentAnchor(anchor);
+                        setComposeComment({ anchor });
                         setCommentsOpen(true);
                       }
                     : undefined
@@ -1445,8 +1468,7 @@ function DocumentPageContent({
               <CommentsPanel
                 surface={{
                   ...commentSurface,
-                  captureAnchor: () =>
-                    controller?.captureCommentAnchor() ?? null,
+                  captureAnchor: captureCommentTarget,
                   reveal: (thread) => {
                     if (thread.anchor.kind === 'text')
                       controller?.revealComment(thread.anchor);
@@ -1455,7 +1477,10 @@ function DocumentPageContent({
                 locale={locale}
                 readonly={readonly}
                 open={commentsOpen}
-                anchor={commentAnchor}
+                compose={composeComment}
+                activation={commentActivation}
+                activeId={activeCommentId}
+                onActivate={setActiveCommentId}
                 onClose={() => setCommentsOpen(false)}
               />
             )}

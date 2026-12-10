@@ -539,3 +539,58 @@ it('resolves lane-backed node paint against the actual container while retaining
   expect(visual().fill).not.toBe(first.fill);
   expect(theme.canvas).toBe('#f4d35e');
 });
+
+it('renders a styled swimlane toolbar cleanly above the drag bar without pointer interception outside the bar', async () => {
+  const frame = createFrameCell('frame');
+  const lane = createSwimlaneCell('lane', [[40, 120]], 'horizontal', true, 3);
+  const store = createCellStore(frame);
+  store.cells[lane.id] = lane;
+  frame.children.push(lane.id);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const ref = createRef<FrameCanvasController>();
+  document.body.append(container);
+  try {
+    await act(async () =>
+      root.render(
+        <FrameCanvas
+          ref={ref}
+          value={{ store }}
+          pluginSet={createFramePluginSet([createDrawUIPlugin()])}
+          appearance="dark"
+          onChange={vi.fn()}
+          autoFit={false}
+        />,
+      ),
+    );
+    await act(async () => {
+      ref.current?.runtime.select({ focus: [frame.id], ids: [lane.id] });
+    });
+    const toolbar = container.querySelector<HTMLElement>(
+      '[role="toolbar"][aria-label="Table controls"]',
+    );
+    const foreign = toolbar?.closest('foreignObject');
+    const moveBar = container.querySelector<SVGRectElement>(
+      '[data-table-move="true"]',
+    );
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.classList.contains('frame-table-toolbar')).toBe(true);
+    expect(foreign?.getAttribute('data-frame-export-exclude')).toBe('');
+    expect(foreign?.style.pointerEvents).toBe('none');
+    expect(
+      Number(foreign?.getAttribute('y')) +
+        Number(foreign?.getAttribute('height')),
+    ).toBeLessThan(Number(moveBar?.getAttribute('y')));
+    expect(toolbar?.querySelector('[aria-label="Cell fill"]')).not.toBeNull();
+    expect(
+      toolbar?.querySelector('[aria-label="Swimlane direction"]'),
+    ).not.toBeNull();
+    expect(
+      toolbar?.querySelector('[aria-label="Swimlane title"]'),
+    ).not.toBeNull();
+    expect(toolbar?.querySelector('[aria-label="Lane count"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});

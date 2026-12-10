@@ -241,7 +241,7 @@ export async function exerciseArchitectureCards(
     toolbar.getByRole('button', { name: '判断', exact: true }),
   ).toHaveCount(0);
   const layerTool = toolbar.getByRole('button', {
-    name: '添加层',
+    name: '层',
     exact: true,
   });
   await layerTool.click();
@@ -346,7 +346,7 @@ export async function placeArchitectureTool(
   layerIndex = 0,
 ) {
   await page.getByRole('button', { name: label, exact: true }).click();
-  if (label === '添加层') {
+  if (label === '层' || label === '添加层') {
     const bounds = (await canvas(page).boundingBox())!;
     await page.mouse.click(
       bounds.x + bounds.width * 0.65,

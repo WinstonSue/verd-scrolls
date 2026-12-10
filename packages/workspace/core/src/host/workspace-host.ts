@@ -75,7 +75,7 @@ export interface WorkspaceTabGroupState {
 }
 
 export interface WorkspaceSessionState {
-  activeView?: 'home' | 'all' | 'search' | 'library' | 'file';
+  activeView?: 'home' | 'all' | 'search' | 'library' | 'comments' | 'file';
   /** Current group projection, retained for hosts predating tab groups. */
   tabs: WorkspaceTabRef[];
   activeTabId: CellId | null;
@@ -116,9 +116,14 @@ export const normalizeWorkspaceSessionState = (
   const tabs = readTabs(candidate.tabs);
   if (!tabs) return null;
   const state: WorkspaceSessionState = {
-    activeView: ['home', 'all', 'search', 'library', 'file'].includes(
-      String(candidate.activeView),
-    )
+    activeView: [
+      'home',
+      'all',
+      'search',
+      'library',
+      'comments',
+      'file',
+    ].includes(String(candidate.activeView))
       ? candidate.activeView
       : undefined,
     tabs,

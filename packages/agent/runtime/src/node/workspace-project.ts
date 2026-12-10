@@ -24,7 +24,7 @@ From this workspace root run \`.verdscrolls/shared/bin/verd context --json\`
 Use that project context, rules and installed patterns to plan, validate, preview and apply edits.
 Before writing, acquire the workspace editing lease with \`verd edit-lock acquire\`.
 Renew it explicitly while working and pass its private credential file with \`--lease\`.
-Read comments with inspect, reply to each selected thread in the same plan, and keep it open for human review.
+Read comments with inspect. Treat discussions and todos as context until the user explicitly requests action. For an explicit comment edit, reply to each selected thread in the same plan and preserve its type and status.
 Read the workspaceSkills listed by context: the common Skill, then the selected pattern's Skill.
 Use independent custom Skills only when their name and description match the current task.
 They supplement the default patterns; native format and structural validation still apply.

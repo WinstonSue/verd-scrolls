@@ -1,5 +1,9 @@
 import { useId, useState } from 'react';
-import { VmDialog, WorkspaceButton, WorkspaceInput } from '@sue/verd-board-ui';
+import {
+  VmDialog,
+  WorkspaceButton,
+  WorkspaceInput,
+} from '@sue/verd-board-ui';
 import { splitIndependentFileName } from './independent-file-name';
 
 export function IndependentFileRenameDialog({

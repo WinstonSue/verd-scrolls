@@ -222,8 +222,8 @@ it.each(['canvas', 'document'] as const)(
     const source = test.menu.querySelector<HTMLButtonElement>(
       '[data-action-id="comment-source"]',
     )!;
-    expect(shell.textContent).toContain('注释引用外壳');
-    expect(source.textContent).toContain('注释源文件');
+    expect(shell.textContent).toContain('评论引用外壳');
+    expect(source.textContent).toContain('评论源文件');
     await act(async () => shell.click());
     expect(onSelect).toHaveBeenLastCalledWith('root', ['a']);
     await act(async () => source.click());

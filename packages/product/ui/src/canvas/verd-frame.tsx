@@ -1,4 +1,8 @@
-import type { CellChange, CellSelection, FrameSnapshot } from '@sue/board-core';
+import type {
+  CellChange,
+  CellSelection,
+  FrameSnapshot,
+} from '@sue/board-core';
 import type { CommentAnchor, WorkspaceFileTarget } from '@sue/board-common';
 import {
   measureBoardText,

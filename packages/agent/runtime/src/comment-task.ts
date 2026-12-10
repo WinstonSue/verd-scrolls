@@ -37,6 +37,8 @@ export function checkedCommentOperations(
     'elements.move',
     'comment.create',
     'comment.setStatus',
+    'comment.setKind',
+    'comment.setAnchor',
   ]);
   for (const operation of operations) {
     if (
@@ -45,7 +47,7 @@ export function checkedCommentOperations(
       operation.fileId !== target.fileId
     )
       throw new Error(
-        'COMMENT_SCOPE_VIOLATION: change only the selected file and leave threads open',
+        'COMMENT_SCOPE_VIOLATION: change only the selected file and preserve review metadata',
       );
     if (
       operation.type === 'comment.reply' &&
@@ -92,7 +94,12 @@ export function unhandledCommentReplies(
       const finalThread = after?.comments?.find(
         (candidate) => candidate.id === thread.id,
       );
-      if (!finalThread || finalThread.status !== 'open') return true;
+      if (
+        !finalThread ||
+        finalThread.status !== thread.status ||
+        finalThread.kind !== thread.kind
+      )
+        return true;
       const previousIds = new Set(thread.messages.map((message) => message.id));
       return !finalThread.messages.some(
         (message) =>

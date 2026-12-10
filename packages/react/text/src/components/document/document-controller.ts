@@ -1487,14 +1487,8 @@ export function createDocumentController(
       const range = resolveTextCommentAnchorFromNode(editor.state.doc, anchor);
       if (!range) return false;
       revealAt(range.from);
-      editor.view.dispatch(
-        editor.state.tr
-          .setSelection(
-            TextSelection.create(editor.state.doc, range.from, range.to),
-          )
-          .setMeta('addToHistory', false)
-          .scrollIntoView(),
-      );
+      const node = editor.view.domAtPos(range.from).node;
+      scrollTo(node instanceof HTMLElement ? node : node.parentElement);
       return true;
     },
     focus: commands.focus,

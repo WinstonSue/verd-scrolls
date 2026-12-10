@@ -136,3 +136,45 @@ it('keeps a task-only chain in the first family and permits an explicit family',
   );
   expect(edge.strokeColor).toBe(theme.stroke);
 });
+
+it('renders workflow-start as a clean capsule without decorative triangle glyphs and with symmetric text bounds', () => {
+  const registry = createCellRegistry({ plugins: [createWorkflowPlugin()] });
+  const extensions = createWorkflowFrameExtensions(registry);
+  const startExt = extensions.find((entry) => entry.kind === 'workflow-start')!;
+  const frame = createFrameCell('frame');
+  const start = createWorkflowStartCell('start', [20, 40]);
+  start.geometry = { ...start.geometry, width: 220, height: 64 };
+  frame.children = [start.id];
+  const store: CellStore = { rootId: frame.id, cells: { frame, start } };
+  const shape = startExt.renderShape!({
+    cell: start,
+    geometry: start.geometry,
+    store,
+    frameId: frame.id,
+    selected: false,
+    pending: false,
+    readonly: false,
+    scale: 1,
+    viewProjection: { purpose: 'interactive', expandedCellIds: new Set() },
+    getGeometry: () => start.geometry,
+    select: () => {},
+    history: () => {},
+    dispatch: async () => ({ status: 'accepted' }),
+  }) as { type: string; props: Record<string, unknown> };
+  expect(shape.type).toBe('rect');
+  expect(shape.props.rx).toBe(32);
+  expect(shape.props.ry).toBe(32);
+  const bounds = startExt.textBounds!({
+    cell: start,
+    geometry: start.geometry,
+    store,
+    frameId: frame.id,
+    scale: 1,
+    viewProjection: { purpose: 'interactive', expandedCellIds: new Set() },
+  });
+  const leftMargin = bounds.x - start.geometry.x;
+  const rightMargin =
+    start.geometry.x + start.geometry.width - (bounds.x + bounds.width);
+  expect(leftMargin).toBeCloseTo(rightMargin, 6);
+  expect(bounds.width).toBeGreaterThanOrEqual(start.geometry.width - 18);
+});

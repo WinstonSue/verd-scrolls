@@ -1,4 +1,8 @@
-import type { BoardTextNode, CommentAnchor } from '@sue/board-common';
+import type {
+  BoardTextNode,
+  CommentAnchor,
+  CommentKind,
+} from '@sue/board-common';
 import type { Cell, NodeGeometry, CellLayoutStyle } from '@sue/board-core';
 import type {
   WorkspaceFile,
@@ -19,7 +23,20 @@ export type AuthoringOperation =
       fileId: string;
       id?: string;
       anchor: CommentAnchor;
+      kind?: CommentKind;
       body: string;
+    }
+  | {
+      type: 'comment.setKind';
+      fileId: string;
+      commentId: string;
+      kind: CommentKind;
+    }
+  | {
+      type: 'comment.setAnchor';
+      fileId: string;
+      commentId: string;
+      anchor: CommentAnchor;
     }
   | { type: 'comment.reply'; fileId: string; commentId: string; body: string }
   | {

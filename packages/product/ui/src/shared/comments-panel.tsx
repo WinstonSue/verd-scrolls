@@ -1,44 +1,128 @@
-import { useState } from 'react';
-import type { CommentAnchor, CommentThread } from '@sue/board-common';
+import { useEffect, useRef, useState } from 'react';
+import {
+  commentKind,
+  originalCommentQuote,
+  type CommentAnchor,
+  type CommentKind,
+  type CommentStatus,
+  type CommentThread,
+} from '@sue/board-common';
 import { WorkspaceButton } from './workspace-design';
+
+export type CommentLocation = 'attached' | 'partial' | 'stale' | 'detached';
+export type CommentNavigation =
+  { id: string; anchor: CommentAnchor } | { id: string; threadId: string };
 
 export interface CommentSurfaceProps {
   threads: readonly CommentThread[];
-  request?: { id: string; anchor: CommentAnchor };
+  readonly?: boolean;
+  request?: CommentNavigation;
   onRequestHandled?(id: string): void;
   captureAnchor?(): CommentAnchor | null;
-  onCreate(anchor: CommentAnchor, body: string): Promise<void>;
+  onCreate(anchor: CommentAnchor, body: string): Promise<string>;
   onReply(threadId: string, body: string): Promise<void>;
-  onStatus(threadId: string, status: 'open' | 'resolved'): Promise<void>;
+  onStatus(threadId: string, status: CommentStatus): Promise<void>;
+  onKind(threadId: string, kind: CommentKind): Promise<void>;
+  onAnchor(threadId: string, anchor: CommentAnchor): Promise<void>;
   onAgent?(threadIds: string[]): void;
   reveal?(thread: CommentThread): void;
-  locationAvailable?(thread: CommentThread): boolean;
+  location?(thread: CommentThread): CommentLocation;
+  summarize?(anchor: CommentAnchor): string;
 }
 
-/** Stays mounted when closed so locking, tab changes and blur never publish a draft. */
-export function CommentsPanel({
+type Locale = 'zh' | 'en';
+
+export function commentAnchorSummary(
+  anchor: CommentAnchor,
+  locale: Locale,
+  summarize?: CommentSurfaceProps['summarize'],
+) {
+  if (anchor.kind === 'file')
+    return locale === 'zh' ? '整份文件' : 'Whole file';
+  if (anchor.kind === 'text') return anchor.quote;
+  return summarize?.(anchor) || anchor.cellIds.join('、');
+}
+
+function commentStatus(thread: CommentThread, locale: Locale) {
+  const todo = commentKind(thread) === 'todo';
+  if (thread.status === 'open')
+    return todo
+      ? locale === 'zh'
+        ? '待完成'
+        : 'To do'
+      : locale === 'zh'
+        ? '讨论中'
+        : 'Discussion';
+  return todo
+    ? locale === 'zh'
+      ? '已完成'
+      : 'Completed'
+    : locale === 'zh'
+      ? '已归档'
+      : 'Archived';
+}
+
+function commentError(cause: unknown, locale: Locale) {
+  const message = String(cause);
+  return /TARGET_CHANGED|TARGET_UNAVAILABLE|INVALID_COMMENT_TARGET/.test(
+    message,
+  )
+    ? locale === 'zh'
+      ? '关联内容已变化或无法定位。请选择目标后重新关联。'
+      : 'The target changed or is unavailable. Select a target and reattach.'
+    : message;
+}
+
+function locationLabel(location: CommentLocation, locale: Locale) {
+  if (location === 'partial')
+    return locale === 'zh'
+      ? '部分元素无法定位'
+      : 'Some elements are unavailable';
+  if (location === 'stale')
+    return locale === 'zh' ? '原文已变化' : 'Original text changed';
+  if (location === 'detached')
+    return locale === 'zh'
+      ? '原内容已删除或无法定位'
+      : 'Original content is unavailable';
+  return undefined;
+}
+
+export function CommentCard({
+  thread,
   surface,
-  locale = 'zh',
-  readonly = false,
-  open,
-  anchor,
-  onClose,
+  locale,
+  readonly,
+  active,
+  hidden,
+  onLocate,
+  onReattach,
+  selection,
+  fileLabel,
 }: {
+  thread: CommentThread;
   surface: CommentSurfaceProps;
-  locale?: 'zh' | 'en';
-  readonly?: boolean;
-  open: boolean;
-  anchor: CommentAnchor;
-  onClose(): void;
+  locale: Locale;
+  readonly: boolean;
+  active?: boolean;
+  hidden?: boolean;
+  onLocate?: () => void;
+  onReattach?: () => Promise<void>;
+  selection?: { checked: boolean; onChange(value: boolean): void };
+  fileLabel?: string;
 }) {
   const zh = locale === 'zh';
-  const [filter, setFilter] = useState<'open' | 'resolved'>('open');
-  const [draft, setDraft] = useState('');
-  const [draftAnchor, setDraftAnchor] = useState<CommentAnchor | null>(null);
-  const [replies, setReplies] = useState<Record<string, string>>({});
-  const [selected, setSelected] = useState<string[]>([]);
+  const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const todo = commentKind(thread) === 'todo';
+  const closed = thread.status === 'resolved';
+  const location = surface.location?.(thread) ?? 'attached';
+  const quote = originalCommentQuote(thread);
+  const summary = commentAnchorSummary(
+    thread.anchor,
+    locale,
+    surface.summarize,
+  );
   const perform = async (action: () => Promise<void>) => {
     if (readonly || busy) return;
     setBusy(true);
@@ -46,232 +130,324 @@ export function CommentsPanel({
     try {
       await action();
     } catch (cause) {
-      const message = String(cause);
-      setError(
-        /TARGET_CHANGED|TARGET_UNAVAILABLE/.test(message)
-          ? zh
-            ? '原内容已变化或无法定位。请重新选择内容，点击“关联当前选区”后重试。'
-            : 'The original content changed or is unavailable. Select the content again, choose “Attach current selection”, and retry.'
-          : message,
-      );
+      setError(commentError(cause, locale));
     } finally {
       setBusy(false);
     }
   };
-  const unresolved = surface.threads.filter(
-    (thread) => thread.status === 'open',
+
+  return (
+    <article
+      className="comment-card"
+      data-comment-id={thread.id}
+      aria-current={active || undefined}
+      hidden={hidden}
+    >
+      <div className="comments-panel__thread-heading">
+        {selection && (
+          <input
+            type="checkbox"
+            aria-label={zh ? '选择评论' : 'Select comment'}
+            checked={selection.checked}
+            onChange={(event) => selection.onChange(event.target.checked)}
+          />
+        )}
+        {fileLabel && <strong>{fileLabel}</strong>}
+        <small>{commentStatus(thread, locale)}</small>
+        {onLocate && (
+          <WorkspaceButton
+            disabled={
+              !fileLabel && (location === 'stale' || location === 'detached')
+            }
+            onClick={onLocate}
+          >
+            {fileLabel
+              ? zh
+                ? '打开评论'
+                : 'Open comment'
+              : zh
+                ? '定位内容'
+                : 'Show content'}
+          </WorkspaceButton>
+        )}
+        {onReattach && (
+          <WorkspaceButton
+            disabled={readonly || busy}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void perform(onReattach)}
+          >
+            {zh ? '重新关联目标' : 'Reattach target'}
+          </WorkspaceButton>
+        )}
+      </div>
+      {thread.anchor.kind === 'text' ? (
+        <blockquote>{summary}</blockquote>
+      ) : (
+        <small>{summary}</small>
+      )}
+      {quote !== undefined &&
+        (quote !== summary || location !== 'attached') && (
+          <blockquote>
+            <small>{zh ? '原文引用' : 'Original quote'}</small>
+            <br />
+            {quote}
+          </blockquote>
+        )}
+      {locationLabel(location, locale) && (
+        <p role="status">{locationLabel(location, locale)}</p>
+      )}
+      {thread.messages.map((message) => (
+        <div className="comments-panel__message" key={message.id}>
+          <small>
+            {message.role === 'agent' ? 'Agent' : zh ? '用户' : 'User'} ·{' '}
+            <time dateTime={message.createdAt}>
+              {new Date(message.createdAt).toLocaleString(
+                zh ? 'zh-CN' : 'en-US',
+              )}
+            </time>
+          </small>
+          <p>{message.body}</p>
+        </div>
+      ))}
+      <textarea
+        aria-label={zh ? '回复评论' : 'Reply to comment'}
+        value={reply}
+        disabled={readonly || busy}
+        onChange={(event) => setReply(event.target.value)}
+      />
+      <div className="comments-panel__thread-heading">
+        <WorkspaceButton
+          disabled={readonly || busy || !reply.trim()}
+          onClick={() =>
+            void perform(async () => {
+              await surface.onReply(thread.id, reply.trim());
+              setReply('');
+            })
+          }
+        >
+          {zh ? '回复' : 'Reply'}
+        </WorkspaceButton>
+        <WorkspaceButton
+          disabled={readonly || busy}
+          onClick={() =>
+            void perform(() =>
+              surface.onKind(thread.id, todo ? 'comment' : 'todo'),
+            )
+          }
+        >
+          {todo
+            ? zh
+              ? '转为评论'
+              : 'Convert to comment'
+            : zh
+              ? '转为待办'
+              : 'Convert to todo'}
+        </WorkspaceButton>
+        <WorkspaceButton
+          disabled={readonly || busy}
+          onClick={() =>
+            void perform(() =>
+              surface.onStatus(thread.id, closed ? 'open' : 'resolved'),
+            )
+          }
+        >
+          {closed
+            ? todo
+              ? zh
+                ? '标为待完成'
+                : 'Mark as to do'
+              : zh
+                ? '取消归档'
+                : 'Unarchive'
+            : todo
+              ? zh
+                ? '标为完成'
+                : 'Complete'
+              : zh
+                ? '归档'
+                : 'Archive'}
+        </WorkspaceButton>
+        {surface.onAgent && (
+          <WorkspaceButton
+            disabled={readonly || busy}
+            onClick={() => surface.onAgent?.([thread.id])}
+          >
+            {zh ? '交给 Agent 修改' : 'Ask Agent to edit'}
+          </WorkspaceButton>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </article>
   );
-  const selectedUnresolved = unresolved
-    .filter((thread) => selected.includes(thread.id))
-    .map(({ id }) => id);
+}
+
+export interface CommentActivation {
+  threadIds: readonly string[];
+}
+
+/** Stays mounted when closed. A draft's target changes only on explicit reattachment. */
+export function CommentsPanel({
+  surface,
+  locale = 'zh',
+  readonly: editorReadonly = false,
+  open,
+  compose,
+  activation,
+  activeId,
+  onActivate,
+  onClose,
+}: {
+  surface: CommentSurfaceProps;
+  locale?: Locale;
+  readonly?: boolean;
+  open: boolean;
+  compose?: { anchor: CommentAnchor };
+  activation?: CommentActivation;
+  activeId?: string;
+  onActivate(id: string | undefined): void;
+  onClose(): void;
+}) {
+  const zh = locale === 'zh';
+  const readonly = editorReadonly || surface.readonly === true;
+  const [filter, setFilter] = useState<'all' | CommentStatus>('all');
+  const [draft, setDraft] = useState('');
+  const [draftAnchor, setDraftAnchor] = useState<CommentAnchor | null>(null);
+  const [candidates, setCandidates] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const focusedAnchor = useRef<CommentAnchor | null | undefined>(undefined);
+  const capture = () => surface.captureAnchor?.() ?? null;
+  const begin = (anchor: CommentAnchor | null) => {
+    if (readonly || busy) return;
+    if (draft) return;
+    if (!anchor) {
+      setError(
+        zh ? '当前选区无法关联。' : 'The current selection cannot be attached.',
+      );
+      return;
+    }
+    if (input.current !== document.activeElement)
+      focusedAnchor.current = anchor;
+    setDraftAnchor(anchor);
+    setError('');
+    input.current?.focus();
+  };
+  useEffect(() => {
+    if (open && compose) begin(compose.anchor);
+    // An explicit request is consumed once; a draft edit never retriggers it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compose]);
+  useEffect(() => {
+    if (!activation) return;
+    setFilter('all');
+    setCandidates(activation.threadIds.length > 1 ? activation.threadIds : []);
+    onActivate(
+      activation.threadIds.length === 1 ? activation.threadIds[0] : undefined,
+    );
+    if (list.current) list.current.scrollTop = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activation]);
+  useEffect(() => {
+    if (!open || !activeId || !list.current) return;
+    const item = [
+      ...list.current.querySelectorAll<HTMLElement>('[data-comment-id]'),
+    ].find((node) => node.dataset['commentId'] === activeId);
+    item?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId, open, filter, candidates]);
+
+  const visible = (thread: CommentThread) =>
+    (filter === 'all' || thread.status === filter) &&
+    (!candidates.length || candidates.includes(thread.id));
+  const explicitlySelected = surface.threads.filter(
+    (thread) => selected.includes(thread.id) && visible(thread),
+  );
+  const submit = async () => {
+    const anchor = draftAnchor;
+    if (!anchor || readonly || busy || !draft.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const id = await surface.onCreate(anchor, draft.trim());
+      setDraft('');
+      setDraftAnchor(null);
+      focusedAnchor.current = undefined;
+      setFilter('all');
+      setCandidates([]);
+      onActivate(id);
+    } catch (cause) {
+      setError(commentError(cause, locale));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <aside
       className="comments-panel"
-      aria-label={zh ? '注释' : 'Comments'}
+      aria-label={zh ? '评论' : 'Comments'}
       hidden={!open}
       data-testid="comments-panel"
     >
       <header>
-        <strong>{zh ? '注释' : 'Comments'}</strong>
+        <strong>{zh ? '评论' : 'Comments'}</strong>
         <WorkspaceButton onClick={onClose}>
           {zh ? '关闭' : 'Close'}
         </WorkspaceButton>
       </header>
-      <nav aria-label={zh ? '注释状态' : 'Comment status'}>
-        {(['open', 'resolved'] as const).map((status) => (
-          <WorkspaceButton
-            key={status}
-            aria-pressed={filter === status}
-            onClick={() => setFilter(status)}
-          >
-            {status === 'open'
-              ? zh
-                ? '未解决'
-                : 'Open'
-              : zh
-                ? '已解决'
-                : 'Resolved'}
-          </WorkspaceButton>
-        ))}
-      </nav>
-      {!readonly && surface.onAgent && unresolved.length > 0 && (
-        <WorkspaceButton
-          disabled={busy}
-          onClick={() =>
-            surface.onAgent?.(
-              selectedUnresolved.length
-                ? selectedUnresolved
-                : unresolved.map(({ id }) => id),
-            )
-          }
-        >
-          {selectedUnresolved.length
-            ? zh
-              ? '按所选注释修改'
-              : 'Apply selected comments'
-            : zh
-              ? '按全部未解决注释修改'
-              : 'Apply all open comments'}
-        </WorkspaceButton>
-      )}
-      <div className="comments-panel__threads">
-        {surface.threads
-          .filter((thread) => thread.status === filter)
-          .map((thread) => (
-            <article key={thread.id} data-comment-id={thread.id}>
-              <div className="comments-panel__thread-heading">
-                {thread.status === 'open' && surface.onAgent && (
-                  <input
-                    type="checkbox"
-                    aria-label={zh ? '选择注释' : 'Select comment'}
-                    checked={selected.includes(thread.id)}
-                    onChange={(event) =>
-                      setSelected((ids) =>
-                        event.target.checked
-                          ? [...ids, thread.id]
-                          : ids.filter((id) => id !== thread.id),
-                      )
-                    }
-                  />
-                )}
-                {thread.anchor.kind === 'file' ? (
-                  <span>{zh ? '整份文件' : 'Whole file'}</span>
-                ) : (
-                  <WorkspaceButton
-                    disabled={surface.locationAvailable?.(thread) === false}
-                    onClick={() => surface.reveal?.(thread)}
-                  >
-                    {zh ? '定位内容' : 'Show content'}
-                  </WorkspaceButton>
-                )}
-                <WorkspaceButton
-                  disabled={readonly || busy}
-                  onClick={() =>
-                    void perform(() =>
-                      surface.onStatus(
-                        thread.id,
-                        thread.status === 'open' ? 'resolved' : 'open',
-                      ),
-                    )
-                  }
-                >
-                  {thread.status === 'open'
-                    ? zh
-                      ? '解决'
-                      : 'Resolve'
-                    : zh
-                      ? '重新打开'
-                      : 'Reopen'}
-                </WorkspaceButton>
-              </div>
-              {thread.anchor.kind === 'text' && (
-                <blockquote>
-                  {thread.anchor.originalQuote ?? thread.anchor.quote}
-                </blockquote>
-              )}
-              {thread.anchor.kind === 'text' &&
-                thread.anchor.state !== 'attached' && (
-                  <p role="status">
-                    {thread.anchor.state === 'stale'
-                      ? zh
-                        ? '原文已变化'
-                        : 'Original text changed'
-                      : zh
-                        ? '原内容已删除或无法定位'
-                        : 'Original content is unavailable'}
-                  </p>
-                )}
-              {thread.anchor.kind === 'cells' &&
-                surface.locationAvailable?.(thread) === false && (
-                  <p role="status">
-                    {zh
-                      ? '原内容已删除或已移出此画布'
-                      : 'Original content was removed or moved out of this canvas'}
-                  </p>
-                )}
-              {thread.messages.map((message) => (
-                <div className="comments-panel__message" key={message.id}>
-                  <small>
-                    {message.role === 'agent' ? 'Agent' : zh ? '用户' : 'User'}{' '}
-                    ·{' '}
-                    <time dateTime={message.createdAt}>
-                      {new Date(message.createdAt).toLocaleString(
-                        locale === 'zh' ? 'zh-CN' : 'en-US',
-                      )}
-                    </time>
-                  </small>
-                  <p>{message.body}</p>
-                </div>
-              ))}
-              <textarea
-                aria-label={zh ? '回复注释' : 'Reply to comment'}
-                value={replies[thread.id] ?? ''}
-                disabled={readonly || busy}
-                onChange={(event) =>
-                  setReplies({ ...replies, [thread.id]: event.target.value })
-                }
-              />
-              <WorkspaceButton
-                disabled={readonly || busy || !replies[thread.id]?.trim()}
-                onClick={() =>
-                  void perform(async () => {
-                    await surface.onReply(thread.id, replies[thread.id].trim());
-                    setReplies((value) => ({ ...value, [thread.id]: '' }));
-                  })
-                }
-              >
-                {zh ? '回复' : 'Reply'}
-              </WorkspaceButton>
-              {surface.onAgent && thread.status === 'open' && (
-                <WorkspaceButton
-                  disabled={readonly || busy}
-                  onClick={() => surface.onAgent?.([thread.id])}
-                >
-                  {zh ? '按这条注释修改' : 'Apply this comment'}
-                </WorkspaceButton>
-              )}
-            </article>
-          ))}
-      </div>
       <div className="comments-panel__compose">
-        <label>
-          {zh ? '添加注释' : 'Add comment'}
-          <textarea
-            aria-label={zh ? '新注释' : 'New comment'}
-            value={draft}
-            disabled={readonly || busy}
-            onChange={(event) => {
-              if (!draft) setDraftAnchor(anchor);
-              setDraft(event.target.value);
-            }}
-          />
-        </label>
-        <small>
-          {(draftAnchor ?? anchor).kind === 'file'
-            ? zh
-              ? '整份文件'
-              : 'Whole file'
-            : zh
-              ? '选中内容'
-              : 'Selected content'}
-        </small>
+        <WorkspaceButton
+          disabled={readonly || busy}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => begin(capture())}
+        >
+          {zh ? '新建评论' : 'New comment'}
+        </WorkspaceButton>
+        <textarea
+          ref={input}
+          aria-label={zh ? '新评论' : 'New comment'}
+          value={draft}
+          disabled={readonly || busy}
+          onPointerDown={() => {
+            if (!draft && input.current !== document.activeElement)
+              focusedAnchor.current = capture();
+          }}
+          onFocus={() => {
+            if (!draft)
+              setDraftAnchor(
+                focusedAnchor.current === undefined
+                  ? capture()
+                  : focusedAnchor.current,
+              );
+            focusedAnchor.current = undefined;
+          }}
+          onChange={(event) => {
+            if (!draft && !draftAnchor) setDraftAnchor(capture());
+            setDraft(event.target.value);
+            if (!event.target.value) setDraftAnchor(null);
+          }}
+        />
+        {draftAnchor && (
+          <small data-testid="comment-draft-target">
+            {commentAnchorSummary(draftAnchor, locale, surface.summarize)}
+          </small>
+        )}
         {!!draft.trim() && (
           <WorkspaceButton
             disabled={readonly || busy}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              const next = surface.captureAnchor
-                ? surface.captureAnchor()
-                : anchor;
-              if (!next) {
+              const anchor = capture();
+              if (!anchor) {
                 setError(
                   zh
-                    ? '请先选择要关联的内容。'
-                    : 'Select the content to attach first.',
+                    ? '当前选区无法关联。'
+                    : 'The current selection cannot be attached.',
                 );
                 return;
               }
-              setDraftAnchor(structuredClone(next));
+              setDraftAnchor(anchor);
               setError('');
             }}
           >
@@ -279,19 +455,88 @@ export function CommentsPanel({
           </WorkspaceButton>
         )}
         <WorkspaceButton
-          disabled={readonly || busy || !draft.trim()}
-          onClick={() =>
-            void perform(async () => {
-              await surface.onCreate(draftAnchor ?? anchor, draft.trim());
-              setDraft('');
-              setDraftAnchor(null);
-            })
-          }
+          disabled={readonly || busy || !draft.trim() || !draftAnchor}
+          onClick={() => void submit()}
         >
-          {zh ? '发送注释' : 'Post comment'}
+          {zh ? '发送评论' : 'Post comment'}
         </WorkspaceButton>
+        {error && <p role="alert">{error}</p>}
       </div>
-      {error && <p role="alert">{error}</p>}
+      <nav aria-label={zh ? '评论状态' : 'Comment status'}>
+        {(
+          [
+            ['all', '全部', 'All'],
+            ['open', '讨论中／待完成', 'Discussion / To do'],
+            ['resolved', '已归档／已完成', 'Archived / Completed'],
+          ] as const
+        ).map(([status, cn, en]) => (
+          <WorkspaceButton
+            key={status}
+            aria-pressed={filter === status && !candidates.length}
+            onClick={() => {
+              setFilter(status);
+              setCandidates([]);
+            }}
+          >
+            {zh ? cn : en}
+          </WorkspaceButton>
+        ))}
+        {candidates.length > 0 && (
+          <small>{zh ? '此处的评论' : 'Comments at this location'}</small>
+        )}
+        {!readonly && surface.onAgent && explicitlySelected.length > 0 && (
+          <WorkspaceButton
+            onClick={() => {
+              surface.onAgent?.(explicitlySelected.map(({ id }) => id));
+              setSelected([]);
+            }}
+          >
+            {zh
+              ? '将所选评论交给 Agent'
+              : 'Ask Agent to edit from selected comments'}
+          </WorkspaceButton>
+        )}
+      </nav>
+      <div className="comments-panel__threads" ref={list}>
+        {surface.threads.map((thread) => (
+          <CommentCard
+            key={thread.id}
+            thread={thread}
+            surface={surface}
+            readonly={readonly}
+            locale={locale}
+            active={thread.id === activeId}
+            hidden={!visible(thread)}
+            onLocate={() => {
+              onActivate(thread.id);
+              surface.reveal?.(thread);
+            }}
+            onReattach={
+              surface.captureAnchor
+                ? async () => {
+                    const anchor = capture();
+                    if (!anchor) throw new Error('TARGET_UNAVAILABLE');
+                    await surface.onAnchor(thread.id, anchor);
+                    onActivate(thread.id);
+                  }
+                : undefined
+            }
+            selection={
+              !readonly && surface.onAgent
+                ? {
+                    checked: selected.includes(thread.id),
+                    onChange: (checked) =>
+                      setSelected((ids) =>
+                        checked
+                          ? [...ids, thread.id]
+                          : ids.filter((id) => id !== thread.id),
+                      ),
+                  }
+                : undefined
+            }
+          />
+        ))}
+      </div>
     </aside>
   );
 }

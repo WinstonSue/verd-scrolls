@@ -378,6 +378,81 @@ test('opens multiple files from the File menu and reports invalid selections', a
   }
 });
 
+test('opens selected Quick Create files as separate tabs in the main window', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verd-quick-selection-'));
+  const userData = path.join(directory, 'user-data');
+  const quickEdit = path.join(userData, 'quick-edit');
+  let desktop: ElectronApplication | undefined;
+  try {
+    await mkdir(quickEdit, { recursive: true });
+    await Promise.all([
+      writeFile(path.join(quickEdit, 'Draft.md'), '# Quick draft\n'),
+      writeFile(path.join(quickEdit, 'Board.verd'), nativeCanvas('Board')),
+    ]);
+    const launcher = path.join(directory, 'launch.cjs');
+    await writeDesktopLauncher(launcher, userData);
+    desktop = await electron.launch({
+      args: [launcher],
+      env: {
+        ...process.env,
+        VERDBOARD_WORKSPACE_PATH: undefined,
+        VERDBOARD_QUICK_EDIT_PATH: undefined,
+      },
+    });
+    const page = await desktop.firstWindow();
+    await quickCreate(page).click();
+    const list = page.getByTestId('quick-create-page');
+    const files = list.getByRole('list').first();
+    const openDraft = files.getByRole('button', { name: 'Draft', exact: true });
+    const openBoard = files.getByRole('button', { name: 'Board', exact: true });
+
+    await openDraft.click();
+    await expect(quickEditor(page).locator('.tiptap')).toContainText(
+      'Quick draft',
+    );
+    await closeQuickTab(page, 'Draft');
+
+    const draft = files.getByRole('checkbox', {
+      name: /^(选择|Select) Draft$/,
+    });
+    const board = files.getByRole('checkbox', {
+      name: /^(选择|Select) Board$/,
+    });
+    await draft.check();
+    await board.check();
+    await draft.uncheck();
+    await expect(board).toBeChecked();
+    await list
+      .getByRole('button', { name: /^(清除选择|Clear selection)$/ })
+      .click();
+    await expect(board).not.toBeChecked();
+    await expect(draft).not.toBeChecked();
+
+    await openBoard.click({ modifiers: ['ControlOrMeta'] });
+    await expect(board).toBeChecked();
+    await expect(draft).not.toBeChecked();
+    await openDraft.click({ modifiers: ['Shift'] });
+    await expect(board).toBeChecked();
+    await expect(draft).toBeChecked();
+    await expect(list).toBeVisible();
+    await expect(quickTabs(page).getByRole('tab')).toHaveCount(0);
+
+    await list
+      .getByRole('button', { name: /^(打开所选文件|Open selected files)$/ })
+      .click();
+    await expect(quickTab(page, 'Draft')).toBeVisible();
+    await expect(quickTab(page, 'Board')).toBeVisible();
+    await expect(quickTabs(page).getByRole('tab')).toHaveCount(2);
+    expect(desktop.windows()).toEqual([page]);
+    await page.getByTestId('fixed-quick-create-tab').click();
+    await expect(board).not.toBeChecked();
+    await expect(draft).not.toBeChecked();
+  } finally {
+    await desktop?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('creates and reopens editable files in the app-level quick edit directory', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-quick-edit-e2e-'));
   const userData = path.join(directory, 'user-data');

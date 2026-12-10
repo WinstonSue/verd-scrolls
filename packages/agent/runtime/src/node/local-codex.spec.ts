@@ -28,9 +28,9 @@ vi.mock('./authoring-lease', async (load) => {
     editWorkspaceLease: async (
       ...args: Parameters<typeof leases.editWorkspaceLease>
     ) => {
-      if (args[1].type === 'release' && fake.leaseRelease) {
+      if (args[1].type === 'release') {
         fake.leaseReleaseStarted?.();
-        await fake.leaseRelease;
+        if (fake.leaseRelease) await fake.leaseRelease;
       }
       return leases.editWorkspaceLease(...args);
     },
@@ -334,17 +334,20 @@ it.each([
 ])('reports %s without a prepared plan', async (task, message) => {
   const { directory, runner } = await openFixture();
   const requestId = randomUUID();
+  // Failure is published before the runner releases the editing lease.
+  const finalizing = new Promise<void>((resolve) => {
+    fake.leaseReleaseStarted = resolve;
+  });
   try {
     await runner.request('owner', directory, {
       type: 'start',
       requestId,
       task: { task },
     });
-    await expect
-      .poll(() =>
-        runner.request('owner', directory, { type: 'status', requestId }),
-      )
-      .toMatchObject({ state: 'failed', message });
+    await finalizing;
+    expect(
+      await runner.request('owner', directory, { type: 'status', requestId }),
+    ).toMatchObject({ state: 'failed', message });
     await expect(
       runner.request('owner', directory, {
         type: 'review',

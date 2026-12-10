@@ -1,4 +1,11 @@
-import { RotateCw, Rows3, Columns3, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDownUp,
+  ChevronDown,
+  Rows3,
+  Columns3,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { createBlockText } from '@sue/board-common';
 import {
   resolveBoardTheme,
@@ -42,6 +49,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent,
 } from 'react';
 import {
@@ -565,13 +573,13 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
             aria-label="Move table"
             data-table-move="true"
             x={bounds.x}
-            y={bounds.y - 16}
+            y={bounds.y - 14}
             width={bounds.width}
-            height={12}
+            height={8}
             rx={4}
             ry={4}
             fill={theme.adaptive ? theme.stroke : '#cbd5e1'}
-            fillOpacity={theme.adaptive ? 0.45 : undefined}
+            fillOpacity={theme.adaptive ? 0.36 : 0.72}
             stroke="none"
             style={{ cursor: 'move' }}
           />
@@ -664,46 +672,65 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
           )}
           <foreignObject
             x={bounds.x}
-            y={bounds.y - 42}
-            width={700}
-            height={38}
+            y={bounds.y - 58}
+            width={760}
+            height={40}
             stroke="none"
-            style={{ overflow: 'visible' }}
+            data-frame-export-exclude=""
+            style={{ overflow: 'visible', pointerEvents: 'none' }}
           >
             <div
               role="toolbar"
               aria-label="Table controls"
-              style={{
-                display: 'flex',
-                width: 'max-content',
-                gap: 4,
-                padding: 4,
-                background: theme.surface,
-                border: `1px solid ${theme.adaptive ? theme.stroke : '#cbd5e1'}`,
-                borderRadius: 6,
-                color: theme.adaptive ? theme.text : '#0f172a',
-              }}
+              className="frame-table-toolbar"
+              style={
+                {
+                  '--frame-table-surface': theme.surface,
+                  '--frame-table-border': theme.adaptive
+                    ? theme.stroke
+                    : '#cbd5e1',
+                  '--frame-table-text': theme.adaptive ? theme.text : '#0f172a',
+                  '--table-fill-preview':
+                    activeFill && /^#[\da-f]{6}$/i.test(activeFill)
+                      ? activeFill
+                      : '#ffffff',
+                } as CSSProperties
+              }
               onPointerDown={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
             >
-              <input
-                type="color"
-                aria-label="Cell fill"
-                value={
-                  activeFill && /^#[\da-f]{6}$/i.test(activeFill)
-                    ? activeFill
-                    : '#ffffff'
-                }
-                onChange={(event) =>
-                  commit(
-                    updateTableEntries(table, ids, {
-                      fill: event.target.value,
-                    }),
-                  )
-                }
-              />
+              <span
+                className="frame-table-toolbar__color"
+                title={language === 'zh' ? '单元格填充色' : 'Cell fill'}
+              >
+                <input
+                  type="color"
+                  aria-label="Cell fill"
+                  value={
+                    activeFill && /^#[\da-f]{6}$/i.test(activeFill)
+                      ? activeFill
+                      : '#ffffff'
+                  }
+                  onChange={(event) =>
+                    commit(
+                      updateTableEntries(table, ids, {
+                        fill: event.target.value,
+                      }),
+                    )
+                  }
+                />
+              </span>
               <button
+                type="button"
+                className="frame-table-toolbar__btn"
                 aria-label="Reset cell fill"
+                aria-pressed={
+                  active.fillSource === 'theme' ||
+                  (!active.fill && active.fillSource !== 'custom')
+                }
+                title={
+                  language === 'zh' ? '恢复主题颜色' : 'Reset to theme color'
+                }
                 onClick={() =>
                   commit(
                     updateTableEntries(table, ids, {
@@ -713,9 +740,19 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                   )
                 }
               >
-                {language === 'zh' ? '主题颜色' : 'Theme color'}
+                {language === 'zh' ? '主题色' : 'Theme'}
               </button>
+              <span className="frame-table-toolbar__divider" aria-hidden />
               <button
+                type="button"
+                className="frame-table-toolbar__btn"
+                aria-label="Cell text direction"
+                aria-pressed={active.textDirection === 'vertical'}
+                title={
+                  language === 'zh'
+                    ? '切换横排 / 竖排文字'
+                    : 'Toggle vertical text'
+                }
                 onClick={() =>
                   commit(
                     updateTableEntries(table, ids, {
@@ -726,30 +763,38 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                     }),
                   )
                 }
-                aria-label="Cell text direction"
               >
-                <RotateCw size={16} strokeWidth={1.75} aria-hidden="true" />{' '}
-                {language === 'zh' ? '文本' : 'Text'}
+                <ArrowDownUp size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>{language === 'zh' ? '竖排' : 'Vertical'}</span>
               </button>
+              <span className="frame-table-toolbar__divider" aria-hidden />
               {cell.kind === 'swimlane' ? (
                 <>
-                  <select
-                    aria-label="Swimlane direction"
-                    value={data.direction}
-                    onChange={(event) => {
-                      if (event.target.value !== data.direction)
-                        commit(transposeSwimlane(table));
-                    }}
-                  >
-                    <option value="horizontal">
-                      {language === 'zh' ? '水平' : 'Horizontal'}
-                    </option>
-                    <option value="vertical">
-                      {language === 'zh' ? '垂直' : 'Vertical'}
-                    </option>
-                  </select>
-                  <label>
-                    {language === 'zh' ? '标题' : 'Header'}
+                  <span className="frame-table-toolbar__select-wrap">
+                    <select
+                      className="frame-table-toolbar__select"
+                      aria-label="Swimlane direction"
+                      value={data.direction}
+                      onChange={(event) => {
+                        if (event.target.value !== data.direction)
+                          commit(transposeSwimlane(table));
+                      }}
+                    >
+                      <option value="horizontal">
+                        {language === 'zh' ? '水平' : 'Horizontal'}
+                      </option>
+                      <option value="vertical">
+                        {language === 'zh' ? '垂直' : 'Vertical'}
+                      </option>
+                    </select>
+                    <ChevronDown
+                      className="frame-table-toolbar__select-icon"
+                      size={13}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <label className="frame-table-toolbar__toggle">
                     <input
                       type="checkbox"
                       aria-label="Swimlane title"
@@ -764,9 +809,10 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                         )
                       }
                     />
+                    <span>{language === 'zh' ? '标题' : 'Header'}</span>
                   </label>
-                  <label>
-                    {language === 'zh' ? '泳道' : 'Lanes'}
+                  <label className="frame-table-toolbar__count">
+                    <span>{language === 'zh' ? '泳道' : 'Lanes'}</span>
                     <input
                       type="number"
                       aria-label="Lane count"
@@ -792,6 +838,8 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
               ) : (
                 <>
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Insert row"
                     onClick={() =>
                       commit(
@@ -804,29 +852,26 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                       )
                     }
                   >
-                    <Rows3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Plus
-                      strokeWidth={1.75}
-                      size={14}
-                      aria-hidden="true"
-                    />{' '}
-                    {language === 'zh' ? '行' : 'Row'}
+                    <Rows3 strokeWidth={1.75} size={14} aria-hidden="true" />
+                    <Plus strokeWidth={1.75} size={12} aria-hidden="true" />
+                    <span>{language === 'zh' ? '行' : 'Row'}</span>
                   </button>
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Delete row"
                     onClick={() =>
                       commit(removeTableTrack(table, 'row', range.top))
                     }
                   >
-                    <Rows3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Trash2
-                      strokeWidth={1.75}
-                      size={14}
-                      aria-hidden="true"
-                    />{' '}
-                    {language === 'zh' ? '行' : 'Row'}
+                    <Rows3 strokeWidth={1.75} size={14} aria-hidden="true" />
+                    <Trash2 strokeWidth={1.75} size={12} aria-hidden="true" />
+                    <span>{language === 'zh' ? '行' : 'Row'}</span>
                   </button>
+                  <span className="frame-table-toolbar__divider" aria-hidden />
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Insert column"
                     onClick={() =>
                       commit(
@@ -839,43 +884,42 @@ const FrameTableBody = memo(function FrameTableBody(context: FrameTableProps) {
                       )
                     }
                   >
-                    <Columns3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Plus
-                      strokeWidth={1.75}
-                      size={14}
-                      aria-hidden="true"
-                    />{' '}
-                    {language === 'zh' ? '列' : 'Col'}
+                    <Columns3 strokeWidth={1.75} size={14} aria-hidden="true" />
+                    <Plus strokeWidth={1.75} size={12} aria-hidden="true" />
+                    <span>{language === 'zh' ? '列' : 'Col'}</span>
                   </button>
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Delete column"
                     onClick={() =>
                       commit(removeTableTrack(table, 'column', range.left))
                     }
                   >
-                    <Columns3 strokeWidth={1.75} size={16} aria-hidden="true" />
-                    <Trash2
-                      strokeWidth={1.75}
-                      size={14}
-                      aria-hidden="true"
-                    />{' '}
-                    {language === 'zh' ? '列' : 'Col'}
+                    <Columns3 strokeWidth={1.75} size={14} aria-hidden="true" />
+                    <Trash2 strokeWidth={1.75} size={12} aria-hidden="true" />
+                    <span>{language === 'zh' ? '列' : 'Col'}</span>
                   </button>
+                  <span className="frame-table-toolbar__divider" aria-hidden />
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Merge cells"
                     disabled={ids.length < 2}
                     onClick={() => commit(mergeTableRange(table, range))}
                   >
-                    {language === 'zh' ? '合并' : 'Merge'}
+                    <span>{language === 'zh' ? '合并' : 'Merge'}</span>
                   </button>
                   <button
+                    type="button"
+                    className="frame-table-toolbar__btn"
                     aria-label="Split cell"
                     disabled={!(active.rowspan! > 1 || active.colspan! > 1)}
                     onClick={() =>
                       commit(splitTableEntry(table, active.id, allocate))
                     }
                   >
-                    {language === 'zh' ? '拆分' : 'Split'}
+                    <span>{language === 'zh' ? '拆分' : 'Split'}</span>
                   </button>
                 </>
               )}

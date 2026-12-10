@@ -55,7 +55,7 @@ test('Desktop saves document and element comments to native files and reopens th
     const panel = await selectCommentText(page);
     const thread = await postComment(panel, commentInput);
     await thread
-      .getByRole('textbox', { name: '回复注释', exact: true })
+      .getByRole('textbox', { name: '回复评论', exact: true })
       .fill('Desktop 已确认需要补充');
     await thread.getByRole('button', { name: '回复', exact: true }).click();
     await expect(thread).toContainText('Desktop 已确认需要补充');
@@ -80,7 +80,7 @@ test('Desktop saves document and element comments to native files and reopens th
     const point = await cellBodyPoint(node);
     await page.mouse.click(point.x, point.y);
     await pane.getByTestId('canvas-comments-toggle').click();
-    await postComment(activeCommentsPanel(page), 'Desktop 元素注释');
+    await postComment(activeCommentsPanel(page), 'Desktop 元素评论');
     await expect(
       pane.getByTestId('canvas-comment-markers').getByRole('button'),
     ).toHaveText('1');
@@ -99,9 +99,17 @@ test('Desktop saves document and element comments to native files and reopens th
     await expect(page.locator('.workspace-shell')).toBeVisible({
       timeout: 45_000,
     });
-    await openCommentsFile(page, commentDocumentTitle);
-    await activeCommentsPane(page)
-      .getByTestId('document-comments-toggle')
+    await page.getByRole('button', { name: '工作区', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: '工作区视图' })
+      .getByRole('button', { name: '评论', exact: true })
+      .click();
+    const overview = page.getByTestId('workspace-comments-page');
+    await expect(overview.getByRole('article')).toHaveCount(2);
+    await overview
+      .getByRole('article')
+      .filter({ hasText: 'Desktop 已确认需要补充' })
+      .getByRole('button', { name: '打开评论', exact: true })
       .click();
     const reopened = activeCommentsPanel(page);
     await expect(reopened).toContainText(commentInput);
@@ -113,7 +121,7 @@ test('Desktop saves document and element comments to native files and reopens th
     await activeCommentsPane(page)
       .getByTestId('canvas-comments-toggle')
       .click();
-    await expect(activeCommentsPanel(page)).toContainText('Desktop 元素注释');
+    await expect(activeCommentsPanel(page)).toContainText('Desktop 元素评论');
     await expect(
       activeCommentsPane(page)
         .getByTestId('canvas-comment-markers')
@@ -189,12 +197,12 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     const panel = await selectCommentText(page);
     const body = 'Desktop 按注释补充清晰的说明';
     const thread = await postComment(panel, body);
-    const draft = panel.getByRole('textbox', { name: '新注释', exact: true });
+    const draft = panel.getByRole('textbox', { name: '新评论', exact: true });
     const replyDraft = thread.getByRole('textbox', {
-      name: '回复注释',
+      name: '回复评论',
       exact: true,
     });
-    const unsentComment = 'Desktop 尚未发送的后续注释';
+    const unsentComment = 'Desktop 尚未发送的后续评论';
     const unsentReply = 'Desktop 尚未发送的回复草稿';
     await draft.fill(unsentComment);
     await replyDraft.fill(unsentReply);
@@ -220,7 +228,7 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     await editor.press('ArrowRight');
     await page.keyboard.insertText(pendingInput);
     await thread
-      .getByRole('button', { name: '按这条注释修改', exact: true })
+      .getByRole('button', { name: '交给 Agent 修改', exact: true })
       .click();
     const firstReview = page.getByTestId('workspace-comment-task');
     await expect(
@@ -266,7 +274,7 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     await expect.poll(async () => (await leaseState()).phase).toBe('idle');
 
     await thread
-      .getByRole('button', { name: '按这条注释修改', exact: true })
+      .getByRole('button', { name: '交给 Agent 修改', exact: true })
       .click();
     const nextReview = page.getByTestId('workspace-comment-task');
     await expect(
@@ -295,7 +303,7 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
       'Updated the content according to this comment.',
     );
     await expect(
-      thread.getByRole('button', { name: '解决', exact: true }),
+      thread.getByRole('button', { name: '归档', exact: true }),
     ).toBeEnabled();
     await expect
       .poll(async () => {
@@ -330,7 +338,7 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     );
     await expect(reopened).toContainText('Agent');
     await expect(
-      reopened.getByRole('button', { name: '解决', exact: true }),
+      reopened.getByRole('button', { name: '归档', exact: true }),
     ).toBeEnabled();
     await expect(
       activeCommentsPane(page).locator('.tiptap').first(),

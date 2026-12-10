@@ -170,7 +170,7 @@ for (const width of [800, 1440]) {
     await expect(
       page.getByRole('tooltip', { name: '发起 Agent' }),
     ).toBeVisible();
-    await expect(toolbar.locator('button').nth(2)).toHaveAccessibleName('注释');
+    await expect(toolbar.locator('button').nth(2)).toHaveAccessibleName('评论');
     await expect(toolbar.locator('button').nth(3)).toHaveAttribute(
       'aria-label',
       '演示',

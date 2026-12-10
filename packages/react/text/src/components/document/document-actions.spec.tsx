@@ -152,7 +152,7 @@ describe('document action host acknowledgements', () => {
       );
       expect(stop).toHaveBeenCalledOnce();
       expect(hasToolbar()).toBe(true);
-      expect(container.querySelector('[aria-label="添加注释"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="添加评论"]')).not.toBeNull();
       expect(
         editor.state.doc.textBetween(
           editor.state.selection.from,

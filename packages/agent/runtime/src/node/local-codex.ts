@@ -678,7 +678,7 @@ export function createLocalCodexRunner(
           'Use stable file and element IDs. Do not call plan, apply, or resource-import.',
           ...(task.target && 'fileId' in task.target && task.target.commentIds
             ? [
-                'This is a comment task. Change only the selected file. Preserve every thread and keep selected threads open.',
+                'This is a comment task. Change only the selected file. Preserve every thread, its type and its status.',
                 'For every selected thread return an explicit comment.reply operation explaining your actual changes or why you could not handle it. Never manufacture completed work or resolve threads.',
                 'A stale or detached anchor is not permission to guess its target. Reply with the limitation when it cannot be identified safely.',
               ]

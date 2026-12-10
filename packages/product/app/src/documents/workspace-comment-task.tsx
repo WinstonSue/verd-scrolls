@@ -116,7 +116,7 @@ export function WorkspaceCommentTaskDialog({
         !review ||
         run.session.trackExternalEdit?.({
           transactionId: state.transactionId,
-          label: zh ? '按注释修改' : 'Apply comments',
+          label: zh ? '按评论修改' : 'Apply comments',
           before: review.before,
           after: review.after,
         }) === false
@@ -155,7 +155,7 @@ export function WorkspaceCommentTaskDialog({
     ) ?? [];
   return (
     <VmDialog
-      title={zh ? '按注释修改' : 'Apply comments'}
+      title={zh ? '按评论修改' : 'Apply comments'}
       closeLabel={zh ? '关闭' : 'Close'}
       onClose={close}
       className="workspace-agent-dialog"
@@ -229,13 +229,13 @@ export function WorkspaceCommentTaskDialog({
       {!!unhandled?.length && (
         <p role="alert">
           {zh
-            ? '以下注释缺少处理说明，不能应用：'
+            ? '以下评论缺少处理说明，不能应用：'
             : 'Missing processing notes; cannot apply: '}
           {unhandled
             .map(
               (id) =>
                 before?.comments?.find((thread) => thread.id === id)
-                  ?.messages[0]?.body ?? (zh ? '注释' : 'Comment'),
+                  ?.messages[0]?.body ?? (zh ? '评论' : 'Comment'),
             )
             .join('\n')}
         </p>

@@ -5,15 +5,56 @@
 @use './cascading-menu-item';
 
 @use 'katex/dist/katex.min.css';
-.document-list-fold {
+li:has(> .document-list-fold) {
   position: relative;
+}
+.document-list-fold {
+  position: absolute;
+  inset-block-start: calc(
+    var(--document-list-line-height, 1.75) * 0.5em - 10px
+  );
+  inset-inline-end: calc(100% + 1.35em);
   z-index: 1;
-  float: inline-start;
-  margin-inline-start: -1.4em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: inherit;
+  color: var(
+    --board-text-secondary,
+    var(--vm-foreground-secondary, currentColor)
+  );
+  opacity: 0.55;
   cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    background: var(--board-hover, var(--vm-fill-hover, #80808024));
+    color: var(--board-text, var(--vm-foreground, currentColor));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--board-primary, var(--vm-focus, #5378de));
+    outline-offset: -1px;
+  }
+
+  &[aria-expanded='false'] {
+    opacity: 1;
+    color: var(--board-primary, var(--vm-primary, currentColor));
+  }
+}
+ol > li > .document-list-fold {
+  inset-inline-end: calc(100% + 1.75em);
 }
 [data-type='details'] {
   border: 1px solid currentColor;

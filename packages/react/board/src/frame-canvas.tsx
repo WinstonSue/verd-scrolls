@@ -3049,13 +3049,18 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     if (!cell) return { status: 'unavailable', code: 'missing-cell' };
     if (cell.hidden) return { status: 'unavailable', code: 'hidden' };
     setRevealHighlight(null);
+    const ids = [cell.id, ...(request.additionalCellIds ?? [])].filter((id) => {
+      const target = runtime.store.cells[id];
+      return target && !target.hidden && id !== frameId;
+    });
     const expanded = new Set<string>();
-    for (const extension of propsRef.current.extensions ?? [])
-      for (const id of extension.plugin?.prepareReveal?.(
-        runtime.store,
-        cell.id,
-      ) ?? [])
-        expanded.add(id);
+    for (const id of ids)
+      for (const extension of propsRef.current.extensions ?? [])
+        for (const ancestorId of extension.plugin?.prepareReveal?.(
+          runtime.store,
+          id,
+        ) ?? [])
+          expanded.add(ancestorId);
     const next: FrameViewProjection = {
       identity: {},
       expandedCellIds: expanded,
@@ -3079,22 +3084,24 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     const latestCell = runtime.store.cells[request.cellId];
     if (!latestCell) return { status: 'unavailable', code: 'missing-cell' };
     if (latestCell.hidden) return { status: 'unavailable', code: 'hidden' };
-    const frames: string[] = [];
-    let owner = runtime.index.parentOf.get(cell.id);
-    const seen = new Set<string>();
-    while (owner && !seen.has(owner)) {
-      seen.add(owner);
-      frames.unshift(owner);
-      if (owner === frameId) break;
-      owner = runtime.index.parentOf.get(owner);
-    }
-    if (frames[0] !== frameId)
-      return { status: 'unavailable', code: 'unsupported' };
-    const groups = groupAncestors(runtime.store, cell.id).reverse();
-    try {
-      runtime.select({ focus: [...frames, ...groups], ids: [cell.id] });
-    } catch {
-      return { status: 'unavailable', code: 'unsupported' };
+    if (!request.preserveSelection) {
+      const frames: string[] = [];
+      let owner = runtime.index.parentOf.get(cell.id);
+      const seen = new Set<string>();
+      while (owner && !seen.has(owner)) {
+        seen.add(owner);
+        frames.unshift(owner);
+        if (owner === frameId) break;
+        owner = runtime.index.parentOf.get(owner);
+      }
+      if (frames[0] !== frameId)
+        return { status: 'unavailable', code: 'unsupported' };
+      const groups = groupAncestors(runtime.store, cell.id).reverse();
+      try {
+        runtime.select({ focus: [...frames, ...groups], ids: [cell.id] });
+      } catch {
+        return { status: 'unavailable', code: 'unsupported' };
+      }
     }
     const svg = svgRef.current;
     if (!svg) return { status: 'cancelled', code: 'unmounted' };
@@ -3113,7 +3120,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       world: worldRef.current,
       store: runtime.store,
       frameId,
-      ids: [cell.id],
+      ids,
       parentOf: runtime.index.parentOf,
       layouts: (id) => displayedLayoutsRef.current.get(id) ?? frameLayouts(id),
     });
@@ -3154,7 +3161,8 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       true,
       { minZoom: Number.EPSILON },
     );
-    propsRef.current.onSelectionChange?.(runtime.selection);
+    if (!request.preserveSelection)
+      propsRef.current.onSelectionChange?.(runtime.selection);
     setRevealBounds(bounds);
     setRevealHighlight(cell.id);
     return { status: 'revealed', cellId: cell.id };

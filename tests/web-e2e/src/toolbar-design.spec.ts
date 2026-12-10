@@ -129,6 +129,12 @@ for (const [appearance, language] of [
           .getByTestId(`verd-${scenario.name}`),
       ).toBeVisible();
       await expect(toolbar(page)).toHaveCSS('width', '48px');
+      await expect(
+        page
+          .locator('.workspace-pane.is-active')
+          .getByTestId('app-menu-trigger')
+          .locator('.frame-tool-menu-caret'),
+      ).toHaveCount(0);
       const buttons = toolbar(page).getByRole('button');
       for (const button of await buttons.all()) {
         await expect(button).toHaveCSS('width', '36px');
@@ -136,6 +142,18 @@ for (const [appearance, language] of [
         await expect(button.locator('svg').first()).toBeVisible();
         await expect(button).toHaveText('');
         await expect(button).toHaveAttribute('aria-label', /.+/);
+        const ariaLabel = (await button.getAttribute('aria-label')) ?? '';
+        expect(ariaLabel).not.toMatch(/^(添加|插入|Add |Insert )/);
+      }
+      if (scenario.name === 'board') {
+        await expect(
+          toolbar(page)
+            .getByRole('button', {
+              name: language === 'zh' ? '形状' : 'Shape',
+              exact: true,
+            })
+            .locator('.frame-tool-menu-caret'),
+        ).toHaveCount(1);
       }
       if (scenario.action) {
         const cells = canvas(page).locator(
@@ -277,10 +295,10 @@ test('UML parameter popovers preserve self calls, branch drafts and one-step und
   await expect(page.getByTestId('verd-uml-sequence')).toBeVisible();
   const tools = toolbar(page).getByRole('group', { name: 'UML 工具' });
   await expect(
-    tools.getByRole('button', { name: '添加消息', exact: true }),
+    tools.getByRole('button', { name: '消息', exact: true }),
   ).toBeDisabled();
-  await tools.getByRole('button', { name: '添加参与者', exact: true }).click();
-  await tools.getByRole('button', { name: '添加 Actor', exact: true }).click();
+  await tools.getByRole('button', { name: '参与者', exact: true }).click();
+  await tools.getByRole('button', { name: 'Actor', exact: true }).click();
   await tools.getByRole('button', { name: '组合片段', exact: true }).click();
   const fragment = page.getByRole('dialog', { name: '组合片段', exact: true });
   await fragment.getByLabel('片段类型').selectOption('loop');
@@ -288,9 +306,10 @@ test('UML parameter popovers preserve self calls, branch drafts and one-step und
     .getByRole('button', { name: '添加 loop 片段', exact: true })
     .click();
   await expect(fragment).toHaveCount(0);
-  const trigger = tools.getByRole('button', { name: '添加消息', exact: true });
+  const trigger = tools.getByRole('button', { name: '消息', exact: true });
+  await expect(trigger.locator('.frame-tool-menu-caret')).toHaveCount(1);
   await trigger.click();
-  const message = page.getByRole('dialog', { name: '添加消息', exact: true });
+  const message = page.getByRole('dialog', { name: '消息', exact: true });
   const endpoint = await message.getByLabel('发送方 / 来源').inputValue();
   await message.getByLabel('接收方 / 目标').selectOption(endpoint);
   const operand = await message
@@ -317,11 +336,9 @@ test('UML parameter popovers preserve self calls, branch drafts and one-step und
   await expect(
     canvas(page).locator('[data-cell-kind="uml-message"]'),
   ).toHaveCount(0);
-  await tools
-    .getByRole('button', { name: '添加激活区间', exact: true })
-    .click();
+  await tools.getByRole('button', { name: '激活区间', exact: true }).click();
   const activation = page.getByRole('dialog', {
-    name: '添加激活区间',
+    name: '激活区间',
     exact: true,
   });
   await expect(activation.getByLabel('插入分支')).toHaveValue(operand!);

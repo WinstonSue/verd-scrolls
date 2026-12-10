@@ -63,7 +63,7 @@ export const createWorkflowUIPlugin = (): FrameUIPlugin => ({
   actions: [
     {
       id: 'workflow.start',
-      label: { zh: '添加流程图', en: 'Workflow' },
+      label: { zh: '添加流程图', en: 'Add workflow' },
       category: 'workflow',
       effect: 'content',
       getState: (c) => ({ enabled: !c.disabled }),

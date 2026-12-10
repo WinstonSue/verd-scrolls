@@ -990,8 +990,10 @@
         "packages/react/text/package.json",
         "packages/react/uml/package.json",
         "packages/react/workflow/package.json",
-        "packages/workspace/core/package.json"
-      ]
+        "packages/workspace/core/package.json",
+        "scripts/test-consumer.mjs"
+      ],
+      "inputDirectories": ["packages/engine/text", "tests/consumer"]
     },
     {
       "id": "script:release-proof",

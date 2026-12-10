@@ -2759,8 +2759,13 @@ export const createWorkspaceSession = (options: {
    */
   const syncFromHost = async () => {
     const readId = ++syncReadId;
+    if (pending.mkdirs.length > 0) {
+      syncQueued = true;
+      return;
+    }
     const baseFiles = new Map(files);
     const baseConfig = config;
+    const baseEntries = entries;
     const snapshot = await host.readSnapshot(handle);
     if (disposed || readId !== syncReadId) return;
     // A read can start while idle and finish after an edit or commit. Its
@@ -2773,6 +2778,7 @@ export const createWorkspaceSession = (options: {
       storageRetry ||
       inflight ||
       config !== baseConfig ||
+      entries !== baseEntries ||
       files.size !== baseFiles.size ||
       [...files].some(([id, entry]) => baseFiles.get(id) !== entry)
     ) {
@@ -2794,6 +2800,7 @@ export const createWorkspaceSession = (options: {
       inflight ||
       suspendSync > 0 ||
       config !== baseConfig ||
+      entries !== baseEntries ||
       files.size !== baseFiles.size ||
       [...files].some(([id, entry]) => baseFiles.get(id) !== entry)
     ) {

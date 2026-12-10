@@ -11,6 +11,8 @@ export const canonicalFrameProjection: FrameViewProjection = Object.freeze({
 });
 export interface FrameRevealRequest {
   cellId: string;
+  additionalCellIds?: readonly string[];
+  preserveSelection?: boolean;
   requestId: number;
   signal?: AbortSignal;
 }

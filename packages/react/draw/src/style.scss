@@ -2,3 +2,243 @@
 :where([data-frame-editor]) {
   --board-draw-installed: 1;
 }
+
+.frame-table-toolbar {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 36px;
+  padding: 4px 6px;
+  border: 1px solid
+    var(--vm-border, var(--board-border, var(--frame-table-border, #cbd5e1)));
+  border-radius: 10px;
+  background: var(
+    --vm-background,
+    var(--board-surface, var(--frame-table-surface, #ffffff))
+  );
+  color: var(
+    --vm-foreground,
+    var(--board-text, var(--frame-table-text, #0f172a))
+  );
+  box-shadow: var(--vm-shadow-toolbar, 0 4px 12px rgb(15 23 42 / 14%));
+  font: 12px/1.4
+    var(--vm-font, system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+  user-select: none;
+  pointer-events: auto;
+
+  &__divider {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin-inline: 3px;
+    background: var(--vm-border, var(--board-border, #cbd5e1));
+  }
+
+  &__color {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover {
+      background: var(--vm-fill-hover, var(--board-hover, #f1f5f9));
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--vm-focus, var(--board-primary, #6366f1));
+      outline-offset: -1px;
+    }
+
+    &::after {
+      content: '';
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      background: var(--table-fill-preview, #ffffff);
+      border: 1px solid
+        color-mix(
+          in srgb,
+          var(--vm-foreground, var(--board-text, #0f172a)) 24%,
+          transparent
+        );
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+      pointer-events: none;
+    }
+
+    input[type='color'] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+    }
+  }
+
+  &__btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover:not(:disabled) {
+      background: var(--vm-fill-hover, var(--board-hover, #f1f5f9));
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--vm-fill-active, var(--board-active, #eef2ff));
+      color: var(--vm-primary, var(--board-primary, #4f46e5));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--vm-focus, var(--board-primary, #6366f1));
+      outline-offset: -1px;
+    }
+
+    &:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+  }
+
+  &__select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  &__select {
+    box-sizing: border-box;
+    appearance: none;
+    height: 28px;
+    padding: 0 22px 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+
+    &:hover {
+      background: var(--vm-fill-hover, var(--board-hover, #f1f5f9));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--vm-focus, var(--board-primary, #6366f1));
+      outline-offset: -1px;
+    }
+  }
+
+  &__select-icon {
+    position: absolute;
+    right: 6px;
+    color: var(--vm-foreground-secondary, var(--board-text-secondary, #64748b));
+    pointer-events: none;
+  }
+
+  &__toggle {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      background: var(--vm-fill-hover, var(--board-hover, #f1f5f9));
+    }
+
+    &:has(input:checked) {
+      background: var(--vm-fill-active, var(--board-active, #eef2ff));
+      color: var(--vm-primary, var(--board-primary, #4f46e5));
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--vm-focus, var(--board-primary, #6366f1));
+      outline-offset: -1px;
+    }
+
+    input[type='checkbox'] {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--vm-primary, var(--board-primary, #4f46e5));
+      cursor: pointer;
+    }
+  }
+
+  &__count {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding-inline: 6px 2px;
+    color: var(--vm-foreground-secondary, var(--board-text-secondary, #64748b));
+    font: inherit;
+    white-space: nowrap;
+
+    input[type='number'] {
+      box-sizing: border-box;
+      width: 44px;
+      height: 24px;
+      padding: 0 4px;
+      border: 1px solid var(--vm-border-strong, var(--board-border, #cbd5e1));
+      border-radius: 5px;
+      background: var(
+        --vm-surface-inset,
+        var(--board-canvas, var(--frame-table-surface, #f8fafc))
+      );
+      color: var(
+        --vm-foreground,
+        var(--board-text, var(--frame-table-text, #0f172a))
+      );
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+
+      &:hover {
+        border-color: var(--vm-foreground-tertiary, #94a3b8);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--vm-focus, var(--board-primary, #6366f1));
+        outline-offset: -1px;
+      }
+    }
+  }
+}

@@ -560,7 +560,7 @@ test('workflow auto layout restores manual positions and keeps another graph iso
     .toBe(false);
   const manual = (await savedKind(page, 'workflow-task'))[0].geometry;
   await workflowPane
-    .getByRole('button', { name: '添加流程图', exact: true })
+    .getByRole('button', { name: '流程起点', exact: true })
     .click();
   await expect(cells(page, 'workflow-start')).toHaveCount(2);
   await expect
@@ -614,7 +614,7 @@ test('architecture layer sorting and module ownership changes survive undo, casc
   const moduleId = (await module.getAttribute('data-cell-id'))!;
   const layers = cells(page, 'architecture-layer');
   const firstId = (await layers.first().getAttribute('data-cell-id'))!;
-  await placeArchitectureTool(page, '添加层');
+  await placeArchitectureTool(page, '层');
   await expect(layers).toHaveCount(2);
   const layer = layers.and(
     page.locator(`[data-cell-id]:not([data-cell-id="${firstId}"])`),

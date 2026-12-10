@@ -5,7 +5,10 @@ import {
   frameScene,
 } from '@sue/board-core';
 import { createDrawPlugin, DrawKind } from '@sue/board-draw';
-import { type FrameActionContext, type FrameUIPlugin } from '@sue/board-react';
+import {
+  type FrameActionContext,
+  type FrameUIPlugin,
+} from '@sue/board-react';
 import { useState } from 'react';
 import { frameDrawExtensions } from './frame-draw-extension';
 import { createFrameDrawingTool } from './frame-drawing-tool';

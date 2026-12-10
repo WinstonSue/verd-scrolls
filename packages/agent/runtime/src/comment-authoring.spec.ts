@@ -290,3 +290,84 @@ it('requires a new Agent reply to survive in the final plan after file replaceme
     'thread',
   ]);
 });
+
+it('keeps old comments as discussions and changes type and target independently of status and replies', () => {
+  const file = document();
+  const anchor = captureTextCommentAnchor(file.text.content, {
+    from: 1,
+    to: 6,
+  });
+  if (!anchor) throw new Error('Missing test anchor');
+  const entry = { path: 'doc.verd-doc.json', file };
+  const created = runOperations(
+    [entry],
+    [
+      {
+        type: 'comment.create',
+        fileId: 'doc',
+        id: 'first',
+        anchor,
+        body: 'Discussion',
+      },
+      {
+        type: 'comment.create',
+        fileId: 'doc',
+        id: 'second',
+        anchor: { kind: 'file' },
+        body: 'Action',
+        kind: 'todo',
+      },
+    ],
+  ).entries;
+  expect(inspectComments(created[0].file).map(({ kind }) => kind)).toEqual([
+    'comment',
+    'todo',
+  ]);
+
+  const converted = runOperations(created, [
+    {
+      type: 'comment.setStatus',
+      fileId: 'doc',
+      commentId: 'first',
+      status: 'resolved',
+    },
+    {
+      type: 'comment.setKind',
+      fileId: 'doc',
+      commentId: 'first',
+      kind: 'todo',
+    },
+    {
+      type: 'comment.setAnchor',
+      fileId: 'doc',
+      commentId: 'first',
+      anchor: { kind: 'file' },
+    },
+    {
+      type: 'comment.reply',
+      fileId: 'doc',
+      commentId: 'first',
+      body: 'Follow-up',
+    },
+  ]).entries;
+  expect(converted[0].file.comments?.[0]).toMatchObject({
+    id: 'first',
+    kind: 'todo',
+    status: 'resolved',
+    originalQuote: 'Draft',
+    anchor: { kind: 'file' },
+    messages: [{ body: 'Discussion' }, { body: 'Follow-up' }],
+  });
+  const reverted = runOperations(converted, [
+    {
+      type: 'comment.setKind',
+      fileId: 'doc',
+      commentId: 'first',
+      kind: 'comment',
+    },
+  ]).entries[0].file;
+  expect(reverted.comments?.[0]).toEqual({
+    ...converted[0].file.comments?.[0],
+    kind: 'comment',
+  });
+});

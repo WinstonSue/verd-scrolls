@@ -1,3 +1,4 @@
+import { WorkspaceComments } from './workspace-comments';
 import type { ActionResult } from '@sue/board-common';
 import {
   WorkspaceButton,
@@ -6,6 +7,7 @@ import {
   SidebarSection,
   FileTreeMenu,
   type FileTreeMenuItem,
+  type CommentSurfaceProps,
 } from '@sue/verd-board-ui';
 import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
 import { ManagementContext } from './workspace-management-slots';
@@ -98,6 +100,8 @@ type Props = {
   overviewActive: boolean;
   compactSidebar?: boolean;
   onEnterWorkspace?(): Promise<boolean>;
+  commentsFor?(fileId: string): CommentSurfaceProps;
+  onOpenComment?(fileId: string, threadId: string): void;
   children: ReactNode;
   tree: ReactNode;
   revealFolder?: { path: string; nonce: number };
@@ -193,7 +197,7 @@ export function WorkspaceManagement(p: Props) {
     side: 'before' | 'after' | 'inside';
   } | null>(null);
   const changeView = useCallback(
-    (activeView: 'all' | 'file' | 'library') =>
+    (activeView: 'all' | 'file' | 'library' | 'comments') =>
       p.session.setSessionState({
         ...p.session.getState().session,
         activeView,
@@ -1122,7 +1126,7 @@ export function WorkspaceManagement(p: Props) {
   };
   const main = (
     <>
-      {(view === 'all' || view === 'library') && (
+      {(view === 'all' || view === 'library' || view === 'comments') && (
         <nav
           className="content-tabs"
           aria-label={t('工作区视图', 'Workspace views')}
@@ -1141,7 +1145,25 @@ export function WorkspaceManagement(p: Props) {
           >
             {t('图表', 'Charts')}
           </button>
+          {p.commentsFor && (
+            <button
+              type="button"
+              aria-current={view === 'comments' ? 'page' : undefined}
+              onClick={() => changeView('comments')}
+            >
+              {t('评论', 'Comments')}
+            </button>
+          )}
         </nav>
+      )}
+      {view === 'comments' && p.commentsFor && p.onOpenComment && (
+        <WorkspaceComments
+          files={files}
+          locale={p.locale}
+          readonly={p.readonly}
+          commentsFor={p.commentsFor}
+          onOpen={p.onOpenComment}
+        />
       )}
       {view === 'all' && (
         <section

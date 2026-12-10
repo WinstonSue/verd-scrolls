@@ -1,7 +1,10 @@
 import { Bot, MessageSquare } from 'lucide-react';
-import { CommentsPanel } from '../shared/comments-panel';
+import {
+  CommentsPanel,
+  type CommentActivation,
+} from '../shared/comments-panel';
 import { FrameCommentMarkers } from './frame-comment-markers';
-import type { CommentAnchor } from '@sue/board-common';
+import type { CommentAnchor, CommentThread } from '@sue/board-common';
 import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
 import {
   frameLanes,
@@ -286,20 +289,58 @@ export function FrameProductShell({
   const { t, language } = useI18n();
   const zh = language === 'zh';
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentAnchor, setCommentAnchor] = useState<CommentAnchor>({
-    kind: 'file',
-  });
+  const [composeComment, setComposeComment] = useState<{
+    anchor: CommentAnchor;
+  }>();
+  const [commentActivation, setCommentActivation] =
+    useState<CommentActivation>();
+  const [activeCommentId, setActiveCommentId] = useState<string>();
   const handledCommentRequest = useRef<string | undefined>(undefined);
   const commentRequest = commentSurface?.request;
+  const commentThreads = commentSurface?.threads;
   const acknowledgeCommentRequest = commentSurface?.onRequestHandled;
+  const revealComment = useCallback(
+    (thread: CommentThread) => {
+      const canvas = controller.current;
+      if (!canvas || thread.anchor.kind !== 'cells') return;
+      const [cellId, ...additionalCellIds] = thread.anchor.cellIds.filter(
+        (id) =>
+          id !== frameId &&
+          canvas.runtime.store.cells[id] &&
+          !canvas.runtime.store.cells[id].hidden,
+      );
+      if (cellId)
+        void canvas.revealTarget({
+          cellId,
+          additionalCellIds,
+          preserveSelection: true,
+          requestId: Date.now(),
+        });
+      else if (thread.anchor.cellIds.includes(frameId))
+        canvas.fitBounds(canvas.getContentBounds(), { animate: true });
+    },
+    [frameId],
+  );
   useEffect(() => {
     if (!commentRequest || handledCommentRequest.current === commentRequest.id)
       return;
+    if (!controller.current) return;
     handledCommentRequest.current = commentRequest.id;
-    setCommentAnchor(commentRequest.anchor);
+    if ('threadId' in commentRequest) {
+      const thread = commentThreads?.find(
+        ({ id }) => id === commentRequest.threadId,
+      );
+      if (thread) revealComment(thread);
+      setCommentActivation({ threadIds: [commentRequest.threadId] });
+    } else setComposeComment({ anchor: commentRequest.anchor });
     setCommentsOpen(true);
     acknowledgeCommentRequest?.(commentRequest.id);
-  }, [commentRequest, acknowledgeCommentRequest]);
+  }, [
+    commentRequest,
+    acknowledgeCommentRequest,
+    commentThreads,
+    revealComment,
+  ]);
   const interactionSettings = useInteractionPreferences();
   const [myOpen, setMyOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -1738,12 +1779,39 @@ export function FrameProductShell({
     const definition = definitionFor(id);
     return definition ? actionLabel(definition.label, language) : fallback;
   };
+  const railToolLabels: Record<string, { zh: string; en: string }> = {
+    'product.import-image': { zh: '图片', en: 'Image' },
+    'workflow.start': { zh: '流程起点', en: 'Workflow start' },
+    'architecture.layer': { zh: '层', en: 'Layer' },
+    'mind.add-child': { zh: '子主题', en: 'Child topic' },
+    'uml.add-class': { zh: '类', en: 'Class' },
+    'uml.add-interface': { zh: '接口', en: 'Interface' },
+    'uml.add-abstract': { zh: '抽象类', en: 'Abstract class' },
+    'uml.add-enum': { zh: '枚举', en: 'Enum' },
+    'uml.add-relation': { zh: '关系', en: 'Relation' },
+    'uml.add-participant': { zh: '参与者', en: 'Participant' },
+    'uml.add-actor': { zh: 'Actor', en: 'Actor' },
+    'uml.add-message': { zh: '消息', en: 'Message' },
+    'uml.add-note': { zh: '注释', en: 'Note' },
+    'uml.add-activation': { zh: '激活区间', en: 'Activation' },
+  };
+  const toolLabelFor = (id: string, fallback = id) =>
+    railToolLabels[id]?.[language] ?? labelFor(id, fallback);
   const shortcutFor = (id: string) => {
     const shortcut = definitionFor(id)?.shortcuts?.[0];
     return shortcut ? formatActionShortcut(shortcut) : undefined;
   };
   const actionTitle = (id: string) => {
     const label = labelFor(id),
+      shortcut = shortcutFor(id);
+    const title = shortcut ? `${label} — ${shortcut}` : label;
+    const state = stateFor(id);
+    return !state.enabled
+      ? `${title} — ${frameDisabledReason(state.reason, language)}`
+      : title;
+  };
+  const toolTitleFor = (id: string) => {
+    const label = toolLabelFor(id),
       shortcut = shortcutFor(id);
     const title = shortcut ? `${label} — ${shortcut}` : label;
     const state = stateFor(id);
@@ -1759,8 +1827,8 @@ export function FrameProductShell({
       <FrameIconButton
         actionId={id}
         testId={testId}
-        label={labelFor(id)}
-        title={actionTitle(id)}
+        label={toolLabelFor(id)}
+        title={toolTitleFor(id)}
         icon={icon}
         disabled={!state.enabled}
         pressed={state.checked}
@@ -1926,7 +1994,12 @@ export function FrameProductShell({
                     threads={commentSurface.threads}
                     controller={controller}
                     view={viewStateStore}
-                    open={() => setCommentsOpen(true)}
+                    locale={language}
+                    activeId={commentsOpen ? activeCommentId : undefined}
+                    open={(threadIds) => {
+                      setCommentActivation({ threadIds });
+                      setCommentsOpen(true);
+                    }}
                   />
                 ) : undefined
               }
@@ -2030,11 +2103,11 @@ export function FrameProductShell({
                         );
                         return;
                       }
-                      setCommentAnchor(
-                        ids.length
-                          ? { kind: 'cells', cellIds: ids }
+                      setComposeComment({
+                        anchor: ids.length
+                          ? { kind: 'cells', cellIds: [...ids] }
                           : { kind: 'file' },
-                      );
+                      });
                       setCommentsOpen(true);
                     }
                   : undefined
@@ -2119,21 +2192,13 @@ export function FrameProductShell({
                 <FrameIconButton
                   tooltipPlacement="bottom"
                   icon={MessageSquare}
-                  label={zh ? '注释' : 'Comments'}
+                  label={zh ? '评论' : 'Comments'}
                   pressed={commentsOpen}
                   testId="canvas-comments-toggle"
                   buttonProps={{
                     onMouseDown: (event) => event.preventDefault(),
                   }}
-                  onClick={() => {
-                    const ids = controller.current?.runtime.selection.ids ?? [];
-                    setCommentAnchor(
-                      ids.length
-                        ? { kind: 'cells', cellIds: [...ids] }
-                        : { kind: 'file' },
-                    );
-                    setCommentsOpen((open) => !open);
-                  }}
+                  onClick={() => setCommentsOpen((open) => !open)}
                 />
               )}
               <FrameIconButton
@@ -2325,8 +2390,8 @@ export function FrameProductShell({
                   />
                   <FrameIconButton
                     tooltipPlacement="right"
-                    label={labels.image}
-                    title={actionTitle('product.import-image')}
+                    label={toolLabelFor('product.import-image', labels.image)}
+                    title={toolTitleFor('product.import-image')}
                     icon={ImageIcon}
                     disabled={!stateFor('product.import-image').enabled}
                     onClick={() => runAction('product.import-image')}
@@ -2409,7 +2474,8 @@ export function FrameProductShell({
                 frameId={frameId}
                 language={language}
                 labelFor={labelFor}
-                titleFor={actionTitle}
+                toolLabelFor={toolLabelFor}
+                titleFor={toolTitleFor}
                 stateFor={stateFor}
                 executeAction={(id, args) =>
                   targetFor(id)?.executeAction(id, args, {
@@ -3816,23 +3882,15 @@ export function FrameProductShell({
                   ? { kind: 'cells', cellIds: [...ids] }
                   : { kind: 'file' };
               },
-              reveal: (thread) => {
-                if (thread.anchor.kind === 'cells') {
-                  const cellId = thread.anchor.cellIds.find(
-                    (id) => !!controller.current?.runtime.store.cells[id],
-                  );
-                  if (cellId)
-                    void controller.current?.revealTarget({
-                      cellId,
-                      requestId: Date.now(),
-                    });
-                }
-              },
+              reveal: revealComment,
             }}
             locale={language}
             readonly={readonly}
             open={commentsOpen}
-            anchor={commentAnchor}
+            compose={composeComment}
+            activation={commentActivation}
+            activeId={activeCommentId}
+            onActivate={setActiveCommentId}
             onClose={() => setCommentsOpen(false)}
           />
         )}

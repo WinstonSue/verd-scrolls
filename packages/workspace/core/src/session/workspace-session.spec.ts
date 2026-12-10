@@ -1,4 +1,8 @@
-import type { CellStore, FrameCell, FrameReferenceCell } from '@sue/board-core';
+import type {
+  CellStore,
+  FrameCell,
+  FrameReferenceCell,
+} from '@sue/board-core';
 import { describe, expect, it, vi } from 'vitest';
 import { createDocumentFile } from '../documents/document-files';
 import { WORKSPACE_ROOT_ID, type FrameFileV2 } from '../frames/frame-files';
@@ -130,6 +134,43 @@ const sessionOf = async (options?: { delayMs?: number }) => {
 
 const entryPaths = (session: WorkspaceSession) =>
   [...session.getState().files.values()].map((entry) => entry.path);
+
+const delaySnapshotRead = () => {
+  const inner = createMemoryWorkspaceHost();
+  let delayNextRead = false;
+  let releaseRead!: () => void;
+  let capturedRead!: () => void;
+  const captured = new Promise<void>((resolve) => {
+    capturedRead = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  const host: WorkspaceHost = {
+    ...inner,
+    // Explicit reads below reproduce the watch/read/commit interleaving.
+    subscribe: () => () => {},
+    readSnapshot: async (handle) => {
+      const delay = delayNextRead;
+      delayNextRead = false;
+      const snapshot = await inner.readSnapshot(handle);
+      if (delay) {
+        capturedRead();
+        await gate;
+      }
+      return snapshot;
+    },
+  };
+  return {
+    host,
+    inner,
+    waitForRead: () => {
+      delayNextRead = true;
+      return captured;
+    },
+    releaseRead,
+  };
+};
 
 describe('WorkspaceSession', () => {
   const directorySession = async () => {
@@ -987,38 +1028,14 @@ describe('WorkspaceSession', () => {
   it.each([false, true])(
     'discards a host read overtaken by a local edit (committed: %s)',
     async (commitBeforeReadReturns) => {
-      const inner = createMemoryWorkspaceHost();
-      let delayNextRead = false;
-      let releaseRead!: () => void;
-      let capturedRead!: () => void;
-      const captured = new Promise<void>((resolve) => {
-        capturedRead = resolve;
-      });
-      const gate = new Promise<void>((resolve) => {
-        releaseRead = resolve;
-      });
-      const host: WorkspaceHost = {
-        ...inner,
-        // Explicit reads below reproduce the watch/read/commit interleaving.
-        subscribe: () => () => {},
-        readSnapshot: async (handle) => {
-          const delay = delayNextRead;
-          delayNextRead = false;
-          const snapshot = await inner.readSnapshot(handle);
-          if (delay) {
-            capturedRead();
-            await gate;
-          }
-          return snapshot;
-        },
-      };
+      const { host, waitForRead, releaseRead } = delaySnapshotRead();
       const { handle } = await openSession({ host });
       const session = await openWorkspaceSession(host, handle, {
         delayMs: 60_000,
       });
       await session.apply({ type: 'create-file', file: fileFor('board-1') });
       await session.flush();
-      delayNextRead = true;
+      const captured = waitForRead();
       const sync = session.syncFromHost();
       await captured;
       await session.apply({
@@ -1039,6 +1056,42 @@ describe('WorkspaceSession', () => {
       );
       expect(await session.flush()).toBe(true);
       session.dispose();
+    },
+  );
+
+  it.each([false, true])(
+    'keeps a new folder when an older host snapshot arrives (committed: %s)',
+    async (commitBeforeReadReturns) => {
+      const { host, inner, waitForRead, releaseRead } = delaySnapshotRead();
+      const { handle } = await openSession({ host });
+      const session = await openWorkspaceSession(host, handle, {
+        delayMs: 60_000,
+      });
+      try {
+        const captured = waitForRead();
+        const sync = session.syncFromHost();
+        await captured;
+        expect(session.mkdir('Projects').ok).toBe(true);
+        const findFolder = (entries: WorkspaceHostSnapshot['entries']) =>
+          entries.find((entry) => entry.path === 'Projects');
+        const folder = findFolder(session.getState().entries);
+        expect(folder).toMatchObject({
+          kind: 'directory',
+          folderId: expect.any(String),
+        });
+        if (commitBeforeReadReturns) expect(await session.flush()).toBe(true);
+        releaseRead();
+        await sync;
+        if (!commitBeforeReadReturns) await session.syncFromHost();
+        expect(findFolder(session.getState().entries)).toEqual(folder);
+        expect(await session.flush()).toBe(true);
+        expect(
+          findFolder((await inner.readSnapshot(handle)).entries)?.folderId,
+        ).toBe(folder?.folderId);
+      } finally {
+        releaseRead();
+        session.dispose();
+      }
     },
   );
 

@@ -68,6 +68,8 @@ export interface DocumentReferenceChoice {
 
 export interface DocumentEditorProps {
   comments?: readonly CommentThread[];
+  activeCommentId?: string;
+  onCommentActivate?(threadIds: string[]): void;
   onCommentSelection?(anchor: TextCommentAnchor): void;
   selectionAction?: {
     label: string;

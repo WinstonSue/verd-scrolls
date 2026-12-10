@@ -478,6 +478,7 @@ button.workspace-reference-action,
 }
 .workspace-content:is(
   [data-management-view='all'],
+  [data-management-view='comments'],
   [data-management-view='library']
 ) {
   container: workspace-management / inline-size;

@@ -122,7 +122,7 @@ export const createArchitectureUIPlugin = (): FrameUIPlugin => ({
     },
     {
       id: 'architecture.layer',
-      label: { zh: '添加层', en: 'Layer' },
+      label: { zh: '添加层', en: 'Add layer' },
       category: 'architecture',
       effect: 'view',
       getState: (c) => ({

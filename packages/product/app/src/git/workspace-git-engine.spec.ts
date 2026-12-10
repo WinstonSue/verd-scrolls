@@ -18,7 +18,10 @@ import {
 } from '@sue/verd-board-workspace';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
 import { createDocumentFile } from '@sue/verd-board-workspace';
-import type { WorkspaceHandle, WorkspaceHost } from '@sue/verd-board-workspace';
+import type {
+  WorkspaceHandle,
+  WorkspaceHost,
+} from '@sue/verd-board-workspace';
 import { GitMemoryFs } from '@sue/verd-board-workspace';
 import { planGitPurge, rewriteGitPurge } from '@sue/verd-board-workspace';
 import { openWorkspaceSession } from '@sue/verd-board-workspace';

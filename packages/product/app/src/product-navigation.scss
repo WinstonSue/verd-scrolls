@@ -95,6 +95,15 @@
     &:hover:has(> .product-quick-file-open:not(:disabled)) {
       background: var(--vm-fill-hover);
     }
+
+    &:has(> input:checked) {
+      background: var(--vm-fill-active);
+    }
+
+    > input[type='checkbox'] {
+      flex: none;
+      margin-inline: var(--vm-space-8) 0;
+    }
   }
 
   .product-quick-file-open {
@@ -117,6 +126,18 @@
       white-space: nowrap;
     }
   }
+}
+
+.product-quick-file-selection {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: var(--vm-space-4);
+  background: var(--vm-background);
+}
+
+.product-quick-file-error {
+  white-space: pre-line;
 }
 
 .workspace-tab-bar[hidden],

@@ -1,4 +1,4 @@
-import type { BoardTextNode } from '@sue/board-common';
+import { commentKind, type BoardTextNode } from '@sue/board-common';
 import { createDocumentSchema } from '@sue/board-react-text/schema';
 import { aiOptimizeLabel } from '@sue/verd-board-ui';
 import {
@@ -72,10 +72,7 @@ export function prepareFileAgentTask(
     throw new Error('TARGET_CHANGED');
   if (
     target.commentIds?.some(
-      (id) =>
-        !entry.file.comments?.some(
-          (thread) => thread.id === id && thread.status === 'open',
-        ),
+      (id) => !entry.file.comments?.some((thread) => thread.id === id),
     )
   )
     throw new Error('TARGET_CHANGED');
@@ -88,9 +85,9 @@ export function prepareFileAgentTask(
         cellIds: target.cellIds,
         commentIds: target.commentIds,
         comments: target.commentIds
-          ? entry.file.comments?.filter((thread) =>
-              target.commentIds!.includes(thread.id),
-            )
+          ? entry.file.comments
+              ?.filter((thread) => target.commentIds!.includes(thread.id))
+              .map((thread) => ({ ...thread, kind: commentKind(thread) }))
           : undefined,
         version: entry.version,
       },

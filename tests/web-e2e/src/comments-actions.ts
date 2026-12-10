@@ -150,18 +150,26 @@ export async function selectCommentText(
   await expect
     .poll(() => page.evaluate(() => getSelection()?.toString()))
     .toBe(selected);
-  await page.getByRole('button', { name: '添加注释', exact: true }).click();
+  await page.getByRole('button', { name: '添加评论', exact: true }).click();
   await expect(activeCommentsPanel(page)).toBeVisible();
   return activeCommentsPanel(page);
 }
 
-export async function postComment(panel: Locator, body: string) {
-  await panel.getByRole('textbox', { name: '新注释', exact: true }).fill(body);
-  await panel.getByRole('button', { name: '发送注释', exact: true }).click();
+export async function postComment(
+  panel: Locator,
+  body: string,
+  expectedTarget?: string,
+) {
+  await panel.getByRole('textbox', { name: '新评论', exact: true }).fill(body);
+  if (expectedTarget)
+    await expect(panel.getByTestId('comment-draft-target')).toHaveText(
+      expectedTarget,
+    );
+  await panel.getByRole('button', { name: '发送评论', exact: true }).click();
   const thread = panel.locator('article').filter({ hasText: body });
   await expect(thread).toBeVisible();
   await expect(
-    panel.getByRole('textbox', { name: '新注释', exact: true }),
+    panel.getByRole('textbox', { name: '新评论', exact: true }),
   ).toBeEmpty();
   return thread;
 }

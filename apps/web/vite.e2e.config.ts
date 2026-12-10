@@ -9,21 +9,21 @@ export default mergeConfig(web, {
   resolve: {
     alias: [
       {
-        find: /^@sue\/verd-board-app$/,
+        find: /^@w-sue\/verd-board-app$/,
         replacement: path.resolve(
           __dirname,
           '../../packages/product/app/src/index.ts',
         ),
       },
       {
-        find: /^@sue\/verd-board-ui$/,
+        find: /^@w-sue\/verd-board-ui$/,
         replacement: path.resolve(
           __dirname,
           '../../packages/product/ui/src/index.ts',
         ),
       },
       {
-        find: /^@sue\/board-react-text$/,
+        find: /^@w-sue\/board-react-text$/,
         replacement: path.resolve(
           __dirname,
           '../../packages/react/text/src/index.ts',

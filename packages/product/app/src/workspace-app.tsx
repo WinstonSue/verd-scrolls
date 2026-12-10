@@ -1,6 +1,15 @@
 import { DocumentMarkdownHost } from './documents/document-markdown';
-import type { CommentAnchor, CommentThread } from '@sue/board-common';
-import type { CommentSurfaceProps } from '@sue/verd-board-ui';
+import {
+  withCommentAnchor,
+  isBoardTextDocument,
+  deriveBoardTextPlainText,
+  type CommentAnchor,
+  type CommentThread,
+} from '@sue/board-common';
+import type {
+  CommentNavigation,
+  CommentSurfaceProps,
+} from '@sue/verd-board-ui';
 import { resolveTextCommentAnchor } from '@sue/board-react-text/schema';
 import {
   WorkspaceCommentTaskDialog,
@@ -121,6 +130,7 @@ import {
   type WorkspaceNavigationRequest,
 } from '@sue/verd-board-workspace';
 import { createArchitecturePlugin } from '@sue/board-architecture';
+import { isNodeCell, isEdgeCell } from '@sue/board-core';
 import type { FrameSnapshot } from '@sue/board-core';
 import {
   createCellRegistry,
@@ -410,15 +420,7 @@ function WorkspaceAppShell({
     editPhase === 'recovering';
   const [commentTask, setCommentTask] = useState<CommentTaskRun>();
   const [commentRequests, setCommentRequests] = useState(
-    () =>
-      new Map<
-        string,
-        {
-          session: WorkspaceSession;
-          id: string;
-          anchor: CommentAnchor;
-        }
-      >(),
+    () => new Map<string, CommentNavigation & { session: WorkspaceSession }>(),
   );
   const [agentHandoff, setAgentHandoff] = useState<{
     session: WorkspaceSession;
@@ -2891,6 +2893,7 @@ function WorkspaceAppShell({
       locale={locale}
       actions={productNavigation.quickFiles}
       visible={!productNavigation.quickFileTabs || quickTabs.listVisible}
+      onPartialOpenError={quickTabs.reportOpenError}
     />
   );
   const renderProduct = (layout: ReactNode) => (
@@ -3857,26 +3860,31 @@ function WorkspaceAppShell({
       kind === 'folder' ? { kind, path, folderId } : { kind, path };
     void handoffAgent(target);
   };
-  const requestCommentTarget = async (
+  const navigateToComment = async (
     fileId: string,
-    anchor: CommentAnchor,
+    request: { anchor: CommentAnchor } | { threadId: string },
   ) => {
     const target = session;
-    if (!target || readonly) return;
+    if (!target) return;
+    const openingThread = 'threadId' in request;
+    if (!openingThread && (readonly || target.getState().contentLocked)) return;
     try {
-      const editing = await workspaceEditing.current()();
-      if (editing.status !== 'completed' && editing.status !== 'noop')
-        throw new Error('SAVE_FAILED');
-      if (!(await target.flush())) throw new Error('SAVE_FAILED');
+      if (!target.getState().contentLocked) {
+        const editing = await workspaceEditing.current()();
+        if (editing.status !== 'completed' && editing.status !== 'noop')
+          throw new Error('SAVE_FAILED');
+        if (!openingThread && !(await target.flush()))
+          throw new Error('SAVE_FAILED');
+      }
       const opened = await openFile(fileId, false, false, target);
       if (opened.status !== 'completed' && opened.status !== 'noop')
         throw new Error('TARGET_UNAVAILABLE');
       setCommentRequests((current) => {
         const next = new Map(current);
         next.set(fileId, {
+          ...structuredClone(request),
           session: target,
           id: crypto.randomUUID(),
-          anchor: structuredClone(anchor),
         });
         return next;
       });
@@ -3884,11 +3892,32 @@ function WorkspaceAppShell({
       notify(knownAgentError(locale, String(cause)), 'error');
     }
   };
+  const requestCommentTarget = (fileId: string, anchor: CommentAnchor) =>
+    navigateToComment(fileId, { anchor });
+  const validateCommentTarget = (
+    file: WorkspaceFile,
+    anchor: CommentAnchor,
+  ) => {
+    if (anchor.kind === 'cells') {
+      if (
+        file.format !== 'verd-frame' ||
+        anchor.cellIds.some(
+          (id) => !Object.hasOwn(file.cells, id) && file.frame.id !== id,
+        )
+      )
+        throw new Error('TARGET_CHANGED');
+    } else if (
+      anchor.kind === 'text' &&
+      (file.format !== 'verd-document' ||
+        !resolveTextCommentAnchor(file.text.content, anchor))
+    )
+      throw new Error('TARGET_CHANGED');
+  };
   const updateComments = async (
     fileId: string,
     update: (file: WorkspaceFile) => CommentThread[],
   ) => {
-    if (!session || presentationReadonly)
+    if (!session || presentationReadonly || session.getState().contentLocked)
       throw new Error('WORKSPACE_READ_ONLY');
     const flushed = await workspaceEditing.current({
       fileId,
@@ -3897,6 +3926,8 @@ function WorkspaceAppShell({
     if (flushed.status !== 'completed' && flushed.status !== 'noop')
       throw new Error('SAVE_FAILED');
     if (!(await session.flush())) throw new Error('SAVE_FAILED');
+    if (session.getState().contentLocked)
+      throw new Error('WORKSPACE_READ_ONLY');
     const entry =
       session.getState().documents.get(fileId) ??
       session.getState().files.get(fileId);
@@ -3911,14 +3942,25 @@ function WorkspaceAppShell({
       throw new Error(
         result.diagnostics.map(({ message }) => message).join('; '),
       );
-    if (!(await session.flush())) throw new Error('SAVE_FAILED');
   };
   const commentsFor = (fileId: string): CommentSurfaceProps => {
     const file =
       session!.getState().documents.get(fileId)?.file ??
       session!.getState().files.get(fileId)?.file;
+    const updateThread = (
+      threadId: string,
+      update: (thread: CommentThread, current: WorkspaceFile) => CommentThread,
+    ) =>
+      updateComments(fileId, (current) => {
+        if (!current.comments?.some(({ id }) => id === threadId))
+          throw new Error('TARGET_UNAVAILABLE');
+        return current.comments.map((thread) =>
+          thread.id === threadId ? update(thread, current) : thread,
+        );
+      });
     return {
       threads: file?.comments ?? [],
+      readonly: session!.getState().contentLocked,
       request:
         commentRequests.get(fileId)?.session === session
           ? commentRequests.get(fileId)
@@ -3930,41 +3972,59 @@ function WorkspaceAppShell({
           next.delete(fileId);
           return next;
         }),
-      locationAvailable: (thread) =>
-        thread.anchor.kind === 'file' ||
-        (thread.anchor.kind === 'cells'
-          ? file?.format === 'verd-frame' &&
-            thread.anchor.cellIds.every(
-              (id) => !!file.cells[id] || file.frame.id === id,
-            )
-          : file?.format === 'verd-document' &&
-            !!resolveTextCommentAnchor(file.text.content, thread.anchor)),
-      onCreate: (anchor, body) =>
-        updateComments(fileId, (current) => {
+      location: (thread) => {
+        const { anchor } = thread;
+        if (anchor.kind === 'file') return 'attached';
+        if (anchor.kind === 'text') {
+          if (
+            file?.format === 'verd-document' &&
+            resolveTextCommentAnchor(file.text.content, anchor)
+          )
+            return 'attached';
+          return anchor.state === 'stale' ? 'stale' : 'detached';
+        }
+        if (file?.format !== 'verd-frame') return 'detached';
+        const visible = anchor.cellIds.filter(
+          (id) =>
+            id === file.frame.id ||
+            (Object.hasOwn(file.cells, id) && !file.cells[id].hidden),
+        ).length;
+        return !visible
+          ? 'detached'
+          : visible < anchor.cellIds.length
+            ? 'partial'
+            : 'attached';
+      },
+      summarize: (anchor) => {
+        if (anchor.kind !== 'cells' || file?.format !== 'verd-frame') return '';
+        return anchor.cellIds
+          .map((id) => {
+            const cell = id === file.frame.id ? file.frame : file.cells[id];
+            if (isNodeCell(cell)) {
+              const text = cell.content?.text;
+              return isBoardTextDocument(text)
+                ? deriveBoardTextPlainText(text.content).slice(0, 80) ||
+                    cell.name ||
+                    id
+                : cell.content?.label || cell.name || id;
+            }
+            return (
+              (isEdgeCell(cell) &&
+                cell.labels?.map(({ text }) => text).join(' ')) ||
+              id
+            );
+          })
+          .join(locale === 'zh' ? '、' : ', ');
+      },
+      onCreate: async (anchor, body) => {
+        const id = crypto.randomUUID();
+        await updateComments(fileId, (current) => {
           if (!body.trim()) throw new Error('EMPTY_COMMENT');
-          if (
-            (current.format === 'verd-frame' && anchor.kind === 'text') ||
-            (current.format === 'verd-document' && anchor.kind === 'cells')
-          )
-            throw new Error('INVALID_COMMENT_TARGET');
-          if (
-            anchor.kind === 'cells' &&
-            (current.format !== 'verd-frame' ||
-              anchor.cellIds.some(
-                (id) => !current.cells[id] && current.frame.id !== id,
-              ))
-          )
-            throw new Error('TARGET_CHANGED');
-          if (
-            anchor.kind === 'text' &&
-            (current.format !== 'verd-document' ||
-              !resolveTextCommentAnchor(current.text.content, anchor))
-          )
-            throw new Error('TARGET_CHANGED');
+          validateCommentTarget(current, anchor);
           return [
             ...(current.comments ?? []),
             {
-              id: crypto.randomUUID(),
+              id,
               anchor: structuredClone(anchor),
               status: 'open',
               messages: [
@@ -3977,38 +4037,33 @@ function WorkspaceAppShell({
               ],
             },
           ];
-        }),
+        });
+        return id;
+      },
       onReply: (threadId, body) =>
-        updateComments(fileId, (current) => {
-          if (
-            !body.trim() ||
-            !current.comments?.some(({ id }) => id === threadId)
-          )
-            throw new Error('TARGET_UNAVAILABLE');
-          return current.comments.map<CommentThread>((thread) =>
-            thread.id !== threadId
-              ? thread
-              : {
-                  ...thread,
-                  messages: [
-                    ...thread.messages,
-                    {
-                      id: crypto.randomUUID(),
-                      role: 'user',
-                      body: body.trim(),
-                      createdAt: new Date().toISOString(),
-                    },
-                  ],
-                },
-          );
+        updateThread(threadId, (thread) => {
+          if (!body.trim()) throw new Error('EMPTY_COMMENT');
+          return {
+            ...thread,
+            messages: [
+              ...thread.messages,
+              {
+                id: crypto.randomUUID(),
+                role: 'user',
+                body: body.trim(),
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          };
         }),
       onStatus: (threadId, status) =>
-        updateComments(fileId, (current) => {
-          if (!current.comments?.some(({ id }) => id === threadId))
-            throw new Error('TARGET_UNAVAILABLE');
-          return current.comments.map<CommentThread>((thread) =>
-            thread.id === threadId ? { ...thread, status } : thread,
-          );
+        updateThread(threadId, (thread) => ({ ...thread, status })),
+      onKind: (threadId, kind) =>
+        updateThread(threadId, (thread) => ({ ...thread, kind })),
+      onAnchor: (threadId, anchor) =>
+        updateThread(threadId, (thread, current) => {
+          validateCommentTarget(current, anchor);
+          return withCommentAnchor(thread, anchor);
         }),
       onAgent: (commentIds) => void startComments(fileId, commentIds),
     };
@@ -4018,8 +4073,8 @@ function WorkspaceAppShell({
     if (!active || commentTask) return;
     const task =
       locale === 'zh'
-        ? '根据选定注释调整当前文件，逐条用 comment.reply 说明处理结果或未处理原因，保持注释未解决。先获取工作区编辑锁，重新读取后生成计划，验证和预览后应用，最后释放锁。'
-        : 'Revise the current file from the selected comments. Reply to each with comment.reply explaining the outcome or why it was not handled. Keep threads open. Acquire the workspace edit lock, re-read, plan, validate and preview, apply, then release the lock.';
+        ? '根据选定评论调整当前文件，逐条用 comment.reply 说明处理结果或未处理原因，保留评论的类型和状态。先获取工作区编辑锁，重新读取后生成计划，验证和预览后应用，最后释放锁。'
+        : 'Revise the current file from the selected comments. Reply to each with comment.reply explaining the outcome or why it was not handled. Preserve each thread’s type and status. Acquire the workspace edit lock, re-read, plan, validate and preview, apply, then release the lock.';
     try {
       if (!localAgent) {
         await handoffAgent({ kind: 'file', fileId, commentIds }, task);
@@ -4737,6 +4792,7 @@ function WorkspaceAppShell({
   })();
   const allContentVisible =
     snapshot.session.activeView === 'all' ||
+    snapshot.session.activeView === 'comments' ||
     (!snapshot.session.activeView && !snapshot.session.tabs.length);
   const activeResourcePath =
     !productView && ordinaryResource && ordinaryResource.session === session
@@ -4761,7 +4817,9 @@ function WorkspaceAppShell({
     (allContentVisible || libraryOpen);
   const openWorkspaceOverview = async () => {
     if (!(await changeProductPage('workspace'))) return false;
-    const editing = await workspaceEditing.current()();
+    const editing = snapshot.contentLocked
+      ? { status: 'noop' as const }
+      : await workspaceEditing.current()();
     if (editing.status !== 'completed' && editing.status !== 'noop') {
       notify(
         'message' in editing && editing.message
@@ -4840,6 +4898,10 @@ function WorkspaceAppShell({
         >
           <WorkspaceManagement
             onEnterWorkspace={openWorkspaceOverview}
+            commentsFor={commentsFor}
+            onOpenComment={(fileId, threadId) =>
+              void navigateToComment(fileId, { threadId })
+            }
             overviewActive={browsableWorkspace}
             compactSidebar={
               (!!productView && productPage === 'home') || browsableWorkspace

@@ -1,5 +1,6 @@
 /** Comments are file metadata, never part of the visible document body. */
 export type CommentRole = 'user' | 'agent';
+export type CommentKind = 'comment' | 'todo';
 export type CommentStatus = 'open' | 'resolved';
 
 export interface CommentMessage {
@@ -35,7 +36,31 @@ export interface CommentThread {
   id: string;
   anchor: CommentAnchor;
   status: CommentStatus;
+  kind?: CommentKind;
+  /** Creation-time quote retained when a user explicitly replaces the target. */
+  originalQuote?: string;
   messages: CommentMessage[];
+}
+
+export const commentKind = (thread: CommentThread): CommentKind =>
+  thread.kind ?? 'comment';
+
+export const originalCommentQuote = (thread: CommentThread) =>
+  thread.originalQuote ??
+  (thread.anchor.kind === 'text'
+    ? (thread.anchor.originalQuote ?? thread.anchor.quote)
+    : undefined);
+
+export function withCommentAnchor(
+  thread: CommentThread,
+  anchor: CommentAnchor,
+): CommentThread {
+  const originalQuote = originalCommentQuote(thread);
+  return {
+    ...thread,
+    anchor: structuredClone(anchor),
+    ...(originalQuote === undefined ? {} : { originalQuote }),
+  };
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -87,6 +112,11 @@ export const isCommentThread = (value: unknown): value is CommentThread =>
   record(value) &&
   id(value['id']) &&
   isCommentAnchor(value['anchor']) &&
+  (value['kind'] === undefined ||
+    value['kind'] === 'comment' ||
+    value['kind'] === 'todo') &&
+  (value['originalQuote'] === undefined ||
+    typeof value['originalQuote'] === 'string') &&
   (value['status'] === 'open' || value['status'] === 'resolved') &&
   Array.isArray(value['messages']) &&
   value['messages'].length > 0 &&

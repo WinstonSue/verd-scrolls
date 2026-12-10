@@ -1,4 +1,6 @@
 import {
+  commentKind,
+  originalCommentQuote,
   deriveBoardTextPlainText,
   isBoardTextDocument,
   type CommentThread,
@@ -29,10 +31,12 @@ export function inspectComments(file: WorkspaceFile, cellId?: string) {
         (thread.anchor.kind === 'cells' &&
           thread.anchor.cellIds.includes(cellId)),
     )
-    .map((thread) => {
+    .map((stored) => {
+      const thread = { ...stored, kind: commentKind(stored) };
+      const quote = originalCommentQuote(thread);
       const anchor = thread.anchor;
       if (anchor.kind === 'file')
-        return { ...thread, anchorState: 'attached' as const };
+        return { ...thread, quote, anchorState: 'attached' as const };
       if (anchor.kind === 'text') {
         const range =
           file.format === 'verd-document'
@@ -46,7 +50,7 @@ export function inspectComments(file: WorkspaceFile, cellId?: string) {
               ? 'stale'
               : 'detached',
           range,
-          quote: anchor.originalQuote ?? anchor.quote,
+          quote,
         };
       }
       const cells = anchor.cellIds.map((id) => {
@@ -60,9 +64,12 @@ export function inspectComments(file: WorkspaceFile, cellId?: string) {
       });
       return {
         ...thread,
-        anchorState: cells.some((cell) => cell.missing)
+        quote,
+        anchorState: cells.every((cell) => cell.missing)
           ? 'detached'
-          : 'attached',
+          : cells.some((cell) => cell.missing)
+            ? 'partial'
+            : 'attached',
         cells,
       };
     });
@@ -76,8 +83,7 @@ export function selectedComments(
     throw new Error('INVALID_TARGET');
   return ids.map((id) => {
     const matches = file.comments?.filter((thread) => thread.id === id) ?? [];
-    if (matches.length !== 1 || matches[0].status !== 'open')
-      throw new Error('TARGET_CHANGED');
+    if (matches.length !== 1) throw new Error('TARGET_CHANGED');
     return matches[0];
   });
 }

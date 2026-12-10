@@ -84,30 +84,14 @@ const renderWorkflowShape = (context: FrameRenderContext) => {
 
   if (cell.kind === 'workflow-start') {
     const r = Math.min(b.width, b.height) / 2;
-    const showGlyph = b.width >= 76 && b.height >= 28;
-    const gx = b.x + Math.min(18, b.height * 0.36);
-    const gy = b.y + b.height / 2;
-    return createElement(
-      'g',
-      null,
-      createElement('rect', {
-        x: b.x,
-        y: b.y,
-        width: b.width,
-        height: b.height,
-        rx: r,
-        ry: r,
-      }),
-      showGlyph
-        ? createElement('path', {
-            'data-frame-interaction-ignore': '',
-            d: `M ${gx} ${gy - 4.5} L ${gx + 7.5} ${gy} L ${gx} ${gy + 4.5} Z`,
-            fill: visual.strokeColor ?? visual.textColor ?? theme.text,
-            fillOpacity: 0.78,
-            stroke: 'none',
-          })
-        : null,
-    );
+    return createElement('rect', {
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+      rx: r,
+      ry: r,
+    });
   }
 
   if (cell.kind === 'workflow-task') {
@@ -181,11 +165,14 @@ export const createWorkflowFrameExtensions = (
       renderShape: renderWorkflowShape,
       textBounds: ({ cell, geometry }) => {
         const b = geometry ?? (cell as NodeCell).geometry;
-        if (b.width < 76) return b;
+        const inset = Math.min(
+          9,
+          Math.max(4, Math.min(b.width, b.height) * 0.14),
+        );
         return {
-          x: b.x + 14,
+          x: b.x + inset,
           y: b.y,
-          width: Math.max(24, b.width - 18),
+          width: Math.max(24, b.width - inset * 2),
           height: b.height,
         };
       },

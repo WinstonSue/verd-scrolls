@@ -8,32 +8,48 @@ export function FrameCommentMarkers({
   threads,
   controller,
   view,
+  locale,
+  activeId,
   open,
 }: {
   threads: readonly CommentThread[];
   controller: RefObject<FrameCanvasController | null>;
   view: FrameViewStateStore;
-  open(): void;
+  locale: 'zh' | 'en';
+  activeId?: string;
+  open(threadIds: string[]): void;
 }) {
   useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
   const canvas = controller.current;
   if (!canvas) return null;
   const { zoom, origination } = canvas.getCamera();
-  const counts = new Map<string, number>();
-  for (const thread of threads)
-    if (thread.status === 'open' && thread.anchor.kind === 'cells')
-      for (const id of thread.anchor.cellIds)
-        counts.set(id, (counts.get(id) ?? 0) + 1);
+  const commentsByCell = new Map<string, string[]>();
+  for (const thread of threads) {
+    if (thread.anchor.kind !== 'cells') continue;
+    for (const id of thread.anchor.cellIds) {
+      const ids = commentsByCell.get(id) ?? [];
+      ids.push(thread.id);
+      commentsByCell.set(id, ids);
+    }
+  }
   return (
     <div className="frame-comment-markers" data-testid="canvas-comment-markers">
-      {[...counts].map(([id, count]) => {
+      {[...commentsByCell].map(([id, threadIds]) => {
+        if (canvas.runtime.store.cells[id]?.hidden) return null;
+        const count = threadIds.length;
         const bounds = cellArrangementBounds(canvas.runtime.store, id);
         if (!bounds) return null;
         return (
           <button
             key={id}
             type="button"
-            aria-label={`Comments: ${count}`}
+            aria-current={
+              (activeId !== undefined && threadIds.includes(activeId)) ||
+              undefined
+            }
+            aria-label={
+              locale === 'zh' ? `${count} 条评论` : `Comments: ${count}`
+            }
             style={{
               left: (bounds.x + bounds.width - origination[0]) * zoom,
               top: (bounds.y - origination[1]) * zoom,
@@ -41,7 +57,7 @@ export function FrameCommentMarkers({
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
-              open();
+              open(threadIds);
             }}
           >
             {count}

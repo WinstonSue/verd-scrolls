@@ -1,5 +1,8 @@
 import { useActionSource } from '@sue/board-react-actions';
-import { frameSelectionActionId, FrameSettingsControl } from '@sue/board-react';
+import {
+  frameSelectionActionId,
+  FrameSettingsControl,
+} from '@sue/board-react';
 import {
   collectLayoutPlacementBlocks,
   frameScene,

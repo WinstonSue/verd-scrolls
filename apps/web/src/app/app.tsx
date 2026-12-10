@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { WorkspaceApp, createServiceWorkspaceHost } from '@sue/verd-board-app';
+import {
+  WorkspaceApp,
+  createServiceWorkspaceHost,
+} from '@sue/verd-board-app';
 import { ProviderHarness } from './harness';
 import {
   BrowserMigration,

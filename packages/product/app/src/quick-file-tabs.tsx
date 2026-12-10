@@ -225,6 +225,7 @@ export function useQuickFileTabs(
     slot,
     flushActive,
     listVisible: visible && state.activeKey === null,
+    reportOpenError: setError,
     showList: () => select(null).catch(() => {}),
     render(list: ReactNode) {
       if (!api || !target) return null;

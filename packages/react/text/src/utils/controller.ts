@@ -11,12 +11,13 @@ import {
 import { measureContainerSize } from './measure';
 
 /** Snapshot browser input before the editor's selection observer catches up. */
-export function editorTextSelection(editor: Editor): BoardTextSelection | null {
+export function readDomTextSelection(
+  editor: Editor,
+): BoardTextSelection | null {
   if (editor.isDestroyed) return null;
   const view = editor.view;
   const native = view.dom.ownerDocument.getSelection();
   if (
-    view.hasFocus() &&
     native?.anchorNode &&
     native.focusNode &&
     view.dom.contains(native.anchorNode) &&
@@ -33,6 +34,13 @@ export function editorTextSelection(editor: Editor): BoardTextSelection | null {
       // An atom or composing DOM range may have no current model mapping.
     }
   }
+  return null;
+}
+
+export function editorTextSelection(editor: Editor): BoardTextSelection | null {
+  if (editor.isDestroyed) return null;
+  const native = editor.view.hasFocus() ? readDomTextSelection(editor) : null;
+  if (native) return native;
   const { from, to } = editor.state.selection;
   return { from, to, collapsed: from === to };
 }

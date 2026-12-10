@@ -32,7 +32,10 @@ import {
   type ActionSource,
 } from '@sue/board-react-actions';
 import { createDocumentExtensions } from '../../constants/editor-config';
-import { documentFromEditor } from '../../utils/controller';
+import {
+  documentFromEditor,
+  readDomTextSelection,
+} from '../../utils/controller';
 import { safeFocus } from '../../utils/measure';
 import { createDocumentController } from './document-controller';
 import { DocumentGroupTracker } from './document-groups';
@@ -57,6 +60,8 @@ import { DocumentBlockPopover } from './document-block-popover';
 import {
   documentCommentsForState,
   syncDocumentComments,
+  activeDocumentComment,
+  documentCommentsKey,
 } from './document-comments';
 import { LinkEditorHost, requestDocumentLink } from '../../link-editor-host';
 import './document-editor.scss';
@@ -92,6 +97,8 @@ const nextChangeId = () => `doc-change-${++changeSeq}`;
 
 export const DocumentEditor: React.FC<DocumentEditorProps> = ({
   comments,
+  activeCommentId,
+  onCommentActivate,
   onCommentSelection,
   value,
   locale = 'zh',
@@ -129,6 +136,9 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
   } | null>(null);
   const readonlyRef = useRef(readonly);
   const commentsRef = useRef(comments);
+  const commentActivateRef = useRef(onCommentActivate);
+  const commentPress = useRef<{ x: number; y: number } | null>(null);
+  commentActivateRef.current = onCommentActivate;
   commentsRef.current = comments;
   readonlyRef.current = readonly;
   const linkHost = useContext(LinkEditorHost);
@@ -790,6 +800,53 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
           return insertImageFile(file, at?.pos ?? view.state.selection.from);
         },
         handleDOMEvents: {
+          pointerdown: (_view, event) => {
+            commentPress.current = { x: event.clientX, y: event.clientY };
+            return false;
+          },
+          click: (view, event) => {
+            const activate = commentActivateRef.current;
+            const press = commentPress.current;
+            commentPress.current = null;
+            const target = event.target;
+            if (
+              !activate ||
+              event.detail !== 1 ||
+              event.button !== 0 ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              (press &&
+                Math.hypot(event.clientX - press.x, event.clientY - press.y) >
+                  4) ||
+              !(target instanceof Element) ||
+              target.closest('a, button')
+            )
+              return false;
+            const mark = target.closest('.document-comment-range');
+            const ranges = documentCommentsKey.getState(view.state)?.ranges;
+            const clicked =
+              mark && ranges?.get(mark.getAttribute('data-comment-id') ?? '');
+            if (!clicked || !ranges) return false;
+            // Use the browser click: ProseMirror can count a quick return from the
+            // sidebar as part of an earlier double click inside the editor.
+            const pos = view.posAtCoords({
+              left: event.clientX,
+              top: event.clientY,
+            })?.pos;
+            if (pos === undefined) return false;
+            // Pull an end-boundary caret inside its mark to exclude neighbors.
+            const point = Math.min(
+              Math.max(pos, clicked.from),
+              clicked.to - 0.5,
+            );
+            const ids = [...ranges]
+              .filter(([, range]) => point >= range.from && point < range.to)
+              .map(([id]) => id);
+            if (!ids.length) return false;
+            activate(ids);
+            return true;
+          },
           compositionstart: () => {
             composingRef.current = true;
             groupTrackerRef.current!.compositionStart();
@@ -814,7 +871,28 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
           groupTrackerRef.current!.breakInputGroup();
         }
       },
-      onBlur: () => {
+      onBlur: ({ editor: editor_ }) => {
+        const { state, view } = editor_;
+        if (
+          commentsRef.current !== undefined &&
+          !view.composing &&
+          !composingRef.current &&
+          state.selection instanceof TextSelection &&
+          !state.selection.empty
+        ) {
+          // The composer can take focus before ProseMirror observes a click
+          // that collapsed the document selection.
+          const caret = readDomTextSelection(editor_);
+          if (
+            caret?.collapsed &&
+            state.doc.resolve(caret.from).parent.inlineContent
+          )
+            view.dispatch(
+              state.tr
+                .setSelection(TextSelection.create(state.doc, caret.from))
+                .setMeta('addToHistory', false),
+            );
+        }
         dismissInsertPopup();
         groupTrackerRef.current!.breakInputGroup();
       },
@@ -988,6 +1066,15 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
       onReadyRef.current?.(null);
     };
   }, [editor]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(
+      editor.state.tr
+        .setMeta(activeDocumentComment, activeCommentId ?? null)
+        .setMeta('addToHistory', false),
+    );
+  }, [editor, activeCommentId]);
 
   // Explicit replays (undo/redo, adopt-disk) land through `restore.revision`.
   useEffect(() => {

@@ -31,6 +31,7 @@ it('preserves a failed draft and its original target until explicitly attached t
   const onCreate = vi.fn(async (anchor: CommentAnchor) => {
     if (anchor.kind === 'cells' && anchor.cellIds[0] === 'original')
       throw new Error('TARGET_CHANGED');
+    return 'new';
   });
   const render = (anchor: CommentAnchor) =>
     act(async () =>
@@ -38,12 +39,15 @@ it('preserves a failed draft and its original target until explicitly attached t
         <CommentsPanel
           surface={{
             threads: [],
+            captureAnchor: () => anchor,
             onCreate,
             onReply: async () => {},
             onStatus: async () => {},
+            onKind: async () => {},
+            onAnchor: async () => {},
           }}
           open
-          anchor={anchor}
+          onActivate={() => {}}
           onClose={() => {}}
         />,
       ),
@@ -57,8 +61,9 @@ it('preserves a failed draft and its original target until explicitly attached t
   };
   try {
     await render(original);
+    await act(async () => button('新建评论').click());
     const input =
-      container.querySelector<HTMLTextAreaElement>('[aria-label="新注释"]')!;
+      container.querySelector<HTMLTextAreaElement>('[aria-label="新评论"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         HTMLTextAreaElement.prototype,
@@ -67,18 +72,18 @@ it('preserves a failed draft and its original target until explicitly attached t
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await render(current);
-    await act(async () => button('发送注释').click());
+    await act(async () => button('发送评论').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       original,
       'Keep this unsent draft',
     );
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      '原内容已变化',
+      '关联内容已变化',
     );
     expect(input.value).toBe('Keep this unsent draft');
     await act(async () => button('关联当前选区').click());
     expect(input.value).toBe('Keep this unsent draft');
-    await act(async () => button('发送注释').click());
+    await act(async () => button('发送评论').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       current,
       'Keep this unsent draft',
@@ -90,7 +95,7 @@ it('preserves a failed draft and its original target until explicitly attached t
   }
 });
 
-it('uses only unresolved selections and falls back to all open comments when selected threads are resolved', async () => {
+it('hands off only explicit selections and can explicitly hand off an archived discussion', async () => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -105,11 +110,13 @@ it('uses only unresolved selections and falls back to all open comments when sel
             threads,
             onAgent,
             onStatus,
-            onCreate: async () => {},
+            onCreate: async () => 'new',
+            onKind: async () => {},
+            onAnchor: async () => {},
             onReply: async () => {},
           }}
           open
-          anchor={{ kind: 'file' }}
+          onActivate={() => {}}
           onClose={() => {}}
         />,
       ),
@@ -123,6 +130,7 @@ it('uses only unresolved selections and falls back to all open comments when sel
   };
   try {
     await render(original);
+    expect(container.textContent).not.toContain('将所选评论交给 Agent');
     for (const id of ['a', 'b'])
       await act(async () =>
         container
@@ -131,29 +139,21 @@ it('uses only unresolved selections and falls back to all open comments when sel
           )!
           .click(),
       );
-    await act(async () =>
-      button('解决', container.querySelector('[data-comment-id="a"]')!).click(),
-    );
+    const a = container.querySelector('[data-comment-id="a"]')!;
+    await act(async () => button('归档', a).click());
     expect(onStatus).toHaveBeenLastCalledWith('a', 'resolved');
     await render(
       original.map((item) =>
         item.id === 'a' ? { ...item, status: 'resolved' } : item,
       ),
     );
-    await act(async () => button('按所选注释修改').click());
+    await act(async () => button('讨论中／待完成').click());
+    await act(async () => button('将所选评论交给 Agent').click());
     expect(onAgent).toHaveBeenLastCalledWith(['b']);
-    await act(async () =>
-      button('解决', container.querySelector('[data-comment-id="b"]')!).click(),
-    );
-    expect(onStatus).toHaveBeenLastCalledWith('b', 'resolved');
-    await render(
-      original.map((item) =>
-        item.id === 'c' ? item : { ...item, status: 'resolved' },
-      ),
-    );
-    expect(container.textContent).not.toContain('按所选注释修改');
-    await act(async () => button('按全部未解决注释修改').click());
-    expect(onAgent).toHaveBeenLastCalledWith(['c']);
+    expect(container.textContent).not.toContain('将所选评论交给 Agent');
+    await act(async () => button('已归档／已完成').click());
+    await act(async () => button('交给 Agent 修改', a).click());
+    expect(onAgent).toHaveBeenLastCalledWith(['a']);
     expect(onAgent).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => root.unmount());
