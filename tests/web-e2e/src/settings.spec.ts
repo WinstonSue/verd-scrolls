@@ -159,10 +159,16 @@ test('Design controls keep the existing layout and dismiss only the open select 
     const appearance = settings
       .getByTestId('settings-appearance')
       .getByRole('combobox');
+    const appearanceOptions = settings.getByRole('listbox', {
+      includeHidden: true,
+    });
     await appearance.click();
     await expect(appearance).toHaveAttribute('aria-expanded', 'true');
+    await expect(appearanceOptions).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(appearance).toHaveAttribute('aria-expanded', 'false');
+    // The design overlay owns Escape until the popup finishes closing.
+    await expect(appearanceOptions).toBeHidden();
     await expect(settings).toBeVisible();
     expect(
       await settings.evaluate((node) => node.scrollWidth <= node.clientWidth),
