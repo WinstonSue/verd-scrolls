@@ -1,10 +1,10 @@
-import { createArchitecturePlugin } from '@sue/board-architecture';
-import { createCellRegistry } from '@sue/board-core';
-import { createDrawPlugin } from '@sue/board-draw';
-import { createMindPlugin } from '@sue/board-mind';
-import { createUmlPlugin } from '@sue/board-uml';
-import { createWorkflowPlugin } from '@sue/board-workflow';
-import { mapStandardCellLinks, remapWorkspaceLink } from '@sue/board-common';
+import { createArchitecturePlugin } from '@w-sue/board-architecture';
+import { createCellRegistry } from '@w-sue/board-core';
+import { createDrawPlugin } from '@w-sue/board-draw';
+import { createMindPlugin } from '@w-sue/board-mind';
+import { createUmlPlugin } from '@w-sue/board-uml';
+import { createWorkflowPlugin } from '@w-sue/board-workflow';
+import { mapStandardCellLinks, remapWorkspaceLink } from '@w-sue/board-common';
 /** Full-product default only; callers can supply a deliberately smaller registry. */
 export const createWorkspaceCellRegistry = () =>
   createCellRegistry({

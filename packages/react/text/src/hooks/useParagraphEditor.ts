@@ -4,7 +4,7 @@ import {
   type BoardTextDocument,
   type EditorTextChangeData,
   type BoardTextController,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { paragraphExtensions } from '../constants/editor-config';
 import {
   createBoardTextController,

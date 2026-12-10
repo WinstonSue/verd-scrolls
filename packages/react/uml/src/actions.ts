@@ -4,11 +4,11 @@ import {
   type Cell,
   type CellOperation,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   FrameActionContext,
   FrameActionDefinition,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   addUmlActivation,
   addUmlCell,
@@ -25,7 +25,7 @@ import {
   umlRoot,
   type UmlFragmentData,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 
 const rootKind = (c: FrameActionContext) => umlRoot(c.store, c.frameId)?.kind;
 const members = (c: FrameActionContext, kind: string) => {

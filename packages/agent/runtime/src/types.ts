@@ -2,13 +2,13 @@ import type {
   BoardTextNode,
   CommentAnchor,
   CommentKind,
-} from '@sue/board-common';
-import type { Cell, NodeGeometry, CellLayoutStyle } from '@sue/board-core';
+} from '@w-sue/board-common';
+import type { Cell, NodeGeometry, CellLayoutStyle } from '@w-sue/board-core';
 import type {
   WorkspaceFile,
   AuthoringDiagnostic,
-} from '@sue/verd-board-workspace';
-export type { AuthoringDiagnostic } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+export type { AuthoringDiagnostic } from '@w-sue/verd-board-workspace';
 export type ContentKind =
   | 'document'
   | 'whiteboard'

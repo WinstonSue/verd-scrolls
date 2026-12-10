@@ -7,14 +7,14 @@ import {
   type CellStore,
   type NodeGeometry,
   type RectangleClient,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   layoutMindCells,
   mindPresentation,
   mindBranchColor,
   resolveMindChildMove,
   type MindMetricsOptions,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import type {
   FrameMovePreviewContext,
   FramePresentation,
@@ -22,8 +22,8 @@ import type {
   FrameRenderExtension,
   FrameThemeAppearanceContext,
   FrameViewProjection,
-} from '@sue/board-react';
-import { canonicalFrameProjection, measureBoardText } from '@sue/board-react';
+} from '@w-sue/board-react';
+import { canonicalFrameProjection, measureBoardText } from '@w-sue/board-react';
 import { createElement } from 'react';
 import { renderMindBranch } from './mind-branch';
 import { mindCellTextBounds, renderMindCellShape } from './mind-cell-renderer';

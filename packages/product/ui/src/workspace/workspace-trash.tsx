@@ -1,7 +1,7 @@
 import './workspace-trash.scss';
 import { useId, useMemo, useRef, useState } from 'react';
 import { FileArchive, RotateCcw, Trash2 } from 'lucide-react';
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import {
   bindWorkspaceAction,
   type WorkspaceActionBinding,

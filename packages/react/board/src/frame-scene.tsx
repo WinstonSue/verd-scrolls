@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type ComponentProps,
 } from 'react';
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import {
   frameContentViewport,
   isFrameCell,
@@ -18,7 +18,7 @@ import {
   type Point,
   type FrameSnapshot,
   type CellRegistry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { ExternalLink } from 'lucide-react';
 import {
   FrameScaleContent as InteractiveScale,

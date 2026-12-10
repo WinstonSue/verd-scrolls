@@ -2,8 +2,8 @@ import type {
   CellChange,
   CellSelection,
   FrameSnapshot,
-} from '@sue/board-core';
-import type { CommentAnchor, WorkspaceFileTarget } from '@sue/board-common';
+} from '@w-sue/board-core';
+import type { CommentAnchor, WorkspaceFileTarget } from '@w-sue/board-common';
 import {
   measureBoardText,
   type FrameHistoryAdapter,
@@ -11,9 +11,9 @@ import {
   type FrameOpenSource,
   type FrameCanvasController,
   type FrameLinkHost,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { LinkEditorHost } from '@sue/board-react-text';
+import { LinkEditorHost } from '@w-sue/board-react-text';
 import { useI18n } from '../i18n';
 import { WorkspaceLinkEditor } from '../shared/workspace-link-editor';
 import { createVerdFramePluginSet } from './frame-plugins';
@@ -32,7 +32,7 @@ export interface VerdFrameProps {
     onChange(active: boolean): void;
     onBack?(): void;
   };
-  documentReferences?: import('@sue/board-react').FrameDocumentReferences;
+  documentReferences?: import('@w-sue/board-react').FrameDocumentReferences;
   onReferenceDocument?(): void;
   onCreateDocumentFrame?(): void;
   onExportNative?(): void;
@@ -124,4 +124,4 @@ export function VerdFrame(props: VerdFrameProps) {
     </WorkspaceLinkEditor>
   );
 }
-export type { FrameInstanceHost, FrameOpenSource } from '@sue/board-react';
+export type { FrameInstanceHost, FrameOpenSource } from '@w-sue/board-react';

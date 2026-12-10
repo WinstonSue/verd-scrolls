@@ -13,7 +13,7 @@ import {
   resolveThemeSeries,
   ThemeColorMode,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addUmlCell,
   addUmlActivation,

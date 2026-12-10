@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/react';
 import { describe, expect, it, vi } from 'vitest';
-import { createInlineText, formatBoardText } from '@sue/board-common';
+import { createInlineText, formatBoardText } from '@w-sue/board-common';
 import { contentExtensions } from './editor-config';
 
 const legacy = () => {

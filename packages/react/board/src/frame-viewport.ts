@@ -1,4 +1,4 @@
-import type { RectangleClient, Viewport } from '@sue/board-core';
+import type { RectangleClient, Viewport } from '@w-sue/board-core';
 
 export const PRESENTATION_CAMERA_MS = 280;
 

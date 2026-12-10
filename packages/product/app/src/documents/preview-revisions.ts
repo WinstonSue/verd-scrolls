@@ -1,6 +1,6 @@
-import type { WorkspaceSessionSnapshot } from '@sue/verd-board-workspace';
-import type { WorkspaceFile } from '@sue/verd-board-workspace';
-import { workspaceReferences } from '@sue/verd-board-workspace';
+import type { WorkspaceSessionSnapshot } from '@w-sue/verd-board-workspace';
+import type { WorkspaceFile } from '@w-sue/verd-board-workspace';
+import { workspaceReferences } from '@w-sue/verd-board-workspace';
 
 interface CachedRevision {
   dependencies: ReadonlyMap<string, unknown>;

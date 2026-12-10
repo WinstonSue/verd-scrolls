@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type {
   DocumentEditorController,
   DocumentSearchMatch,
-} from '@sue/board-react-text';
-import type { ActionResult } from '@sue/board-common';
+} from '@w-sue/board-react-text';
+import type { ActionResult } from '@w-sue/board-common';
 import { FindBar } from '../shared/find-bar';
 
 function sameMatch(

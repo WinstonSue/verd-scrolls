@@ -38,7 +38,7 @@ async function bundle(id = 'test-v1') {
     'skills/verd-authoring/SKILL.md',
     'rules.json',
     'catalog.json',
-    'app/node_modules/@sue/verd-board-agent/dist/cli.js',
+    'app/node_modules/@w-sue/verd-board-agent/dist/cli.js',
     'runtime/node',
     ...Array.from({ length: 64 }, (_, index) => `payload/${index}.txt`),
   ];

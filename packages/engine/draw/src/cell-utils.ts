@@ -9,7 +9,7 @@ import {
   type NodeCell,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { TableCellData } from './cell-commands';
 import {
   swimlaneTracks,
@@ -27,7 +27,7 @@ export class CardNodeUtil extends NodeUtil {
   override capabilities(
     store: CellStore,
     cell: Cell,
-    mount: import('@sue/board-core').FrameMount,
+    mount: import('@w-sue/board-core').FrameMount,
   ) {
     return {
       ...super.capabilities(store, cell, mount),
@@ -120,7 +120,7 @@ export class SwimlaneNodeUtil extends TableNodeUtil {
   override capabilities(
     store: CellStore,
     cell: Cell,
-    mount: import('@sue/board-core').FrameMount,
+    mount: import('@w-sue/board-core').FrameMount,
   ) {
     const base = super.capabilities(store, cell, mount);
     return swimlaneTracks(cell).length

@@ -7,7 +7,7 @@ import {
   type CellOperation,
   type FrameCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addMindChild,
   createMindChildCell,
@@ -20,12 +20,12 @@ import {
   type MindChildData,
   type MindMetricsOptions,
   type MindRootData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   type FrameActionContext,
   type FramePluginContext,
   type FrameUIPlugin,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { createMindFrameExtensions } from './frame-extension';
 import { FrameMindProperties, MindSchemeField } from './frame-mind-properties';
 import { projectEmbeddedMindTrees } from './frame-projection';

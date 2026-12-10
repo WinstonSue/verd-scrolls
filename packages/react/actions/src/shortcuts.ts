@@ -1,4 +1,4 @@
-import type { ActionShortcut, BoundAction } from '@sue/board-common';
+import type { ActionShortcut, BoundAction } from '@w-sue/board-common';
 
 export interface ActionKeyEvent {
   key: string;

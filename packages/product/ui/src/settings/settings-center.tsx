@@ -5,7 +5,7 @@ import {
   WorkspaceTag,
 } from '../shared/workspace-design';
 import { Copy, Search } from 'lucide-react';
-import { ConfigProvider, Menu, theme } from '@sue/design-web-react';
+import { ConfigProvider, Menu, theme } from '@w-sue/design-web-react';
 import {
   SettingsPage,
   NestedSettingsHeadings,
@@ -15,7 +15,7 @@ import {
 } from '../shared/components/settings-layout';
 import { SettingsDraftProvider } from '../shared/settings-draft';
 import { useEffect, useRef, useState } from 'react';
-import { useActionSource } from '@sue/board-react-actions';
+import { useActionSource } from '@w-sue/board-react-actions';
 import { SettingsPageShell } from './settings-page-shell';
 import {
   FrameSettingsContent,

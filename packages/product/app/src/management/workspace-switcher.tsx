@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { IconButton } from '@sue/verd-board-ui';
+import { IconButton } from '@w-sue/verd-board-ui';
 import { FolderOpen, Pin, PinOff, Plus, Settings, X } from 'lucide-react';
-import type { ActionResult } from '@sue/board-common';
-import type { WorkspaceHistoryEntry } from '@sue/verd-board-workspace';
+import type { ActionResult } from '@w-sue/board-common';
+import type { WorkspaceHistoryEntry } from '@w-sue/verd-board-workspace';
 
 export function myWorkspaceEntries(
   history: WorkspaceHistoryEntry[],

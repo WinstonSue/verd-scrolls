@@ -1,8 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { DocumentEditorController } from '@sue/board-react-text';
-import type { ActionResult } from '@sue/board-common';
+import type { DocumentEditorController } from '@w-sue/board-react-text';
+import type { ActionResult } from '@w-sue/board-common';
 import { DocumentFindBar } from './document-find-bar';
 
 (

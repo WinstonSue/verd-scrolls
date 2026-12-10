@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { access } from 'node:fs/promises';
-import type { FrameSnapshot } from '@sue/board-core';
+import type { FrameSnapshot } from '@w-sue/board-core';
 export async function importUmlMermaid(
   source: string,
   scene: 'uml-class' | 'uml-sequence',

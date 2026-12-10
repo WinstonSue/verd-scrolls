@@ -4,7 +4,7 @@ import {
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
 } from './index';
-import { Alignment } from '@sue/board-common';
+import { Alignment } from '@w-sue/board-common';
 
 const parse = (md: string) => parseMarkdownToTextDocument(md).document;
 

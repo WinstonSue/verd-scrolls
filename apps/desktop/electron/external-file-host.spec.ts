@@ -7,7 +7,7 @@ import { createExternalFileHost } from './external-file-host';
 import {
   openWorkspaceSession,
   type FrameFileV2,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 
 const directories: string[] = [];
 afterEach(async () => {

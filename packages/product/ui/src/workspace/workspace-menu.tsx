@@ -10,7 +10,7 @@ import {
   History,
   Settings,
 } from 'lucide-react';
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import { bindWorkspaceAction } from './workspace-action-bindings';
 import { FileTreeMenu, type FileTreeMenuItem } from './file-tree-menu';
 

@@ -2,7 +2,7 @@ import {
   applyCellOperations,
   validateCellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addUmlActivation,
   addUmlCell,
@@ -10,7 +10,7 @@ import {
   createUmlParticipantCell,
   createUmlSequenceFrameSnapshot,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../tests/fixtures/plugins/registry';
 import {
@@ -18,7 +18,7 @@ import {
   partitionCellStore,
   remapFrameFileIds,
   remapImportedFiles,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 it('remaps all UML identities in independent file copies and collision imports', () => {
   const registry = createTestCellRegistry();
 

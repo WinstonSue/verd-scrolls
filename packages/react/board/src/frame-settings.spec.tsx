@@ -11,7 +11,7 @@ import {
 import type {
   ControlProps,
   SettingEditorProps,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import { createFramePluginSet, type FrameUIPlugin } from './frame-plugins';
 
 (

@@ -6,19 +6,19 @@ import {
   parseWorkspaceLink,
   parseExternalLink,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   createDocumentSchema,
   createCanvasTextSchema,
   createDocumentHeadingSlugger,
-} from '@sue/board-react-text/schema';
+} from '@w-sue/board-react-text/schema';
 import {
   findPort,
   isEdgeCell,
   isNodeCell,
   type CellRegistry,
-} from '@sue/board-core';
-import { WorkflowKind } from '@sue/board-workflow';
+} from '@w-sue/board-core';
+import { WorkflowKind } from '@w-sue/board-workflow';
 import {
   isWorkspaceFile,
   workspaceFileId,
@@ -121,7 +121,7 @@ export function validateNativeWorkspace(
     }
     files.set(id, file);
     const checkText = (
-      text: import('@sue/board-common').BoardTextDocument,
+      text: import('@w-sue/board-common').BoardTextDocument,
       pointer: string,
       cellId?: string,
     ) => {

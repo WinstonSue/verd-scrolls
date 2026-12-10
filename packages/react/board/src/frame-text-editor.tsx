@@ -15,7 +15,7 @@ import {
   CascadingMenuItem,
   LinkEditorHost,
   useRichTextLinks,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 import {
   FrameRichTextLinkContext,
   FrameRichTextLinkPolicyContext,
@@ -37,12 +37,12 @@ import {
   textWithoutDefaultAlignment,
   type BoardTextDocument,
   type BoardTextController,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   LineText,
   ParagraphText,
   type TextChangeData,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 
 export function FrameTextEditor({
   text,

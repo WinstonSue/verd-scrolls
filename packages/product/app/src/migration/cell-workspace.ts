@@ -13,9 +13,9 @@ import {
   type FrameCell,
   type FrameSnapshot,
   type NodeOutline,
-} from '@sue/board-core';
-import { workflowCellPorts } from '@sue/board-workflow';
-import { createWorkspaceCellRegistry } from '@sue/verd-board-workspace';
+} from '@w-sue/board-core';
+import { workflowCellPorts } from '@w-sue/board-workflow';
+import { createWorkspaceCellRegistry } from '@w-sue/verd-board-workspace';
 import {
   isWorkspaceManifest,
   loadCellWorkspace,
@@ -57,10 +57,10 @@ const outline = (shape: unknown): NodeOutline =>
 const nativeTableData = (
   kind: string,
   source: Record<string, unknown>,
-): import('@sue/board-draw').TableCellData => {
+): import('@w-sue/board-draw').TableCellData => {
   const data = clone(
     source,
-  ) as unknown as import('@sue/board-draw').TableCellData & {
+  ) as unknown as import('@w-sue/board-draw').TableCellData & {
     shape?: string;
   };
   const swimlane = kind === 'swimlane';

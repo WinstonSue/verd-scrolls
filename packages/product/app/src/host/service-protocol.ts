@@ -1,7 +1,7 @@
 export {
   encodeServiceValue,
   decodeServiceValue,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 export type {
   ServiceValue,
   ServiceHostApi,
@@ -9,4 +9,4 @@ export type {
   ServiceError,
   DirectoryListing,
   BrowserBackup,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';

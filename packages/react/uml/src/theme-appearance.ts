@@ -1,16 +1,16 @@
-import { isNodeCell, type CellStore } from '@sue/board-core';
+import { isNodeCell, type CellStore } from '@w-sue/board-core';
 import {
   resolveFrameAppearance,
   frameThemeAppearance,
   type FrameThemeAppearanceContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   umlRoot,
   type UmlClassData,
   type UmlFragmentData,
   type UmlParticipantData,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 
 const classifiers = ['class', 'interface', 'abstract', 'enum'] as const;
 const seriesCache = new WeakMap<CellStore, Map<string, Map<string, number>>>();
@@ -57,7 +57,7 @@ const seriesTone = (
 ) =>
   frameThemeAppearance(
     { ...context, cell: context.store.cells[id] ?? context.cell },
-    `series-${(seriesFor(context, id) % 6) + 1}` as import('@sue/board-core').BoardStyleColor,
+    `series-${(seriesFor(context, id) % 6) + 1}` as import('@w-sue/board-core').BoardStyleColor,
     level,
     fillMode,
   );

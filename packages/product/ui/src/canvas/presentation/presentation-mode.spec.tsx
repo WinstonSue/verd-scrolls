@@ -2,12 +2,12 @@ import {
   createFrameCell,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
-import { MindKind } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { MindKind } from '@w-sue/board-mind';
 import type {
   FrameCanvasController,
   FrameCanvasProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,11 +31,11 @@ const probe = vi.hoisted(() => ({
   spaceDown: vi.fn(),
   spaceUp: vi.fn(),
 }));
-vi.mock('@sue/board-react', async () => {
+vi.mock('@w-sue/board-react', async () => {
   const { forwardRef, useImperativeHandle } = await import('react');
   const actual =
-    await vi.importActual<typeof import('@sue/board-react')>(
-      '@sue/board-react',
+    await vi.importActual<typeof import('@w-sue/board-react')>(
+      '@w-sue/board-react',
     );
   return {
     ...actual,

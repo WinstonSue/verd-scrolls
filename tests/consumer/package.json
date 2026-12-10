@@ -9,14 +9,14 @@
     "test": "node -e \"process.exit(0)\""
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-react": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-react": "workspace:*",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "@sue/board-uml": "workspace:*",
-    "@sue/board-react-uml": "workspace:*",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-react-actions": "workspace:*"
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-react-uml": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-react-actions": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.2.2",

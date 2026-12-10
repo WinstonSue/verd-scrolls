@@ -10,11 +10,11 @@ import assert from 'node:assert/strict';
 const root = path.resolve(import.meta.dirname, '..');
 const domains = ['draw', 'mind', 'workflow', 'architecture', 'uml'];
 const allowedCore = new Set([
-  '@sue/board-common',
-  '@sue/board-core',
-  '@sue/board-react-text',
-  '@sue/board-react-actions',
-  '@sue/schema-settings-react',
+  '@w-sue/board-common',
+  '@w-sue/board-core',
+  '@w-sue/board-react-text',
+  '@w-sue/board-react-actions',
+  '@w-sue/schema-settings-react',
 ]);
 const errors = [];
 const testCatalog = await loadCatalog(root);
@@ -39,24 +39,24 @@ for (const layer of ['engine', 'react']) {
       ...manifest.dependencies,
       ...manifest.peerDependencies,
     })) {
-      if (layer === 'engine' && dependency.startsWith('@sue/schema-'))
+      if (layer === 'engine' && dependency.startsWith('@w-sue/schema-'))
         errors.push(`${manifest.name} depends on settings UI ${dependency}`);
       if (layer === 'engine' && /^(react(?:-dom)?$|@tiptap\/)/.test(dependency))
         errors.push(`${manifest.name} depends on UI runtime ${dependency}`);
-      if (!dependency.startsWith('@sue/')) continue;
+      if (!dependency.startsWith('@w-sue/')) continue;
       const valid =
         layer === 'engine'
           ? [
-              '@sue/board-core',
-              '@sue/board-common',
-              '@sue/board-layouts',
+              '@w-sue/board-core',
+              '@w-sue/board-common',
+              '@w-sue/board-layouts',
             ].includes(dependency)
           : directory === 'board'
             ? allowedCore.has(dependency)
             : allowedCore.has(dependency) ||
-              dependency === '@sue/board-react' ||
-              dependency === '@sue/board-layouts' ||
-              dependency === `@sue/board-${directory}`;
+              dependency === '@w-sue/board-react' ||
+              dependency === '@w-sue/board-layouts' ||
+              dependency === `@w-sue/board-${directory}`;
       if (!valid)
         errors.push(
           `${manifest.name} depends on forbidden package ${dependency}`,

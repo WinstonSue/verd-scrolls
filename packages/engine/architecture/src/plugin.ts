@@ -6,7 +6,7 @@ import {
   isFrameCell,
   type Cell,
   type CellPlugin,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { layoutArchitectureCells } from './cell-utils';
 import { layerRows } from './arrangement';
 import { registerArchitectureCells } from './cell-utils';
@@ -17,7 +17,7 @@ import {
   planArchitectureDrop,
 } from './containers';
 export const createArchitecturePlugin = (): CellPlugin => {
-  let installedRegistry: import('@sue/board-core').CellRegistry;
+  let installedRegistry: import('@w-sue/board-core').CellRegistry;
   return {
     id: 'architecture',
     prepareSnapshot: prepareArchitectureSnapshot,
@@ -182,8 +182,8 @@ export const createArchitecturePlugin = (): CellPlugin => {
             return [...projected].flatMap(([id, g]) =>
               store.cells[id]?.kind === 'architecture-layer' &&
               !store.cells[id].hidden &&
-              !!(store.cells[id] as import('@sue/board-core').NodeCell).content
-                ?.label
+              !!(store.cells[id] as import('@w-sue/board-core').NodeCell)
+                .content?.label
                 ? [
                     {
                       id: `${id}:header`,
@@ -200,7 +200,7 @@ export const createArchitecturePlugin = (): CellPlugin => {
                                 ...((
                                   store.cells[
                                     id
-                                  ] as import('@sue/board-core').NodeCell
+                                  ] as import('@w-sue/board-core').NodeCell
                                 ).content?.label ?? ''),
                               ].reduce(
                                 (sum, c) =>
@@ -250,7 +250,7 @@ export const createArchitecturePlugin = (): CellPlugin => {
               : { source: 'top', target: 'bottom' };
           }
           const layers = Object.values(store.cells).filter(
-            (cell): cell is import('@sue/board-core').NodeCell =>
+            (cell): cell is import('@w-sue/board-core').NodeCell =>
               isNodeCell(cell) && cell.kind === 'architecture-layer',
           );
           const owner = (id: string) =>
@@ -293,7 +293,7 @@ export const createArchitecturePlugin = (): CellPlugin => {
     deletionClosure(_store, cell) {
       return cell.kind === 'architecture-layer'
         ? ((
-            cell as import('@sue/board-core').NodeCell<
+            cell as import('@w-sue/board-core').NodeCell<
               import('./types').ArchitectureLayerData
             >
           ).data?.memberIds ?? [])

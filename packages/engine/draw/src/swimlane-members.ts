@@ -6,8 +6,8 @@ import {
   type CellStore,
   type NodeCell,
   type RectangleClient,
-} from '@sue/board-core';
-import { deriveBoardTextPlainText } from '@sue/board-common';
+} from '@w-sue/board-core';
+import { deriveBoardTextPlainText } from '@w-sue/board-common';
 import type { TableCellData } from './cell-commands';
 import { tableGrid } from './cell-table';
 

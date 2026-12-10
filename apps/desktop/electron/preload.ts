@@ -3,11 +3,11 @@ import type {
   ExternalFileBinding,
   IndependentFileRef,
   WorkspaceFileOpenTarget,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';
 import type {
   LocalAgentRequest,
   QuickFileKind,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 
 // Keep activations until a live workspace view subscribes, including React remounts.
 const workspaceFileListeners = new Set<

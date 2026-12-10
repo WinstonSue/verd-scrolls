@@ -9,8 +9,8 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@sue/verd-board-agent": "workspace:*",
-    "@sue/verd-board-app": "workspace:*"
+    "@w-sue/verd-board-agent": "workspace:*",
+    "@w-sue/verd-board-app": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.2.2",

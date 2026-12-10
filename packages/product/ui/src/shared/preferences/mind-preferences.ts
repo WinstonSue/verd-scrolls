@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_MIND_MAX_WIDTH, validMindMaxWidth } from '@sue/board-mind';
+import { DEFAULT_MIND_MAX_WIDTH, validMindMaxWidth } from '@w-sue/board-mind';
 export const mindPreferencesKey = 'verdboard.mind-settings';
 export function readMindMaxWidth(): number {
   try {

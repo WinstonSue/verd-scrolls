@@ -8,14 +8,14 @@ import {
   type CommitReceipt,
   type WorkspaceHost,
   type WorkspaceEditCredential,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createFsWorkspaceHost } from './node/workspace-host-fs';
 import { readNativeSnapshot, withWorkspaceLock } from './node/workspace-lock';
 import { migrateWorkspaceMetadataUnlocked } from './node/workspace-metadata';
 import { planIntegrity } from './authoring';
 import type { PreparedBatch } from './types';
 import { checkedAuthoringLease } from './node/authoring-lease';
-import { assertWorkspaceEditAccessUnlocked } from '@sue/verd-board-file-workspace';
+import { assertWorkspaceEditAccessUnlocked } from '@w-sue/verd-board-file-workspace';
 
 /** Replays the same frozen bytes and transaction identity, never a newly generated plan. */
 export async function applyPreparedBatch(

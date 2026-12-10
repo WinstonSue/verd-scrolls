@@ -2,21 +2,21 @@ import {
   ArchitectureKind,
   createArchitecturePlugin,
   type ArchitectureLayerData,
-} from '@sue/board-architecture';
-import { createDrawPlugin } from '@sue/board-draw';
-import { createUmlPlugin, umlRoot } from '@sue/board-uml';
+} from '@w-sue/board-architecture';
+import { createDrawPlugin } from '@w-sue/board-draw';
+import { createUmlPlugin, umlRoot } from '@w-sue/board-uml';
 import {
   createWorkflowPlugin,
   defaultWorkflowPort,
   WorkflowKind,
   type WorkflowStartData,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import { serializeUmlToMermaid } from './uml.js';
 
 import {
   createArchitectureLayerCell,
   createArchitectureModuleCell,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   createCellRegistry,
   createFrameCell,
@@ -28,11 +28,11 @@ import {
   type FrameSnapshot,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createWorkflowStartCell,
   createWorkflowTaskCell,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import type { Flowchart } from './parser/flowchart.js';
 import type { AuthoredStyle } from './interfaces';
 import {

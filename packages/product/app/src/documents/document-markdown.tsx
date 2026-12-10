@@ -1,5 +1,5 @@
-import { parseMarkdownClipboard } from '@sue/board-markdown-to-text';
-import { DocumentMarkdownParserContext } from '@sue/board-react-text';
+import { parseMarkdownClipboard } from '@w-sue/board-markdown-to-text';
+import { DocumentMarkdownParserContext } from '@w-sue/board-react-text';
 import type { ReactNode } from 'react';
 
 const parseClipboard = (text: string, explicit: boolean) => {

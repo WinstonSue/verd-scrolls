@@ -1,4 +1,4 @@
-import { validateCellStore } from '@sue/board-core';
+import { validateCellStore } from '@w-sue/board-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

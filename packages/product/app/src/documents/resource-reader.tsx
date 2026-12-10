@@ -1,10 +1,10 @@
 /* eslint-disable jsx-a11y/media-has-caption -- Preview original local media; transcription and caption authoring are outside this feature. */
 import { useEffect, useRef, useState, lazy, Suspense } from 'react';
-import type { DocumentAttachment } from '@sue/board-react-text';
+import type { DocumentAttachment } from '@w-sue/board-react-text';
 import {
   useWorkspaceNativeDialog,
   WorkspaceButton,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 const PdfReader = lazy(() => import('./pdf-reader'));
 export function WebResource({
   url,

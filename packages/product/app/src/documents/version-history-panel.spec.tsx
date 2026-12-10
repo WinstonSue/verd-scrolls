@@ -2,12 +2,12 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { VersionHistoryPanel } from './version-history-panel';
-import type { WorkspaceSession } from '@sue/verd-board-workspace';
+import type { WorkspaceSession } from '@w-sue/verd-board-workspace';
 import type {
   VersionRequest,
   VersionStatus,
-} from '@sue/verd-board-workspace';
-import { VersionError } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { VersionError } from '@w-sue/verd-board-workspace';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

@@ -8,11 +8,11 @@
 @use '../workspace/chart-library.scss';
 @use '../shared/comments-panel.scss';
 @use '../canvas/properties/frame-properties.scss';
-@import '@sue/board-react/style.css';
-@import '@sue/board-react-draw/style.css';
-@import '@sue/board-react-mind/style.css';
-@import '@sue/board-react-workflow/style.css';
-@import '@sue/board-react-architecture/style.css';
-@import '@sue/board-react-uml/style.css';
+@import '@w-sue/board-react/style.css';
+@import '@w-sue/board-react-draw/style.css';
+@import '@w-sue/board-react-mind/style.css';
+@import '@w-sue/board-react-workflow/style.css';
+@import '@w-sue/board-react-architecture/style.css';
+@import '@w-sue/board-react-uml/style.css';
 
 @include meta.load-css('../canvas/frame');

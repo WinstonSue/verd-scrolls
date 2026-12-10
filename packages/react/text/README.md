@@ -1,4 +1,4 @@
-# @sue/board-react-text
+# @w-sue/board-react-text
 
 ## 接入
 
@@ -9,14 +9,14 @@ TipTap React 文本层。新增独立 DocumentEditor/DocumentPreview、查找与
 在项目 `.npmrc` 配置两个 scope：
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
-两个仓库都需要获得访问授权。令牌放在用户级 `.npmrc` 或 CI secret，通过仓库管理员获取；不要提交令牌。`@ylib/tabs` 是产品包的传递依赖，只有 `@sue` 配置不足以安装完整产品。
+Verd 包从 npm 官方 registry 安装。完整产品包含私有 `@ylib/tabs` 传递依赖，需向仓库管理员获取读取权限，将令牌保存在用户级 `.npmrc` 或 CI secret。
 
 ```bash
-pnpm add @sue/board-common@0.1.0 @sue/board-react-text@0.1.0 react react-dom
+pnpm add @w-sue/board-common@0.1.0 @w-sue/board-react-text@0.1.0 react react-dom
 ```
 
 React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundler 模块解析。ESM、CJS 与声明从 `dist` 加载，不导入 `src` 或未声明的深层路径。仓库开发的 Node/pnpm 要求不等同于浏览器运行时要求。
@@ -25,16 +25,16 @@ React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundl
 
 ```tsx
 import { useState } from 'react';
-import { createBlockText } from '@sue/board-common';
-import { DocumentEditor } from '@sue/board-react-text';
-import '@sue/board-react-text/style.css';
+import { createBlockText } from '@w-sue/board-common';
+import { DocumentEditor } from '@w-sue/board-react-text';
+import '@w-sue/board-react-text/style.css';
 export function Editor() {
   const [value, setValue] = useState(() => createBlockText('Hello'));
   return <DocumentEditor value={value} onChange={(change) => setValue(change.value)} />;
 }
 ```
 
-画布容器必须有明确高度。独立文本/画布加载 `@sue/board-react-text/style.css`；`VerdFrame`/`WorkspaceApp` 加载 `@sue/verd-board-ui/style.css`（已包含文本样式）。
+画布容器必须有明确高度。独立文本/画布加载 `@w-sue/board-react-text/style.css`；`VerdFrame`/`WorkspaceApp` 加载 `@w-sue/verd-board-ui/style.css`（已包含文本样式）。
 
 ## API 与使用细节
 
@@ -43,15 +43,15 @@ export function Editor() {
 ## 安装
 
 ```bash
-pnpm add @sue/board-react-text @sue/board-common
+pnpm add @w-sue/board-react-text @w-sue/board-common
 ```
 
 ## 快速开始
 
 ```tsx
-import { Text } from '@sue/board-react-text';
-import '@sue/board-react-text/style.css';
-import type { BoardTextDocument } from '@sue/board-common';
+import { Text } from '@w-sue/board-react-text';
+import '@w-sue/board-react-text/style.css';
+import type { BoardTextDocument } from '@w-sue/board-common';
 
 function Demo({ text }: { text: BoardTextDocument }) {
   return (
@@ -87,7 +87,7 @@ function Demo({ text }: { text: BoardTextDocument }) {
 
 旧 `raw.blocks` / `children` 文档只在应用私有迁移边界读取；不提供公开的旧文本运行时或单独迁移函数。
 
-查看和编辑共享段落、标题、列表、引用、代码、表格、空行与文字格式的排版规则。`LineText` 只限制输入与粘贴换行，不移除已有的块结构。文档或格式的外部更新不会被相同的 `plainText` 忽略，切换只读状态不会产生文字修改事件。产品的 `@sue/verd-board-ui/style.css` 已包含文字样式。
+查看和编辑共享段落、标题、列表、引用、代码、表格、空行与文字格式的排版规则。`LineText` 只限制输入与粘贴换行，不移除已有的块结构。文档或格式的外部更新不会被相同的 `plainText` 忽略，切换只读状态不会产生文字修改事件。产品的 `@w-sue/verd-board-ui/style.css` 已包含文字样式。
 
 ## 独立文档 Actions
 
@@ -95,7 +95,7 @@ The standalone `DocumentEditorController` exposes `actions()`, `getActionState(i
 
 Read, selection, focus, heading and search helpers remain. `restoreSelection` restores a view selection without a content edit. `commit()` reads the current document; `await flushEditing()` also waits for the actual `onChange` host receipt and rejects active IME composition. `onChange` may return void, an `ActionResult`, `{ok,diagnostics}`, or a Promise of those values. Return the actual host commit Promise so navigation and later commands cannot overtake a rejected or pending write.
 
-The editor uses `@sue/board-react-actions` for scope shortcuts, palette and help without importing the board renderer. Capture an action before opening a custom link/image dialog; stale document selections are cancelled. Input/restore echoes and readonly navigation do not emit extra content transactions.
+The editor uses `@w-sue/board-react-actions` for scope shortcuts, palette and help without importing the board renderer. Capture an action before opening a custom link/image dialog; stale document selections are cancelled. Input/restore echoes and readonly navigation do not emit extra content transactions.
 
 `DocumentEditorController.locateFrameReference(targetFrameId, occurrence)` selects and scrolls to a zero-based direct canvas embed in the current document, including read-only views, and returns whether it was found. Occurrences are runtime addresses; hosts must revalidate the source body before using a previously listed position.
 

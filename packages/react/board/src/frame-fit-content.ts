@@ -2,7 +2,7 @@ import {
   createInlineText,
   isBoardTextDocument,
   type BoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   BaseCellUtil,
   groupLeafMembers,
@@ -16,8 +16,8 @@ import {
   type CellStore,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
-import { measureBoardText } from '@sue/board-react-text';
+} from '@w-sue/board-core';
+import { measureBoardText } from '@w-sue/board-react-text';
 
 export function fitContentCandidates(
   store: CellStore,

@@ -1,8 +1,8 @@
 import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFrameCell } from '@sue/board-core';
-import { CanvasPreview } from '@sue/verd-board-ui';
+import { createFrameCell } from '@w-sue/board-core';
+import { CanvasPreview } from '@w-sue/verd-board-ui';
 import {
   WorkspaceContentBoundary,
   WorkspaceFileError,

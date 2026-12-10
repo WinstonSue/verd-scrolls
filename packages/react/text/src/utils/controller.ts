@@ -7,7 +7,7 @@ import {
   BoardTextMarks,
   BoardTextSelection,
   boardTextColor,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { measureContainerSize } from './measure';
 
 /** Snapshot browser input before the editor's selection observer catches up. */

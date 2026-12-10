@@ -1,5 +1,5 @@
 import { createContext, memo, useContext, useMemo, useRef } from 'react';
-import { DocumentPage, type DocumentPageProps } from '@sue/verd-board-ui';
+import { DocumentPage, type DocumentPageProps } from '@w-sue/verd-board-ui';
 import {
   WorkspaceCanvasReference,
   type PreviewOptions,

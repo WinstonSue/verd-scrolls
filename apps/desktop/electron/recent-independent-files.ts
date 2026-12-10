@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import type { RecentIndependentFile } from '@sue/verd-board-app';
-import { readIndependentFileDiagram } from '@sue/verd-board-app/node';
+import type { RecentIndependentFile } from '@w-sue/verd-board-app';
+import { readIndependentFileDiagram } from '@w-sue/verd-board-app/node';
 import { createSerialQueue } from './storage-file';
 import { supportedDesktopFile } from './file-associations';
 

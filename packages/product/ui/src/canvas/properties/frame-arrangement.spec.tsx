@@ -5,9 +5,9 @@ import {
   groupCells,
   type CellSelection,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../../../tests/fixtures/plugins/registry';
-import type { FrameCanvasController } from '@sue/board-react';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';

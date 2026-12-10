@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { RectangleClient } from '@sue/board-core';
+import type { RectangleClient } from '@w-sue/board-core';
 import { frameInteractiveColors, useFrameTheme } from './frame-theme';
 
 /** Local stroke widths scale with the scene; the soft shadow stays screen-sized. */

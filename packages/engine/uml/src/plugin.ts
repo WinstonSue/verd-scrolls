@@ -1,4 +1,4 @@
-import type { EdgeLabelLayout, Point } from '@sue/board-core';
+import type { EdgeLabelLayout, Point } from '@w-sue/board-core';
 import {
   isEdgeCell,
   planDomainGraphLayout,
@@ -6,7 +6,7 @@ import {
   type Cell,
   type CellPlugin,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { layoutUmlCells, layoutUmlSequence } from './layout';
 import { registerUmlCells } from './cell-utils';
 import {
@@ -17,7 +17,7 @@ import {
   umlReferences,
   type UmlClipboardSequence,
 } from './relations';
-declare module '@sue/board-core' {
+declare module '@w-sue/board-core' {
   interface CellFragment {
     umlSequence?: UmlClipboardSequence;
   }

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createInlineText,
   type BoardTextController,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { LineText } from './line-text';
 
 (

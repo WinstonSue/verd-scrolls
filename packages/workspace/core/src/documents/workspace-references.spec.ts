@@ -3,7 +3,7 @@ import {
   createDocumentReferenceCell,
   createFrameCell,
   isDocumentReferenceCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createFrameFile } from '../frames/frame-files';
 import { createMemoryWorkspaceHost } from '../host/memory-workspace-host';
@@ -13,11 +13,11 @@ import {
   workspaceFileId,
   type WorkspaceFile,
 } from './document-files';
-import { createWorkspaceLink, parseWorkspaceLink } from '@sue/board-common';
+import { createWorkspaceLink, parseWorkspaceLink } from '@w-sue/board-common';
 import {
   captureTextCommentAnchor,
   resolveTextCommentAnchor,
-} from '@sue/board-react-text/schema';
+} from '@w-sue/board-react-text/schema';
 import {
   parseWorkspaceExport,
   remapWorkspaceFiles,

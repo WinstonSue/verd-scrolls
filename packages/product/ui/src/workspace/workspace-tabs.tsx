@@ -1,12 +1,12 @@
 import '@ylib/tabs';
-import type { ActionResult } from '@sue/board-common';
+import type { ActionResult } from '@w-sue/board-common';
 import { applyWorkspaceTabIcons } from './workspace-tab-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LayoutDashboard, Zap } from 'lucide-react';
 import { IconButton } from '../shared/components/icon-button';
 import { VmDialog } from '../shared/components/vm-dialog';
 import { WorkspaceButton, WorkspaceInput } from '../shared/workspace-design';
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import {
   bindWorkspaceAction,
   type WorkspaceActionBinding,

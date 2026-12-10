@@ -4,7 +4,7 @@ import {
   type BoardTheme,
   type CellStore,
   type Viewport,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   LegacyBoardElement as BoardElement,
   LegacyBoardSnapshot as BoardSnapshot,

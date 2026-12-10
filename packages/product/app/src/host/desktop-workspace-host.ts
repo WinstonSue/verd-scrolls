@@ -1,4 +1,4 @@
-import { VersionError, type VersionResult } from '@sue/verd-board-workspace';
+import { VersionError, type VersionResult } from '@w-sue/verd-board-workspace';
 import type {
   ChangeHint,
   CommitReceipt,
@@ -11,7 +11,7 @@ import type {
   WorkspaceHost,
   WorkspaceHostSnapshot,
   WorkspaceHistoryEntry,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 interface DesktopBridge {
   editLock?: WorkspaceHost['editLock'];

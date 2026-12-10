@@ -1,4 +1,4 @@
-import { useActionSource } from '@sue/board-react-actions';
+import { useActionSource } from '@w-sue/board-react-actions';
 import {
   useCallback,
   useEffect,
@@ -16,7 +16,7 @@ import {
   shift,
   useFloating,
 } from '@floating-ui/react';
-import type { FrameCanvasController } from '@sue/board-react';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { useI18n } from '../../i18n';
 import { usePortalRoot } from '../../shared/components/portal-root';
 import { FrameTooltip, frameDisabledReason } from '../toolbar/frame-tooltip';

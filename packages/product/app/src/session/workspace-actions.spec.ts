@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import {
   openWorkspaceSession,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   createWorkspaceActionRegistry,
   workspaceActionCommandResult,

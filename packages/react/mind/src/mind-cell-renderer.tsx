@@ -3,20 +3,20 @@ import {
   isBoardTextDocument,
   sameBoardText,
   type BoardTextDocument,
-} from '@sue/board-common';
-import { isNodeCell, nodeShapeGeometry } from '@sue/board-core';
+} from '@w-sue/board-common';
+import { isNodeCell, nodeShapeGeometry } from '@w-sue/board-core';
 import {
   mindCellMetrics,
   mindNoteColor,
   type MindMetricsOptions,
   type MindNodeData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   FrameRichText,
   FrameTextEditor,
   measureBoardText,
   type FrameRenderContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   memo,
   useCallback,

@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as agentPatterns from '@sue/verd-board-agent-patterns/agent';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import * as agentPatterns from '@w-sue/verd-board-agent-patterns/agent';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import {
   openWorkspaceSession,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createWorkspaceActionRegistry } from '../session/workspace-actions';
 import { createWorkspaceSurfaceActions } from '../session/workspace-surface-actions';
 import { createWorkspaceSkillsModel } from './workspace-skills-model';

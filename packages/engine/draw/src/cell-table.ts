@@ -1,11 +1,11 @@
-import { createBlockText, type BoardTextDocument } from '@sue/board-common';
+import { createBlockText, type BoardTextDocument } from '@w-sue/board-common';
 import type {
   CellOperation,
   NodeCell,
   NodeGeometry,
   Point,
   RectangleClient,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { TableCellData, TableEntry } from './cell-commands';
 
 export type TableTrack = 'row' | 'column';

@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { sameBoardText, type ActionResult } from '@sue/board-common';
+import { sameBoardText, type ActionResult } from '@w-sue/board-common';
 import type { DocumentEditorController } from './types/document';
 
 export interface LinkEditRequest {

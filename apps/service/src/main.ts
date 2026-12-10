@@ -2,7 +2,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { deployAgentResources } from '@sue/verd-board-agent/node';
+import { deployAgentResources } from '@w-sue/verd-board-agent/node';
 import { createLocalService } from './service';
 
 const repoRoot = path.resolve(

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import {
   createDocumentFile,
   type WorkspaceGitRequest,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createNodeWorkspaceGit, recoverGitPurge } from './workspace-git';
 import { publishGitRestore, recoverGitRestore } from './workspace-git-restore';
 

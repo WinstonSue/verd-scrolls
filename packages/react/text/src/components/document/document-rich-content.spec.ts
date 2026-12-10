@@ -5,7 +5,7 @@ import {
   createDocumentExtensions,
   contentExtensions,
 } from '../../constants/editor-config';
-import { deriveBoardTextPlainText, isBoardTextNode } from '@sue/board-common';
+import { deriveBoardTextPlainText, isBoardTextNode } from '@w-sue/board-common';
 import { prepareListFolding } from './document-rich-content';
 import { setFoldIcon } from '../../utils/fold-icon';
 describe('document-only rich content', () => {

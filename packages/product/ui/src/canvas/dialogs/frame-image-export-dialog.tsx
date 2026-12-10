@@ -1,6 +1,6 @@
-import type { BoardAppearance } from '@sue/board-core';
+import type { BoardAppearance } from '@w-sue/board-core';
 import { useRef, useState } from 'react';
-import type { FrameImageOptions } from '@sue/board-react';
+import type { FrameImageOptions } from '@w-sue/board-react';
 import { useI18n } from '../../i18n';
 import { useWorkspaceNativeDialog } from '../../shared/components/workspace-dialog-focus';
 export function FrameImageExportDialog({

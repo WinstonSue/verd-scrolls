@@ -9,20 +9,20 @@ import {
   patternRules,
   loadPatternGuide,
   loadPatternGuides,
-} from '@sue/verd-board-agent-patterns/agent';
+} from '@w-sue/verd-board-agent-patterns/agent';
 import {
   createDocumentFile,
   validateNativeWorkspace,
   WORKSPACE_RULES,
   type DocumentFileV1,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { readNativeSnapshot } from './node/workspace-lock';
 import { initializePatternWorkspace } from './node/test-workspace-init';
 import { runCli } from './cli';
 import { prepareAuthoringBatch, describeAuthoring } from './authoring';
 import { applyPreparedBatch as applyBatch } from './apply';
 import { editWorkspaceLease } from './node/authoring-lease';
-import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import type { WorkspaceEditCredential } from '@w-sue/verd-board-workspace';
 import type { PreparedBatch } from './types';
 import { runOperations } from './operations';
 import type { AuthoringOperation } from './types';

@@ -5,10 +5,10 @@ import type {
   WorkspaceFile,
   WorkspaceFileOpenTarget,
   WorkspaceHost,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';
 
-export type { ExternalFileBinding } from '@sue/verd-board-app';
-import type { ExternalFileBinding } from '@sue/verd-board-app';
+export type { ExternalFileBinding } from '@w-sue/verd-board-app';
+import type { ExternalFileBinding } from '@w-sue/verd-board-app';
 export interface DesktopFilesApi {
   binding(): Promise<ExternalFileBinding | null>;
   quickTabs: Omit<QuickFileTabsHost, 'editor'>;

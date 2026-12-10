@@ -5,8 +5,8 @@ import {
   planCellPaste,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
-import { createInlineText, parseWorkspaceLink } from '@sue/board-common';
+} from '@w-sue/board-core';
+import { createInlineText, parseWorkspaceLink } from '@w-sue/board-common';
 import { createTestFramePluginSet } from '../../../../tests/fixtures/plugins/ui';
 
 it('uses explicit owning files when clipboard stores assemble several workspace files', () => {

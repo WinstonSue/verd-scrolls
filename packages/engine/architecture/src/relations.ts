@@ -3,7 +3,7 @@ import {
   isFrameCell,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { ArchitectureEdgeData } from './types';
 
 /** Semantics determine notation; endpoint level only changes the default weight. */

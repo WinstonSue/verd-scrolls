@@ -1,12 +1,12 @@
-import { ArchitectureKind } from '@sue/board-architecture';
+import { ArchitectureKind } from '@w-sue/board-architecture';
 import {
   createFrameCell,
   isEdgeCell,
   isFrameCell,
   isNodeCell,
   validateCellStore,
-} from '@sue/board-core';
-import { WorkflowKind } from '@sue/board-workflow';
+} from '@w-sue/board-core';
+import { WorkflowKind } from '@w-sue/board-workflow';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

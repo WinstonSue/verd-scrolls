@@ -1,4 +1,4 @@
-import type { RichTextLinkActivation } from '@sue/board-react-text';
+import type { RichTextLinkActivation } from '@w-sue/board-react-text';
 
 /** Multipliers relative to the default canvas interaction speed. */
 export interface FrameCanvasInteractionSettings {

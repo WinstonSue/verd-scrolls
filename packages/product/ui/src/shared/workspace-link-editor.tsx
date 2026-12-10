@@ -12,9 +12,9 @@ import {
   parseExternalLink,
   parseWorkspaceLink,
   type ActionResult,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { Copy, Eye } from 'lucide-react';
-import { LinkEditorHost, type LinkEditRequest } from '@sue/board-react-text';
+import { LinkEditorHost, type LinkEditRequest } from '@w-sue/board-react-text';
 import { VmDialog } from './components/vm-dialog';
 import { WorkspaceButton, WorkspaceInput } from './workspace-design';
 import './workspace-link-editor.scss';

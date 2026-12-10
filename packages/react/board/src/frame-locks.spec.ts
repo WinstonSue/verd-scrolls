@@ -4,7 +4,7 @@ import {
   lockedByAncestor,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createFrameLockResolver } from './frame-locks';
 describe('render snapshot lock index', () => {

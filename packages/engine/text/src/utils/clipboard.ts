@@ -1,4 +1,4 @@
-import { BoardTextDocument, NodeUtils } from '@sue/board-common';
+import { BoardTextDocument, NodeUtils } from '@w-sue/board-common';
 import { CLIPBOARD_FORMAT_KEY } from '../constant';
 
 export const getTextFromClipboard = (data: DataTransfer | null) => {

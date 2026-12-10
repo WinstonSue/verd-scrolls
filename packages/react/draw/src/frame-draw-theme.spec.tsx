@@ -1,7 +1,7 @@
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   colorContrast,
   compositeThemeFill,
@@ -15,7 +15,7 @@ import {
   type CellStore,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createCardCell,
   createGeometryCell,
@@ -24,14 +24,14 @@ import {
   transposeSwimlane,
   tableGrid,
   type TableCellData,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import {
   createFramePluginSet,
   FrameCanvas,
   resolveFrameAppearance,
   resolveFrameCellAppearance,
   type FrameCanvasController,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { createDrawUIPlugin } from './plugin';
 import { frameDrawExtensions } from './frame-draw-extension';
 import {

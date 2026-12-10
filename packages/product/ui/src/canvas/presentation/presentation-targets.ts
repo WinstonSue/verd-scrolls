@@ -2,7 +2,7 @@ import {
   ArchitectureKind,
   architectureLayerIds,
   type ArchitectureLayerData,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   createCellHierarchy,
   type CellHierarchy,
@@ -13,13 +13,13 @@ import {
   isNodeCell,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   mindChildIds,
   MindKind,
   type MindChildData,
   type MindSummaryData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 
 export type PresentationScene =
   | 'whiteboard'

@@ -9,8 +9,8 @@ import {
   remapCommentThreads,
   type BoardTextDocument,
   type CommentThread,
-} from '@sue/board-common';
-import type { CellId } from '@sue/board-core';
+} from '@w-sue/board-common';
+import type { CellId } from '@w-sue/board-core';
 import { isFrameFileV2, type FrameFileV2 } from '../frames/frame-files';
 import { DOCUMENT_FILE_SUFFIX, baseName } from '../host/workspace-host';
 export type { ContentProperties } from './content-properties';

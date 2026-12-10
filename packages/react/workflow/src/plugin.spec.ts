@@ -6,13 +6,13 @@ import {
   createFrameCell,
   type CellOperation,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createWorkflowPlugin,
   createWorkflowStartCell,
-} from '@sue/board-workflow';
-import type { ActionExecution } from '@sue/board-common';
-import type { FrameActionContext } from '@sue/board-react';
+} from '@w-sue/board-workflow';
+import type { ActionExecution } from '@w-sue/board-common';
+import type { FrameActionContext } from '@w-sue/board-react';
 import { createWorkflowUIPlugin } from './plugin';
 
 it('places subsequent workflow anchors beside existing graphs without moving their content', async () => {

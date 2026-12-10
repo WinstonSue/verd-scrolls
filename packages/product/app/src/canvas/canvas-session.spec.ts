@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { FrameCell } from '@sue/board-core';
-import type { FrameFileV2 } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
+import type { FrameCell } from '@w-sue/board-core';
+import type { FrameFileV2 } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 import {
   createCanvasSession,
   refOccurrenceId,

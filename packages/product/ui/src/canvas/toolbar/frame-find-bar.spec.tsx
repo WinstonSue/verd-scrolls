@@ -1,8 +1,8 @@
 import { act, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createFrameCell, type CellStore } from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+import { createFrameCell, type CellStore } from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { FrameFindBar } from './frame-find-bar';
 import { I18nProvider } from '../../i18n';
 

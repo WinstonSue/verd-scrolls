@@ -6,7 +6,7 @@ import {
   BoardStyleColors,
   resolveThemeSeries,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   resolveFrameAppearance,
   resolveFrameCellAppearance,

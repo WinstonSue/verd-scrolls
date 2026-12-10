@@ -2,7 +2,7 @@ import type {
   CommitRequest,
   WorkspaceEditLockRequest,
   WorkspaceEditLockResult,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 /** The scope is supplied by the authenticated transport, never by renderer input. */
 export function createWorkspaceEditClientBindings() {

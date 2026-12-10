@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roundNodePosition } from '@sue/board-core';
+import { roundNodePosition } from '@w-sue/board-core';
 import { snapArrangementDelta } from './frame-alignment';
 
 const bounds = { x: 0, y: 0, width: 40, height: 20 };

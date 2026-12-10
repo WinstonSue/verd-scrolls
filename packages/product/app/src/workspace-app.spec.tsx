@@ -1,13 +1,13 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '@sue/verd-board-ui';
-import { createWorkspaceLink, type ActionResult } from '@sue/board-common';
-import type { FrameCell, NodeCell } from '@sue/board-core';
+import { I18nProvider } from '@w-sue/verd-board-ui';
+import { createWorkspaceLink, type ActionResult } from '@w-sue/board-common';
+import type { FrameCell, NodeCell } from '@w-sue/board-core';
 import type { Editor } from '@tiptap/core';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import { WorkspaceApp } from './workspace-app';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
 import type { WorkspaceSnapshot } from './frames/workspace-storage';
 
 const editorControllers = vi.hoisted(
@@ -91,8 +91,8 @@ vi.mock('../../ui/src/workspace/file-tree-menu', () => ({
   ),
 }));
 
-vi.mock('@sue/verd-board-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@sue/verd-board-ui')>();
+vi.mock('@w-sue/verd-board-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@w-sue/verd-board-ui')>();
   return {
     ...actual,
     VerdFrame: (props: { frameId: string }) => (

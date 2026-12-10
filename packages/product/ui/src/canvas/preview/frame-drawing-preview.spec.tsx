@@ -13,14 +13,14 @@ import {
   type FrameSnapshot,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
-import * as Draw from '@sue/board-draw';
+} from '@w-sue/board-core';
+import * as Draw from '@w-sue/board-draw';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameCanvasTool,
   type FrameIntentResult,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -981,7 +981,7 @@ describe('created-cell activation', () => {
       await test.start();
       await act(async () => test.fire('pointerup', [500, 270]));
       const transaction = test.onIntent.mock.calls[0][0] as unknown as {
-        operations: import('@sue/board-core').CellOperation[];
+        operations: import('@w-sue/board-core').CellOperation[];
       };
       const next = {
         store: applyCellOperations(
@@ -1019,7 +1019,7 @@ describe('created-cell activation', () => {
     await test.start();
     await act(async () => test.fire('pointerup', [500, 270]));
     const transaction = test.onIntent.mock.calls[1][0] as unknown as {
-      operations: import('@sue/board-core').CellOperation[];
+      operations: import('@w-sue/board-core').CellOperation[];
     };
     const next = {
       store: applyCellOperations(

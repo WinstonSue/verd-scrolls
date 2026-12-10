@@ -1,4 +1,4 @@
-import { FrameI18nProvider } from '@sue/board-react';
+import { FrameI18nProvider } from '@w-sue/board-react';
 import React, {
   createContext,
   useContext,

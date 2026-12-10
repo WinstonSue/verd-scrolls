@@ -1,10 +1,10 @@
-import type { BoardAppearance } from '@sue/board-core';
+import type { BoardAppearance } from '@w-sue/board-core';
 import {
   copyCellFragment,
   isFrameCell,
   type CellRegistry,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

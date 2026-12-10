@@ -1,16 +1,16 @@
-import type { WorkspaceEntryMeta } from '@sue/verd-board-workspace';
+import type { WorkspaceEntryMeta } from '@w-sue/verd-board-workspace';
 import {
   createWorkspaceLink,
   parseWorkspaceLink,
   type BoardTextNode,
   type WorkspaceTarget,
-} from '@sue/board-common';
-import { createDocumentHeadingSlugger } from '@sue/board-react-text';
-import { isEdgeCell, isNodeCell, nodeContentName } from '@sue/board-core';
+} from '@w-sue/board-common';
+import { createDocumentHeadingSlugger } from '@w-sue/board-react-text';
+import { isEdgeCell, isNodeCell, nodeContentName } from '@w-sue/board-core';
 import {
   workspaceFileId,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   buildReferenceLocations,
   type ReferenceLocation,

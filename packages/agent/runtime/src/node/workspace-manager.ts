@@ -2,7 +2,7 @@ import {
   stageBuiltinWorkspace,
   type BuiltinWorkspaceKind,
 } from './builtin-workspace';
-import { canonicalRoot } from '@sue/verd-board-file-workspace';
+import { canonicalRoot } from '@w-sue/verd-board-file-workspace';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { createHash } from 'crypto';
@@ -15,7 +15,7 @@ import {
   type WorkspaceHandle,
   type WorkspaceHost,
   type WorkspaceHistoryEntry,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 const selectionKey = 'desktopWorkspace';
 const historyKey = 'desktopWorkspaceHistory';

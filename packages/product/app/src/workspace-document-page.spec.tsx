@@ -1,14 +1,14 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocumentPageProps } from '@sue/verd-board-ui';
+import type { DocumentPageProps } from '@w-sue/verd-board-ui';
 import type { PreviewOptions } from './documents/workspace-previews';
-import type { WorkspaceSessionSnapshot } from '@sue/verd-board-workspace';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+import type { WorkspaceSessionSnapshot } from '@w-sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
 import { WorkspaceDocumentPage } from './workspace-document-page';
 
 const rendered = vi.hoisted(() => ({ page: vi.fn(), preview: vi.fn() }));
-vi.mock('@sue/verd-board-ui', () => ({
+vi.mock('@w-sue/verd-board-ui', () => ({
   DocumentPage: (props: DocumentPageProps) => {
     rendered.page(props);
     return (

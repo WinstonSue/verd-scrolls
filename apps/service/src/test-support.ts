@@ -2,7 +2,7 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { migrateLegacyCellWorkspace } from '../../../packages/product/app/src/migration/cell-workspace';
-import { partitionCellStore } from '@sue/verd-board-app/headless';
+import { partitionCellStore } from '@w-sue/verd-board-app/headless';
 
 export async function seedLegacyWorkspace(
   root: string,

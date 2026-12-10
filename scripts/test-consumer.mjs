@@ -44,7 +44,7 @@ const packageDependencies = Object.fromEntries(
     fromRegistry ? pkg.version : `file:${pkg.archive}`,
   ]),
 );
-// The overrides bind transitive @sue dependencies to the same real archives before
+// The overrides bind transitive @w-sue dependencies to the same real archives before
 // publication. Their original packed semver ranges are checked by packPublicPackages.
 const overrides = fromRegistry
   ? {}
@@ -52,11 +52,11 @@ const overrides = fromRegistry
 const registryConfig = fs
   .readFileSync(path.join(root, '.npmrc'), 'utf8')
   .split('\n')
-  .filter((line) => /^(registry|@sue:registry|@ylib:registry)=/.test(line))
+  .filter((line) => /^(registry|@w-sue:registry|@ylib:registry)=/.test(line))
   .join('\n');
 fs.writeFileSync(path.join(tmp, '.npmrc'), registryConfig + '\n');
 console.log(
-  `Consumer: React ${react19 ? '19' : '18'}, ${fromRegistry ? 'Aliyun registry' : 'pnpm tarballs'}, ${tmp}`,
+  `Consumer: React ${react19 ? '19' : '18'}, ${fromRegistry ? 'npm registry' : 'pnpm tarballs'}, ${tmp}`,
 );
 
 const appDir = path.join(tmp, 'app');
@@ -68,7 +68,7 @@ fs.writeFileSync(
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - '@sue/*'
+  - '@w-sue/*'
 overrides: ${JSON.stringify(overrides)}
 `,
 );
@@ -134,21 +134,21 @@ fs.writeFileSync(
   `import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { verifyReleaseExamples } from './release-examples';
-import * as core from '@sue/board-core';
-import * as mind from '@sue/board-mind';
-import * as workflow from '@sue/board-workflow';
-import * as architecture from '@sue/board-architecture';
-import { createCellRegistry, createCellRuntime, type FrameSnapshot } from '@sue/board-core';
-import { createInlineText, type TextEditorProps } from '@sue/board-common';
-import { createGeometryCell, createDrawPlugin } from '@sue/board-draw';
-import { LineText } from '@sue/board-react-text';
-import { createVerdFramePluginSet, VerdFrame, MyPage, WorkspaceSettings, FileTree, ChartLibrary, type VerdFrameProps, type MyPageProps, type WorkspaceSettingsProps, type FileTreeProps, type ChartLibraryProps } from '@sue/verd-board-ui';
-import '@sue/verd-board-ui/style.css';
-import { WorkspaceApp, type StorageAdapter } from '@sue/verd-board-app';
-import { openWorkspaceSession as productSession, createDocumentFile as productDocument } from '@sue/verd-board-app';
-import { openWorkspaceSession as headlessSession, createDocumentFile as headlessDocument } from '@sue/verd-board-app/headless';
-import { openWorkspaceSession as sharedSession, createDocumentFile as sharedDocument } from '@sue/verd-board-workspace';
-import type { GitFs } from '@sue/verd-board-workspace';
+import * as core from '@w-sue/board-core';
+import * as mind from '@w-sue/board-mind';
+import * as workflow from '@w-sue/board-workflow';
+import * as architecture from '@w-sue/board-architecture';
+import { createCellRegistry, createCellRuntime, type FrameSnapshot } from '@w-sue/board-core';
+import { createInlineText, type TextEditorProps } from '@w-sue/board-common';
+import { createGeometryCell, createDrawPlugin } from '@w-sue/board-draw';
+import { LineText } from '@w-sue/board-react-text';
+import { createVerdFramePluginSet, VerdFrame, MyPage, WorkspaceSettings, FileTree, ChartLibrary, type VerdFrameProps, type MyPageProps, type WorkspaceSettingsProps, type FileTreeProps, type ChartLibraryProps } from '@w-sue/verd-board-ui';
+import '@w-sue/verd-board-ui/style.css';
+import { WorkspaceApp, type StorageAdapter } from '@w-sue/verd-board-app';
+import { openWorkspaceSession as productSession, createDocumentFile as productDocument } from '@w-sue/verd-board-app';
+import { openWorkspaceSession as headlessSession, createDocumentFile as headlessDocument } from '@w-sue/verd-board-app/headless';
+import { openWorkspaceSession as sharedSession, createDocumentFile as sharedDocument } from '@w-sue/verd-board-workspace';
+import type { GitFs } from '@w-sue/verd-board-workspace';
 type AssertGitFs<T extends true> = T;
 // Preserve the existing untyped callback/promise adapter contract on TS 5.6.
 type LegacyGitFsCallbacks = { [K in 'readFile' | 'writeFile' | 'unlink' | 'readdir' | 'mkdir' | 'rmdir' | 'stat' | 'lstat']: Function };
@@ -156,15 +156,15 @@ export type CallbackGitFsCompatibility = AssertGitFs<LegacyGitFsCallbacks extend
 export type PromiseGitFsCompatibility = AssertGitFs<{ promises: LegacyGitFsCallbacks } extends GitFs ? true : false>;
 
 if (productSession !== headlessSession || productSession !== sharedSession || productDocument !== headlessDocument || productDocument !== sharedDocument) throw new Error('Workspace compatibility exports diverged');
-import { parseMarkdownToFrameSnapshot } from '@sue/board-markdown-to-board';
-import { parseMermaidToFrameSnapshot } from '@sue/board-mermaid-to-board';
-import { FrameCanvas, frameSnapshotToImage, type FrameCanvasController, type FrameImageOptions, type FrameCanvasProps } from '@sue/board-react';
-import { createMindFrameSnapshot } from '@sue/board-mind';
-import { createMindFrameExtensions } from '@sue/board-react-mind';
-import { createWorkflowFrameExtensions } from '@sue/board-react-workflow';
-import { createUmlFrameExtensions } from '@sue/board-react-uml';
-import { createUmlSequenceFrameSnapshot, createUmlParticipantCell, addUmlCell } from '@sue/board-uml';
-import { createArchitectureFrameExtensions } from '@sue/board-react-architecture';
+import { parseMarkdownToFrameSnapshot } from '@w-sue/board-markdown-to-board';
+import { parseMermaidToFrameSnapshot } from '@w-sue/board-mermaid-to-board';
+import { FrameCanvas, frameSnapshotToImage, type FrameCanvasController, type FrameImageOptions, type FrameCanvasProps } from '@w-sue/board-react';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
+import { createMindFrameExtensions } from '@w-sue/board-react-mind';
+import { createWorkflowFrameExtensions } from '@w-sue/board-react-workflow';
+import { createUmlFrameExtensions } from '@w-sue/board-react-uml';
+import { createUmlSequenceFrameSnapshot, createUmlParticipantCell, addUmlCell } from '@w-sue/board-uml';
+import { createArchitectureFrameExtensions } from '@w-sue/board-react-architecture';
 if (['Board', 'BoardElement', 'BoardOperation', 'Transforms'].some(name => name in core)) throw new Error('Legacy core API is still exported');
 if (['mindDocumentToStore', 'withMind'].some(name => name in mind) || 'workflowDocumentToStore' in workflow || 'architectureDocumentToStore' in architecture) throw new Error('Legacy domain API is still exported');
 if (![createGeometryCell, createDrawPlugin, LineText, VerdFrame, MyPage, WorkspaceSettings, FileTree, ChartLibrary, WorkspaceApp, parseMarkdownToFrameSnapshot, parseMermaidToFrameSnapshot].every(Boolean)) throw new Error('A native public package entry is missing');
@@ -204,7 +204,7 @@ const libraryProps: ChartLibraryProps = {
 void [textProps, standardProps, hostProps, productProps, storage, myProps, workspaceSettingsProps, fileTreeProps, libraryProps];
 const canvas = React.createRef<FrameCanvasController>();
 const hostCanvas = React.createRef<FrameCanvasController>();
-const transfer: (() => Promise<import('@sue/board-common').ActionResult> | undefined) = () => canvas.current?.executeAction('canvas.selection.move', { targetFrameId: 'consumer-target' });
+const transfer: (() => Promise<import('@w-sue/board-common').ActionResult> | undefined) = () => canvas.current?.executeAction('canvas.selection.move', { targetFrameId: 'consumer-target' });
 void transfer;
 const exportOptions: FrameImageOptions = { format: 'svg', padding: 20, ids: ['consumer-center'] };
 const errors: string[] = [];

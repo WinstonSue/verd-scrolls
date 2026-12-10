@@ -4,16 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   WorkspaceSession,
   WorkspaceSessionSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type {
   WorkspaceGitRequest,
   WorkspaceGitResult,
   WorkspaceGitStatus,
-} from '@sue/verd-board-workspace';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
 import { GitHistoryPanel, gitVersionSnapshot } from './git-history-panel';
 
-vi.mock(import('@sue/verd-board-ui'), async (original) => ({
+vi.mock(import('@w-sue/verd-board-ui'), async (original) => ({
   ...(await original()),
   WorkspaceButton: ({
     children,

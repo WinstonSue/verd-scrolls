@@ -11,12 +11,12 @@ import {
   updateCellAppearance,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   FrameCanvas,
   type FrameRenderContext,
   type FrameCanvasController,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   addUmlActivation,
   addUmlCell,
@@ -30,7 +30,7 @@ import {
   createUmlSequenceFrameSnapshot,
   layoutUmlSequence,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';

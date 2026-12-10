@@ -20,12 +20,12 @@ import {
   type PortRef,
   type Terminal,
   type TerminalRef,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameCanvasProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 const value: FrameSnapshot = {
   store: createCellStore(createFrameCell('consumer-root')),
 };
@@ -137,14 +137,17 @@ export const readController = (controller: FrameCanvasController) =>
 export const consumerReady = true;
 
 // SDK migration contracts: these compile against actual public declarations.
-import { createActionRegistry, type ActionDefinition } from '@sue/board-common';
+import {
+  createActionRegistry,
+  type ActionDefinition,
+} from '@w-sue/board-common';
 import {
   ActionScope,
   CommandPalette,
   ActionHelp,
-} from '@sue/board-react-actions';
-import type { FrameUIPlugin } from '@sue/board-react';
-import '@sue/board-react-actions/style.css';
+} from '@w-sue/board-react-actions';
+import type { FrameUIPlugin } from '@w-sue/board-react';
+import '@w-sue/board-react-actions/style.css';
 const consumerAction: ActionDefinition<{ selected: boolean }> = {
   id: 'consumer.inspect',
   label: 'Inspect',

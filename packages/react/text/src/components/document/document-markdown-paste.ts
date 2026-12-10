@@ -1,4 +1,4 @@
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import { createContext } from 'react';
 import { closeHistory } from '@tiptap/pm/history';
 import { Slice } from '@tiptap/pm/model';

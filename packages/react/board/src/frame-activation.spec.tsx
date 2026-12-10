@@ -6,7 +6,7 @@ import {
   type CellRuntime,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';

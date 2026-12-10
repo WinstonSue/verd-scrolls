@@ -3,7 +3,7 @@ import path from 'node:path';
 import {
   WORKSPACE_META_DIR,
   LEGACY_WORKSPACE_META_DIR,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { configuredProjectWorkspace } from './workspace-context';
 
 export const metadataPath = (root: string, ...parts: string[]) =>

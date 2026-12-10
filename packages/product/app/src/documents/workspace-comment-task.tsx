@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { VmDialog, WorkspaceButton } from '@sue/verd-board-ui';
+import { VmDialog, WorkspaceButton } from '@w-sue/verd-board-ui';
 import {
   workspaceFileId,
   type LocalAgentClient,
@@ -7,7 +7,7 @@ import {
   type LocalAgentReview,
   type WorkspaceHandle,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { ContentVersionPreview } from './version-preview';
 import { knownAgentError, previewFiles } from './workspace-agent-dialog';
 

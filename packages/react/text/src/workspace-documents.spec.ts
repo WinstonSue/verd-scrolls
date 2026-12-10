@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Editor, getSchema } from '@tiptap/react';
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import { createDocumentExtensions } from './constants/editor-config';
 
 const workspace = path.resolve(__dirname, '../../../../workspace');

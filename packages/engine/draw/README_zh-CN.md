@@ -1,4 +1,4 @@
-# `@sue/board-draw`
+# `@w-sue/board-draw`
 
 流程图绘制工具插件的核心逻辑的实现。
 
@@ -7,6 +7,6 @@
 
 ### 依赖
 
-- `@sue/board-core`
-- `@sue/board-common`
-- `@sue/board-text`
+- `@w-sue/board-core`
+- `@w-sue/board-common`
+- `@w-sue/board-text`

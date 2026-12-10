@@ -13,7 +13,7 @@ import {
   type FrameMount,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { layoutUmlSequence } from './layout';
 import { reorderUmlParticipant, umlFrameOf } from './model';
 import {

@@ -13,8 +13,8 @@ import {
   type BrowserBackup,
   type DirectoryListing,
   type createServiceWorkspaceHost,
-} from '@sue/verd-board-app';
-import { useWorkspaceNativeDialog } from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-app';
+import { useWorkspaceNativeDialog } from '@w-sue/verd-board-ui';
 
 type ServiceHost = ReturnType<typeof createServiceWorkspaceHost>;
 export type DirectoryRequest = {

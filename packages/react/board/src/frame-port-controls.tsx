@@ -10,7 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import type { Point } from '@sue/board-core';
+import type { Point } from '@w-sue/board-core';
 import {
   frameControlCursor,
   frameCursorController,

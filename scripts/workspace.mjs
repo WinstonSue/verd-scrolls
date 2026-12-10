@@ -31,7 +31,7 @@ export async function withWorkspaceRuntime(task) {
     appType: 'custom',
     server: { middlewareMode: true, watch: null, hmr: { server: hmr } },
     resolve: { conditions: ['development', 'module', 'node'] },
-    ssr: { noExternal: [/^@sue\//] },
+    ssr: { noExternal: [/^@w-sue\//] },
     optimizeDeps: { noDiscovery: true },
   });
   try {

@@ -1,11 +1,11 @@
 import { Minus } from 'lucide-react';
-import { isNodeCell } from '@sue/board-core';
+import { isNodeCell } from '@w-sue/board-core';
 import {
   mindChildIds,
   mindDescendantCount,
   mindGrowthSide,
-} from '@sue/board-mind';
-import type { FrameRenderContext } from '@sue/board-react';
+} from '@w-sue/board-mind';
+import type { FrameRenderContext } from '@w-sue/board-react';
 
 export const renderMindControls = (context: FrameRenderContext) => {
   const { cell, geometry, store } = context;

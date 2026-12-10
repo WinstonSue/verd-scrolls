@@ -39,7 +39,7 @@ import {
   Upload,
   type LucideIcon,
 } from 'lucide-react';
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import {
   bindWorkspaceAction,
   type WorkspaceActionBinding,

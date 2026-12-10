@@ -8,14 +8,14 @@ import {
   resolveThemeColor,
   resolveBoardTheme,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   MindKind,
   mindBranchColor,
   mindBranchPorts,
   resolvedMindBranchShape,
-} from '@sue/board-mind';
-import type { FrameRenderContext } from '@sue/board-react';
+} from '@w-sue/board-mind';
+import type { FrameRenderContext } from '@w-sue/board-react';
 import { memo, useMemo } from 'react';
 
 const branchDrawing = (

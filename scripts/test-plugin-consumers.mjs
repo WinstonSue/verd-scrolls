@@ -33,7 +33,7 @@ function run(args, cwd) {
 const registryConfig = fs
   .readFileSync(path.join(root, '.npmrc'), 'utf8')
   .split('\n')
-  .filter((line) => /^(registry|@sue:registry|@ylib:registry)=/.test(line))
+  .filter((line) => /^(registry|@w-sue:registry|@ylib:registry)=/.test(line))
   .join('\n');
 const consumerExamples = {
   draw: {
@@ -64,9 +64,9 @@ const consumerExamples = {
 };
 async function verifyDocumentActionsConsumer(major) {
   const direct = [
-    '@sue/board-common',
-    '@sue/board-react-actions',
-    '@sue/board-react-text',
+    '@w-sue/board-common',
+    '@w-sue/board-react-actions',
+    '@w-sue/board-react-text',
   ];
   const closure = new Set();
   const include = (name) => {
@@ -137,11 +137,11 @@ async function verifyDocumentActionsConsumer(major) {
     `
 import React, { StrictMode, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createActionRegistry, createBlockText } from '@sue/board-common';
-import { ActionScope, type ActionScopeValue } from '@sue/board-react-actions';
-import { DocumentEditor, type DocumentEditorController } from '@sue/board-react-text';
-import '@sue/board-react-actions/style.css';
-import '@sue/board-react-text/style.css';
+import { createActionRegistry, createBlockText } from '@w-sue/board-common';
+import { ActionScope, type ActionScopeValue } from '@w-sue/board-react-actions';
+import { DocumentEditor, type DocumentEditorController } from '@w-sue/board-react-text';
+import '@w-sue/board-react-actions/style.css';
+import '@w-sue/board-react-text/style.css';
 export function verifyTypedActionHandle() {
   const registry = createActionRegistry({ getContext: () => ({}) });
   const action = registry.register({
@@ -191,7 +191,7 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
   run(['install', '--ignore-scripts'], directory);
   for (const installed of fs
     .readdirSync(path.join(directory, 'node_modules/.pnpm'))
-    .filter((name) => name.startsWith('@sue+'))) {
+    .filter((name) => name.startsWith('@w-sue+'))) {
     const name = installed.split('@').slice(0, 2).join('@').replace('+', '/');
     assert(
       closure.has(name),
@@ -306,10 +306,10 @@ try {
     )) {
       const cap = domain[0].toUpperCase() + domain.slice(1);
       const direct = [
-        '@sue/board-core',
-        `@sue/board-${domain}`,
-        '@sue/board-react',
-        `@sue/board-react-${domain}`,
+        '@w-sue/board-core',
+        `@w-sue/board-${domain}`,
+        '@w-sue/board-react',
+        `@w-sue/board-react-${domain}`,
       ];
       const closure = new Set();
       function include(name) {
@@ -330,7 +330,7 @@ try {
         );
         for (const other of domains.filter((other) => other !== domain))
           assert(
-            ![`@sue/board-${other}`, `@sue/board-react-${other}`].includes(
+            ![`@w-sue/board-${other}`, `@w-sue/board-react-${other}`].includes(
               name,
             ),
             `${domain}: sibling domain dependency ${name}`,
@@ -341,7 +341,7 @@ try {
       fs.writeFileSync(path.join(directory, '.npmrc'), registryConfig + '\n');
       fs.writeFileSync(
         path.join(directory, 'pnpm-workspace.yaml'),
-        `packages: []\nallowBuilds:\n  esbuild: true\noverrides: ${JSON.stringify({ ...Object.fromEntries([...closure].map((name) => [name, archives.get(name)])), ...schemaArtifacts })}\n`,
+        `packages: []\nallowBuilds:\n  esbuild: true\nminimumReleaseAgeExclude: ${JSON.stringify([...schemaRuntimePackages].map((name) => name + '@0.0.1'))}\noverrides: ${JSON.stringify({ ...Object.fromEntries([...closure].map((name) => [name, archives.get(name)])), ...schemaArtifacts })}\n`,
       );
       fs.writeFileSync(
         path.join(directory, 'package.json'),
@@ -410,14 +410,14 @@ try {
         `
 import React, { StrictMode, useState, useEffect, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import * as core from '@sue/board-core';
-import { createFrameCell, createCellStore, type FrameSnapshot, type CellOperation, type CellStore, type NodeCell } from '@sue/board-core';
-import * as engine from '@sue/board-${domain}';
-${domain === 'draw' ? '' : `import { ${example.factory} } from '@sue/board-${domain}';`}
-import { FrameEditor, type FrameCanvasController } from '@sue/board-react';
-import { create${cap}UIPlugin } from '@sue/board-react-${domain}';
-import '@sue/board-react/style.css';
-import '@sue/board-react-${domain}/style.css';
+import * as core from '@w-sue/board-core';
+import { createFrameCell, createCellStore, type FrameSnapshot, type CellOperation, type CellStore, type NodeCell } from '@w-sue/board-core';
+import * as engine from '@w-sue/board-${domain}';
+${domain === 'draw' ? '' : `import { ${example.factory} } from '@w-sue/board-${domain}';`}
+import { FrameEditor, type FrameCanvasController } from '@w-sue/board-react';
+import { create${cap}UIPlugin } from '@w-sue/board-react-${domain}';
+import '@w-sue/board-react/style.css';
+import '@w-sue/board-react-${domain}/style.css';
 const plugins = [create${cap}UIPlugin()];
 const controlled = createRef<FrameCanvasController>(), hosted = createRef<FrameCanvasController>();
 let allowHost = false, lastId = '';
@@ -454,7 +454,7 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
       // The physical install must have exactly the approved internal closure.
       for (const installed of fs
         .readdirSync(path.join(directory, 'node_modules/.pnpm'))
-        .filter((name) => name.startsWith('@sue+'))) {
+        .filter((name) => name.startsWith('@w-sue+'))) {
         const name = installed
           .split('@')
           .slice(0, 2)

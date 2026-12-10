@@ -16,8 +16,8 @@ import {
   type GroupCell,
   type NodeCell,
   type Port,
-} from '@sue/board-core';
-import { type MindRootData } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { type MindRootData } from '@w-sue/board-mind';
 import { describe, expect, it } from 'vitest';
 import {
   createTestCellRegistry as createFixtureRegistry,

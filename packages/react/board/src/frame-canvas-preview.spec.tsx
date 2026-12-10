@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createFrameCell, type FrameSnapshot } from '@sue/board-core';
+import { createFrameCell, type FrameSnapshot } from '@w-sue/board-core';
 import { FrameCanvasPreview } from './frame-canvas-preview';
 import { createFramePluginSet } from './frame-plugins';
 const pluginSet = createFramePluginSet([]);

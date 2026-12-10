@@ -19,7 +19,7 @@ import {
   type LocalAgentResponse,
   type WorkspaceEditLockRequest,
   type CommitRequest,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export interface WorkspaceServiceTransportOptions {
   host: WorkspaceHost;

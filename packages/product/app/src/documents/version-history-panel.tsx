@@ -4,7 +4,7 @@ import {
   WorkspaceButton,
   WorkspaceEmptyState,
   WorkspaceInput,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   VersionError,
   type VersionScope,
@@ -12,8 +12,8 @@ import {
   type VersionPlan,
   type ContentVersion,
   type VersionFile,
-} from '@sue/verd-board-workspace';
-import type { WorkspaceSession } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import type { WorkspaceSession } from '@w-sue/verd-board-workspace';
 import { ContentVersionPreview } from './version-preview';
 
 export interface VersionHistoryPanelProps {

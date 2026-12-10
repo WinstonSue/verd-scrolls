@@ -1,5 +1,5 @@
-import { cellSearchTexts } from '@sue/board-core';
-import type { WorkspaceFile } from '@sue/verd-board-workspace';
+import { cellSearchTexts } from '@w-sue/board-core';
+import type { WorkspaceFile } from '@w-sue/verd-board-workspace';
 export interface SearchFragment {
   text: string;
   normalized?: string;

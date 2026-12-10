@@ -1,9 +1,9 @@
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   createCellRuntime,
   createCellStore,
   createFrameCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../tests/fixtures/plugins/registry';
 import { createTableCell } from '../cell-commands';

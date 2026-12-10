@@ -1,20 +1,20 @@
-import { agentLaunchLabel } from '@sue/verd-board-ui';
-import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
-import { readOrganization } from '@sue/verd-board-workspace';
+import { agentLaunchLabel } from '@w-sue/verd-board-ui';
+import { isWorkspaceContentPath } from '@w-sue/verd-board-workspace';
+import { readOrganization } from '@w-sue/verd-board-workspace';
 import type {
   WorkspaceHostCapabilities,
   WorkspaceSession,
   WorkspaceTrashMeta,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { captureTrashMove } from './workspace-trash-feedback';
-import type { ActionResult } from '@sue/board-common';
-import { workspaceTabGroups } from '@sue/verd-board-workspace';
+import type { ActionResult } from '@w-sue/board-common';
+import { workspaceTabGroups } from '@w-sue/verd-board-workspace';
 import { isReferenceLocation } from '../documents/reference-locations';
 import {
   customSkillDefinition,
   workspaceSkillDefinition,
   type WorkspaceSkillCommit,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   workspaceCommandActionResult,
   type WorkspaceActionContext,

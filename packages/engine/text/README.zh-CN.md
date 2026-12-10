@@ -1,5 +1,5 @@
-# @sue/board-text
+# @w-sue/board-text
 
 #### 依赖
 
-- `@sue/board-core`
+- `@w-sue/board-core`

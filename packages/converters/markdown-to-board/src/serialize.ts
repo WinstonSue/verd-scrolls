@@ -1,12 +1,12 @@
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import {
   isEdgeCell,
   isFrameCell,
   type CellStore,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
-import { mindChildIds, MindKind } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { mindChildIds, MindKind } from '@w-sue/board-mind';
 import type {
   BlockContent,
   ListItem,

@@ -5,7 +5,7 @@ import {
   type CommentThread,
   type TextCommentAnchor,
   type TextCommentPoint,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { createDocumentExtensions } from './constants/editor-config';
 
 let schema: ReturnType<typeof getSchema> | undefined;

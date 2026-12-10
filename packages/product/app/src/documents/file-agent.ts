@@ -1,6 +1,6 @@
-import { commentKind, type BoardTextNode } from '@sue/board-common';
-import { createDocumentSchema } from '@sue/board-react-text/schema';
-import { aiOptimizeLabel } from '@sue/verd-board-ui';
+import { commentKind, type BoardTextNode } from '@w-sue/board-common';
+import { createDocumentSchema } from '@w-sue/board-react-text/schema';
+import { aiOptimizeLabel } from '@w-sue/verd-board-ui';
 import {
   isWorkspaceContentPath,
   type LocalOptimizationScope,
@@ -8,7 +8,7 @@ import {
   type WorkspaceFile,
   type WorkspaceSession,
   type WorkspaceSessionSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type {
   AgentTarget,
   OptimizationRun,

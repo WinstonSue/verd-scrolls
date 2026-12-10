@@ -8,7 +8,7 @@ import {
   createBlockText,
   type BoardTextDocument,
   type BoardTextController,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { TextPreview } from './text-preview';
 import { LineText } from './components/line/line-text';
 import { ParagraphText } from './components/paragraph/paragraph-text';

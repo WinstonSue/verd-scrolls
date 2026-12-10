@@ -1,4 +1,4 @@
-import { StrokeStyle } from '@sue/board-common';
+import { StrokeStyle } from '@w-sue/board-common';
 import { entityCodesToText } from './utils.js';
 import { DEFAULT_FONT_SIZE } from './constants.js';
 import type { AuthoredStyle } from './interfaces';

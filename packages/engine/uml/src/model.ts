@@ -7,7 +7,7 @@ import {
   type EdgeCell,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   umlEvents,
   umlRoot,

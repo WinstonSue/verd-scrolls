@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-draw",
+  "name": "@w-sue/board-draw",
   "version": "0.2.2",
   "main": "./dist/index.cjs",
   "types": "./src/public-api.ts",
@@ -11,8 +11,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
     "roughjs": "^4.5.2"
   },
   "devDependencies": {
@@ -46,13 +46,13 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/engine/draw"
   }
 }

@@ -9,8 +9,8 @@ import {
   type NodeGeometry,
   type Point,
   type RectangleClient,
-} from '@sue/board-core';
-import { type MindRootData } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { type MindRootData } from '@w-sue/board-mind';
 
 /** Keep fitting canonical. Offsets move only one visible tree inside that fit. */
 export function projectEmbeddedMindTrees(

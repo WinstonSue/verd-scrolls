@@ -2,7 +2,7 @@ import type {
   BoardTextDocument,
   BoardTextMarkNode,
   BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import type {
   BlockContent,
   DefinitionContent,

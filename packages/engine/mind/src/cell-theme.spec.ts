@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createInlineText, formatBoardText } from '@sue/board-common';
+import { createInlineText, formatBoardText } from '@w-sue/board-common';
 import {
   colorContrast,
   compositeThemeFill,
@@ -10,7 +10,7 @@ import {
   ThemeColorMode,
   type FrameCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {
   addMindChild,

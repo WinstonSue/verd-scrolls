@@ -2,14 +2,14 @@ import {
   commentKind,
   originalCommentQuote,
   type CommentThread,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   CommentCard,
   commentAnchorSummary,
   WorkspaceButton,
   WorkspaceInput,
   type CommentSurfaceProps,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import { useMemo, useState } from 'react';
 
 interface CommentFile {

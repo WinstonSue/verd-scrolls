@@ -1,6 +1,6 @@
-import type { BoardTextDocument } from '@sue/board-common';
-import { isNodeCell, validateCellStore } from '@sue/board-core';
-import { mindChildIds, MindKind } from '@sue/board-mind';
+import type { BoardTextDocument } from '@w-sue/board-common';
+import { isNodeCell, validateCellStore } from '@w-sue/board-core';
+import { mindChildIds, MindKind } from '@w-sue/board-mind';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

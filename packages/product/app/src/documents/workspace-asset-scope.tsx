@@ -2,9 +2,9 @@ import {
   createDocumentFoldingRegistry,
   DocumentResourcesContext,
   type DocumentAttachment,
-} from '@sue/board-react-text';
-import { parseAssetLink } from '@sue/board-common';
-import { storeAttachment } from '@sue/verd-board-workspace';
+} from '@w-sue/board-react-text';
+import { parseAssetLink } from '@w-sue/board-common';
+import { storeAttachment } from '@w-sue/verd-board-workspace';
 import { AttachmentCard, ResourceReader, WebResource } from './resource-reader';
 import {
   useEffect,
@@ -13,8 +13,8 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
-import { DocumentAssetContext } from '@sue/board-react-text';
-import type { WorkspaceSession } from '@sue/verd-board-workspace';
+import { DocumentAssetContext } from '@w-sue/board-react-text';
+import type { WorkspaceSession } from '@w-sue/verd-board-workspace';
 export function WorkspaceAssetScope({
   session,
   children,
@@ -23,7 +23,7 @@ export function WorkspaceAssetScope({
   session: WorkspaceSession;
   children: ReactNode;
   onResolver?(
-    resolve: import('@sue/board-react-text').DocumentAssetResolver,
+    resolve: import('@w-sue/board-react-text').DocumentAssetResolver,
   ): void;
 }) {
   const [reading, setReading] = useState<{

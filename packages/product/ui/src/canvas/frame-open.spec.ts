@@ -3,7 +3,7 @@ import {
   createCellStore,
   createFrameCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import {
   createTestCellRegistry as createFixtureRegistry,
@@ -121,8 +121,8 @@ describe('openFrameOperations', () => {
 });
 
 it('opens a UML sequence by replacing its content while preserving its hidden root and undo history', async () => {
-  const core = await import('@sue/board-core'),
-    uml = await import('@sue/board-uml');
+  const core = await import('@w-sue/board-core'),
+    uml = await import('@w-sue/board-uml');
   const registry = createTestCellRegistry();
 
   let store = uml.createUmlSequenceFrameSnapshot('f', 'root').store;

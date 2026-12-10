@@ -1,4 +1,4 @@
-import type { CellId, NodeAppearance, Point } from '@sue/board-core';
+import type { CellId, NodeAppearance, Point } from '@w-sue/board-core';
 export type MindColorScheme =
   'default' | 'colorful' | 'soft' | 'retro' | 'dark';
 
@@ -41,7 +41,7 @@ export interface MindBranchData {
   order: string;
 }
 
-declare module '@sue/board-core' {
+declare module '@w-sue/board-core' {
   interface FrameView {
     mind?: MindViewSettings;
   }

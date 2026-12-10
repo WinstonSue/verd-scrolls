@@ -11,7 +11,7 @@ import { GripHorizontal, GripVertical, Sparkles } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import type { Selection } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
-import type { BoundAction } from '@sue/board-common';
+import type { BoundAction } from '@w-sue/board-common';
 import type { DocumentEditorController } from '../../types/document';
 import { hasOptimizableDocumentText } from './document-controls';
 import { useDocumentBubble } from './document-editor-bubble';

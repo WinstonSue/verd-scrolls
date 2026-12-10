@@ -1,5 +1,5 @@
 {
-  "name": "@sue/verd-board-app",
+  "name": "@w-sue/verd-board-app",
   "version": "0.2.3",
   "private": false,
   "main": "./dist/index.cjs",
@@ -11,34 +11,34 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-architecture": "workspace:*",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-draw": "workspace:*",
-    "@sue/board-layouts": "workspace:*",
-    "@sue/board-markdown-to-text": "workspace:*",
-    "@sue/board-mind": "workspace:*",
-    "@sue/board-react-actions": "workspace:*",
-    "@sue/board-react-text": "workspace:*",
-    "@sue/board-react-uml": "workspace:*",
-    "@sue/board-uml": "workspace:*",
-    "@sue/board-workflow": "workspace:*",
-    "@sue/verd-board-agent-patterns": "workspace:*",
-    "@sue/verd-board-file-workspace": "workspace:*",
-    "@sue/verd-board-ui": "workspace:*",
+    "@w-sue/board-architecture": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-draw": "workspace:*",
+    "@w-sue/board-layouts": "workspace:*",
+    "@w-sue/board-markdown-to-text": "workspace:*",
+    "@w-sue/board-mind": "workspace:*",
+    "@w-sue/board-react-actions": "workspace:*",
+    "@w-sue/board-react-text": "workspace:*",
+    "@w-sue/board-react-uml": "workspace:*",
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
+    "@w-sue/verd-board-agent-patterns": "workspace:*",
+    "@w-sue/verd-board-file-workspace": "workspace:*",
+    "@w-sue/verd-board-ui": "workspace:*",
     "fflate": "0.8.3",
     "localforage": "^1.10.0",
     "lucide-react": "1.47.0",
     "pdfjs-dist": "5.7.284",
-    "@sue/verd-board-workspace": "workspace:*"
+    "@w-sue/verd-board-workspace": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18"
   },
   "devDependencies": {
-    "@sue/board-markdown-to-board": "workspace:*",
-    "@sue/board-mermaid-to-board": "workspace:*",
+    "@w-sue/board-markdown-to-board": "workspace:*",
+    "@w-sue/board-mermaid-to-board": "workspace:*",
     "eslint": "^9.22.0",
     "fake-indexeddb": "6.2.5",
     "vitest": "^3.0.8",
@@ -98,12 +98,12 @@
       },
       "./style.css": "./dist/style.css"
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/product/app"
   }
 }

@@ -1,11 +1,11 @@
-import { resolveThemeColor } from '@sue/board-core';
+import { resolveThemeColor } from '@w-sue/board-core';
 import { useFrameTheme } from './frame-theme';
 import {
   frameContentViewport,
   frameTitleBounds,
   type NodeAppearance,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   useId,
   type MouseEventHandler,

@@ -1,11 +1,11 @@
 import { Minus, Plus } from 'lucide-react';
-import { useActionSource } from '@sue/board-react-actions';
-import { actionLabel } from '@sue/board-common';
+import { useActionSource } from '@w-sue/board-react-actions';
+import { actionLabel } from '@w-sue/board-common';
 import { useSyncExternalStore, type RefObject } from 'react';
 import type {
   FrameCanvasController,
   FrameCanvasViewState,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { FrameTooltip } from './toolbar/frame-tooltip';
 
 type StructuralViewState = Omit<

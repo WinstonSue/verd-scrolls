@@ -22,7 +22,7 @@ import {
   type NodeGeometry,
   type Point,
   type Port,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { WorkflowKind, type WorkflowStartData } from './public-api';
 
 export const workflowCellPorts = (start = false): Port[] =>

@@ -2,7 +2,7 @@ import {
   addArchitectureModule,
   createArchitectureFrameSnapshot,
   createArchitectureModuleCell,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   applyCellOperations,
   createFrameCell,
@@ -11,24 +11,24 @@ import {
   type CellTransaction,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createMindChildCell,
   createMindFrameSnapshot,
   createMindRootCell,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   FrameCanvas,
   type FrameAdapter,
   type FrameCanvasController,
   type FrameRenderExtension,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   addWorkflowTask,
   createWorkflowFrameSnapshot,
   createWorkflowStartCell,
   createWorkflowTaskCell,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import {
   createVerdFramePluginSet,
   VerdFrame,
@@ -36,7 +36,7 @@ import {
   I18nProvider,
   WorkspaceDesignProvider,
   useWorkspaceMessage,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const useExtensions = () => useMemo(() => createVerdFramePluginSet(), []);
@@ -337,7 +337,7 @@ const architectureAdapter: FrameAdapter<ArchitectureHost> = {
       }>;
     layer.data!.memberIds = ['service'];
     (
-      value.store.cells.frame as import('@sue/board-core').FrameCell
+      value.store.cells.frame as import('@w-sue/board-core').FrameCell
     ).children.push('service');
     value.store.cells.service = {
       ...createArchitectureModuleCell('service'),

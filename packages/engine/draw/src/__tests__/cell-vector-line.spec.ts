@@ -2,8 +2,8 @@ import {
   createCellRuntime,
   createCellStore,
   createFrameCell,
-} from '@sue/board-core';
-import { moveVectorLinePoint, pathNodePoints } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { moveVectorLinePoint, pathNodePoints } from '@w-sue/board-draw';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../tests/fixtures/plugins/registry';
 import { createVectorLineCell } from '../cell-commands';

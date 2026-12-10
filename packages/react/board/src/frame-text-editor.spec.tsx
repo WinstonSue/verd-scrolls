@@ -5,11 +5,11 @@ import {
   createActionRegistry,
   createBlockText,
   createInlineText,
-} from '@sue/board-common';
-import { ActionScope } from '@sue/board-react-actions';
-import type { TextChangeData } from '@sue/board-react-text';
+} from '@w-sue/board-common';
+import { ActionScope } from '@w-sue/board-react-actions';
+import type { TextChangeData } from '@w-sue/board-react-text';
 
-vi.mock('@sue/board-react-text', async () => ({
+vi.mock('@w-sue/board-react-text', async () => ({
   LinkEditorHost: (await import('../../text/src/link-editor-host'))
     .LinkEditorHost,
   useRichTextLinks: (await import('../../text/src/rich-text-links'))

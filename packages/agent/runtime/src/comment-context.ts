@@ -4,10 +4,10 @@ import {
   deriveBoardTextPlainText,
   isBoardTextDocument,
   type CommentThread,
-} from '@sue/board-common';
-import { resolveTextCommentAnchor } from '@sue/board-react-text/schema';
-import type { WorkspaceFile } from '@sue/verd-board-workspace';
-import { isNodeCell, isEdgeCell, type Cell } from '@sue/board-core';
+} from '@w-sue/board-common';
+import { resolveTextCommentAnchor } from '@w-sue/board-react-text/schema';
+import type { WorkspaceFile } from '@w-sue/verd-board-workspace';
+import { isNodeCell, isEdgeCell, type Cell } from '@w-sue/board-core';
 
 const cellText = (cell: Cell | undefined) => {
   if (isNodeCell(cell)) {

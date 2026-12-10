@@ -4,7 +4,7 @@ import {
   isGroupCell,
   type Cell,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 /** Interaction ordering is derived; persisted sibling order remains untouched. */
 export function framePaintOrder(

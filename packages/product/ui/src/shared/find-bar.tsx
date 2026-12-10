@@ -1,4 +1,4 @@
-import { ConfigProvider, Tooltip, theme } from '@sue/design-web-react';
+import { ConfigProvider, Tooltip, theme } from '@w-sue/design-web-react';
 import { CaseSensitive, ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   useEffect,

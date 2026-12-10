@@ -4,7 +4,7 @@ import {
   type CellRegistry,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { ArchitectureLayerData } from './types';
 export function layerRows(
   store: CellStore,

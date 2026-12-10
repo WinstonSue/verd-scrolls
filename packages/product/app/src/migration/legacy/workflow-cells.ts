@@ -5,8 +5,8 @@ import {
   type CellStore,
   type EdgeCell,
   type Point,
-} from '@sue/board-core';
-import { WorkflowKind } from '@sue/board-workflow';
+} from '@w-sue/board-core';
+import { WorkflowKind } from '@w-sue/board-workflow';
 import {
   WORKFLOW_START_KEY,
   resolveWorkflowGraphMode,

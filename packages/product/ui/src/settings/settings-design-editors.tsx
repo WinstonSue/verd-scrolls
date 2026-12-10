@@ -1,9 +1,9 @@
-import { Checkbox, Slider } from '@sue/design-web-react';
+import { Checkbox, Slider } from '@w-sue/design-web-react';
 import type {
   ControlProps,
   SettingEditorProps,
   SettingsComponents,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { SettingsSelectEditor } from '../shared/settings-select';

@@ -2,11 +2,11 @@ import {
   createWorkspaceGitEngine,
   type GitWorkspaceData,
   type GitWorkspaceStorage,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type {
   WorkspaceGitRequest,
   WorkspaceGitResult,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 type Engine = ((
   request: WorkspaceGitRequest,

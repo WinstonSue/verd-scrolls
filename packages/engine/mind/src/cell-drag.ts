@@ -12,7 +12,7 @@ import {
   type GeometrySide,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { reparentMindChild } from './cell-commands';
 import { mindGrowthSide } from './cell-link';
 import { layoutMindCells, mindChildIds } from './cell-utils';

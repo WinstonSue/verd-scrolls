@@ -5,8 +5,8 @@ import {
   isFrameCell,
   isNodeCell,
   type NodeCell,
-} from '@sue/board-core';
-import { type FrameUIPlugin } from '@sue/board-react';
+} from '@w-sue/board-core';
+import { type FrameUIPlugin } from '@w-sue/board-react';
 import {
   addWorkflowTask,
   canAutoLayoutWorkflow,
@@ -16,9 +16,9 @@ import {
   workflowStartOf,
   workflowPasteOwner,
   type WorkflowStartData,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import { createWorkflowFrameExtensions } from './frame-extension';
-const activeStart = (c: import('@sue/board-react').FramePluginContext) => {
+const activeStart = (c: import('@w-sue/board-react').FramePluginContext) => {
   const selected = c.cell && workflowStartOf(c.store, c.cell.id);
   const frame = c.store.cells[c.frameId];
   const starts =
@@ -99,10 +99,10 @@ export const createWorkflowUIPlugin = (): FrameUIPlugin => ({
         : { zh: '任务', en: 'Task' },
       category: 'workflow',
       effect: 'content' as const,
-      getState: (c: import('@sue/board-react').FrameActionContext) => ({
+      getState: (c: import('@w-sue/board-react').FrameActionContext) => ({
         enabled: !c.disabled && !!activeStart(c),
       }),
-      execute: (c: import('@sue/board-react').FrameActionContext) => {
+      execute: (c: import('@w-sue/board-react').FrameActionContext) => {
         const start = activeStart(c);
         if (!start)
           return { status: 'rejected' as const, code: 'missing-workflow' };

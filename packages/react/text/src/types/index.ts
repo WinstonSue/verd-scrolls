@@ -2,7 +2,7 @@ import {
   type TextEditorProps,
   type BoardTextDocument,
   type BoardTextController,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 
 export type { TextEditorProps, BoardTextDocument };
 

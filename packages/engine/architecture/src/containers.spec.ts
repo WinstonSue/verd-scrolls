@@ -12,7 +12,7 @@ import {
   updateCellAppearance,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createCardCell } from '../../draw/src/cell-commands';
 import { createSwimlaneCell } from '../../draw/src/cell-table';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';

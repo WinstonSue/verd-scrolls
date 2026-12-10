@@ -1,4 +1,4 @@
-import type { ActionSource } from '@sue/board-react-actions';
+import type { ActionSource } from '@w-sue/board-react-actions';
 
 /** A chrome surface resolves the active instance before its owner actions. */
 export function combineFrameActionSources(

@@ -1,4 +1,4 @@
-import type { BoardTheme, Viewport } from '@sue/board-core';
+import type { BoardTheme, Viewport } from '@w-sue/board-core';
 import type { MindElement, MindRootElement } from './mind-element';
 
 export const MIND_DOCUMENT_VERSION = 2 as const;

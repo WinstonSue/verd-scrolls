@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createActionRegistry } from '@sue/board-common';
+import { createActionRegistry } from '@w-sue/board-common';
 import { FileTree, type FileTreeProps } from './file-tree';
 
 // jsdom has no layout; pointer placement and focus return are covered in Playwright.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createActionRegistry } from '@sue/board-common';
+import { createActionRegistry } from '@w-sue/board-common';
 import {
   createNavigationFeedback,
   navigationPaintOpportunity,

@@ -2,7 +2,7 @@ import { act, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkspaceMenu, type WorkspaceMenuProps } from './workspace-menu';
-import { createActionRegistry } from '@sue/board-common';
+import { createActionRegistry } from '@w-sue/board-common';
 
 vi.mock('@floating-ui/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@floating-ui/react')>();

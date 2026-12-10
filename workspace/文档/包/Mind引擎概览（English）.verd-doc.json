@@ -27,7 +27,7 @@
           "content": [
             {
               "type": "text",
-              "text": "@sue/board-mind provides native Mind Cells, validation, tree transactions and layouts. Domain toolbars and property panels live in @sue/board-react-mind; @sue/verd-board-ui composes them into the product."
+              "text": "@w-sue/board-mind provides native Mind Cells, validation, tree transactions and layouts. Domain toolbars and property panels live in @w-sue/board-react-mind; @w-sue/verd-board-ui composes them into the product."
             }
           ]
         },
@@ -57,7 +57,7 @@
           "content": [
             {
               "type": "text",
-              "text": "@sue/board-react-mind composes engine behavior, layouts, rendering, toolbars and property panels through createMindUIPlugin. Embedded and detail views share one FrameCanvas and the same source content. The former domain Canvas and MindElement APIs remain removed; legacy conversion stays in the application-private migration boundary."
+              "text": "@w-sue/board-react-mind composes engine behavior, layouts, rendering, toolbars and property panels through createMindUIPlugin. Embedded and detail views share one FrameCanvas and the same source content. The former domain Canvas and MindElement APIs remain removed; legacy conversion stays in the application-private migration boundary."
             }
           ]
         },
@@ -87,7 +87,7 @@
           "content": [
             {
               "type": "text",
-              "text": "Read packages/engine/mind/package.json for direct dependencies. The core model uses @sue/board-core, @sue/board-common and @sue/board-layouts. Do not rebuild the former component or document reducer layer."
+              "text": "Read packages/engine/mind/package.json for direct dependencies. The core model uses @w-sue/board-core, @w-sue/board-common and @w-sue/board-layouts. Do not rebuild the former component or document reducer layer."
             }
           ]
         },
@@ -191,7 +191,7 @@
         }
       ]
     },
-    "plainText": "Mind Engine Overview\n@sue/board-mind provides native Mind Cells, validation, tree transactions and layouts. Domain toolbars and property panels live in @sue/board-react-mind; @sue/verd-board-ui composes them into the product.\nFeatures\nNine layouts, Tab/Enter topic creation, deletion, reparenting and sibling ordering, collapse, clipboard identity remapping, images and emoji, independent rich-text notes, adjustable summary ranges, file-level color schemes and automatic content sizing. Transactions preserve root protection, branch ordering, relationship closure and summary endpoints.\n@sue/board-react-mind composes engine behavior, layouts, rendering, toolbars and property panels through createMindUIPlugin. Embedded and detail views share one FrameCanvas and the same source content. The former domain Canvas and MindElement APIs remain removed; legacy conversion stays in the application-private migration boundary.\nDependencies and Usage\nUse createMindPlugin() with createCellRegistry({plugins}) for engine-only calls. A complete editor composes createMindUIPlugin() with FrameEditor and imports board-react/style.css plus board-react-mind/style.css. The lower-level createMindFrameExtensions(registry) requires an already installed Mind engine plugin; it does not install utilities implicitly.\nRead packages/engine/mind/package.json for direct dependencies. The core model uses @sue/board-core, @sue/board-common and @sue/board-layouts. Do not rebuild the former component or document reducer layer.\nMind features | Sizing rules | React APIs | 中文\nReact integration · Layout algorithms",
+    "plainText": "Mind Engine Overview\n@w-sue/board-mind provides native Mind Cells, validation, tree transactions and layouts. Domain toolbars and property panels live in @w-sue/board-react-mind; @w-sue/verd-board-ui composes them into the product.\nFeatures\nNine layouts, Tab/Enter topic creation, deletion, reparenting and sibling ordering, collapse, clipboard identity remapping, images and emoji, independent rich-text notes, adjustable summary ranges, file-level color schemes and automatic content sizing. Transactions preserve root protection, branch ordering, relationship closure and summary endpoints.\n@w-sue/board-react-mind composes engine behavior, layouts, rendering, toolbars and property panels through createMindUIPlugin. Embedded and detail views share one FrameCanvas and the same source content. The former domain Canvas and MindElement APIs remain removed; legacy conversion stays in the application-private migration boundary.\nDependencies and Usage\nUse createMindPlugin() with createCellRegistry({plugins}) for engine-only calls. A complete editor composes createMindUIPlugin() with FrameEditor and imports board-react/style.css plus board-react-mind/style.css. The lower-level createMindFrameExtensions(registry) requires an already installed Mind engine plugin; it does not install utilities implicitly.\nRead packages/engine/mind/package.json for direct dependencies. The core model uses @w-sue/board-core, @w-sue/board-common and @w-sue/board-layouts. Do not rebuild the former component or document reducer layer.\nMind features | Sizing rules | React APIs | 中文\nReact integration · Layout algorithms",
     "align": "left"
   }
 }

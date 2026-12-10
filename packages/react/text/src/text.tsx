@@ -2,7 +2,7 @@ import { type TextComponentProps } from './types';
 import React from 'react';
 import { LineText } from './components/line/line-text';
 import { ParagraphText } from './components/paragraph/paragraph-text';
-import { type BoardTextDocument } from '@sue/board-common';
+import { type BoardTextDocument } from '@w-sue/board-common';
 
 import './styles/index.scss';
 

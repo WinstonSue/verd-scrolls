@@ -3,14 +3,14 @@ import {
   resolveBoardTheme,
   type CellRegistry,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   frameThemeAppearance,
   resolveFrameAppearance,
   type FrameRenderContext,
   type FrameRenderExtension,
   type FrameThemeAppearanceContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { createElement } from 'react';
 
 const workflowNodeTone = (context: FrameThemeAppearanceContext) => ({

@@ -21,15 +21,15 @@ import {
   type WorkspaceHostSnapshot,
   type WorkspaceSessionState,
   type ExternalFileBinding,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   canonicalRoot,
   withWorkspaceLock,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import {
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
-} from '@sue/board-markdown-to-text';
+} from '@w-sue/board-markdown-to-text';
 import { containsQuickPath } from './quick-files';
 import { splitIndependentFileName } from '../independent-file-name';
 

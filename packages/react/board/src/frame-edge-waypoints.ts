@@ -6,7 +6,7 @@ import {
   type CellStore,
   type EdgeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 const samePoint = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
 

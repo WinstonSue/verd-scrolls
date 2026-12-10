@@ -1,9 +1,9 @@
-import { actionLabel } from '@sue/board-common';
+import { actionLabel } from '@w-sue/board-common';
 import {
   ActionScope,
   type ActionSource,
   type ActionScopeValue,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import { canonicalFrameProjection } from './frame-view-projection';
 import {
   assertRegisteredCellKinds,
@@ -15,7 +15,7 @@ import {
   resolveBoardTheme,
   type CellOperation,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   Fragment,
   forwardRef,

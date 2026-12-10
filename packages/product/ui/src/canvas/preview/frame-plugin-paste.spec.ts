@@ -1,15 +1,15 @@
-import { createArchitectureFrameSnapshot } from '@sue/board-architecture';
+import { createArchitectureFrameSnapshot } from '@w-sue/board-architecture';
 import {
   applyCellOperations,
   createCellStore,
   createFrameCell,
-} from '@sue/board-core';
-import { createMindFrameSnapshot } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
 import {
   createUmlClassFrameSnapshot,
   createUmlSequenceFrameSnapshot,
-} from '@sue/board-uml';
-import { createWorkflowFrameSnapshot } from '@sue/board-workflow';
+} from '@w-sue/board-uml';
+import { createWorkflowFrameSnapshot } from '@w-sue/board-workflow';
 import { describe, expect, it } from 'vitest';
 import { createVerdFramePluginSet } from '../frame-plugins';
 describe('full product clipboard contributions', () => {

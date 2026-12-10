@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type KeyboardEvent,
 } from 'react';
-import type { CommitResult } from '@sue/schema-settings-react';
+import type { CommitResult } from '@w-sue/schema-settings-react';
 const DraftContext = createContext<Map<string, () => Promise<boolean>> | null>(
   null,
 );

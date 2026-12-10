@@ -76,7 +76,7 @@ test('production source cannot bypass package dependencies with relative product
   );
   assert.deepEqual(
     productSourceImportProblems(
-      "import { FrameCanvas } from '@sue/board-react';",
+      "import { FrameCanvas } from '@w-sue/board-react';",
       file,
       root,
     ),

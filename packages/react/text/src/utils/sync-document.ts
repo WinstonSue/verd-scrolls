@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/react';
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 
 /** Update external formatting too, while protecting unacknowledged typed text. */
 export function syncEditorDocument(editor: Editor, text: BoardTextDocument) {

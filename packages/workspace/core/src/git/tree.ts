@@ -1,6 +1,6 @@
 import './buffer-shim';
 import * as git from 'isomorphic-git';
-import { parseAssetLink } from '@sue/board-common';
+import { parseAssetLink } from '@w-sue/board-common';
 import type { GitVersionFile } from '../host/workspace-git';
 
 // Keep the public adapter structural, without exposing dependency-specific types.

@@ -4,20 +4,20 @@ import {
   isFrameCell,
   isFrameReferenceCell,
   type CellChange,
-} from '@sue/board-core';
-import type { VerdFrameProps } from '@sue/verd-board-ui';
+} from '@w-sue/board-core';
+import type { VerdFrameProps } from '@w-sue/verd-board-ui';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../tests/fixtures/plugins/registry';
-import { createFrameFile } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import { createFrameFile } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import { WorkspaceApp } from './workspace-app';
 const testCellRegistry = createFixtureRegistry();
 
 let latest: VerdFrameProps | null = null;
-vi.mock('@sue/verd-board-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@sue/verd-board-ui')>();
+vi.mock('@w-sue/verd-board-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@w-sue/verd-board-ui')>();
   return {
     ...actual,
     VerdFrame: (props: VerdFrameProps) => {

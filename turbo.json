@@ -27,7 +27,7 @@
       "outputs": [],
       "cache": false
     },
-    "@sue/verd-board-agent-patterns#build": {
+    "@w-sue/verd-board-agent-patterns#build": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/**",

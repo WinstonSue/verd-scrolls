@@ -2,7 +2,7 @@ import {
   topLevelPaths,
   type WorkspaceSession,
   type WorkspaceTrashMeta,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 const moves = new WeakMap<WorkspaceSession, Promise<unknown>>();
 

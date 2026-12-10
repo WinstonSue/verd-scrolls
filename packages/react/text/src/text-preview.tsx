@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { getSchema, getHTMLFromFragment } from '@tiptap/react';
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import { contentExtensions } from './constants/editor-config';
 import './styles/content.scss';
 

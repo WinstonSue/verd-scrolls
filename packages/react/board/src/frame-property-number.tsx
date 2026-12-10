@@ -11,7 +11,7 @@ import {
   ConfigPanel,
   defineSettings,
   type SettingEditorProps,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import { FramePropertyContext } from './frame-property-panel';
 
 export type NumberProps = Omit<

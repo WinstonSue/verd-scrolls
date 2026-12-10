@@ -1,5 +1,5 @@
 import { umlActions } from './actions';
-import { type FrameUIPlugin } from '@sue/board-react';
+import { type FrameUIPlugin } from '@w-sue/board-react';
 import {
   addUmlCell,
   createUmlClassCell,
@@ -8,7 +8,7 @@ import {
   createUmlPlugin,
   createUmlSequenceFrameSnapshot,
   umlRoot,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { createUmlFrameExtensions } from './frame-extension';
 import { UmlPalette, UmlProperties } from './frame-uml';
 export const createUmlUIPlugin = (): FrameUIPlugin => ({
@@ -52,10 +52,10 @@ export const createUmlUIPlugin = (): FrameUIPlugin => ({
           : { zh: 'UML 时序图', en: 'UML sequence' },
       category: 'uml',
       effect: 'content' as const,
-      getState: (c: import('@sue/board-react').FrameActionContext) => ({
+      getState: (c: import('@w-sue/board-react').FrameActionContext) => ({
         enabled: !c.disabled,
       }),
-      execute: (c: import('@sue/board-react').FrameActionContext) => {
+      execute: (c: import('@w-sue/board-react').FrameActionContext) => {
         const snapshot = (
           type === 'class'
             ? createUmlClassFrameSnapshot

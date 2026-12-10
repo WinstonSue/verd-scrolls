@@ -1,4 +1,4 @@
-import { DocumentAssetContext } from '@sue/board-react-text';
+import { DocumentAssetContext } from '@w-sue/board-react-text';
 import {
   WorkspaceContentBoundary,
   WorkspaceFileError,
@@ -27,16 +27,16 @@ import {
   type DocumentPreviewController,
   type FrameDocumentReferences,
   type FrameDocumentEditingView,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import type {
   DocumentEditOrigin,
   WorkspaceSessionSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   parseWorkspaceLink,
   type ActionResult,
   type TextCommentAnchor,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { createPreviewRevisions } from './preview-revisions';
 
 export interface PreviewOptions {
@@ -54,7 +54,7 @@ export interface PreviewOptions {
   exporting?: boolean;
   retry?(): Promise<void>;
   insertImage?(file: File): Promise<string | null>;
-  resolveAsset?: import('@sue/board-react-text').DocumentAssetResolver;
+  resolveAsset?: import('@w-sue/board-react-text').DocumentAssetResolver;
   history?: DocumentHistoryAdapter;
   edit?(
     id: string,
@@ -631,7 +631,7 @@ function DocumentReferencePreview({
   targetId: string;
   options: PreviewOptions;
   shell?: boolean;
-  annotation?: import('@sue/board-common').BoardTextDocument;
+  annotation?: import('@w-sue/board-common').BoardTextDocument;
 }) {
   const inheritedAssetResolver = useContext(DocumentAssetContext);
   const file = options.snapshot.documents.get(targetId)?.file;
@@ -1173,8 +1173,8 @@ function WorkspaceExcerpt({
   const id = decodeURIComponent(encodedId ?? ''),
     blockId = decodeURIComponent(encodedBlock ?? '');
   const file = options.snapshot.documents.get(id)?.file;
-  let block: import('@sue/board-common').BoardTextNode | undefined;
-  const find = (node: import('@sue/board-common').BoardTextNode) => {
+  let block: import('@w-sue/board-common').BoardTextNode | undefined;
+  const find = (node: import('@w-sue/board-common').BoardTextNode) => {
     if (node.attrs?.['blockId'] === blockId) block = node;
     else node.content?.forEach(find);
   };

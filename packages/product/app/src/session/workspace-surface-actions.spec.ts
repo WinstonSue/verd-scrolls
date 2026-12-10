@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actionLabel } from '@sue/board-common';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
-import { deleteWorkspaceTabGroup } from '@sue/verd-board-workspace';
+import { actionLabel } from '@w-sue/board-common';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
+import { deleteWorkspaceTabGroup } from '@w-sue/verd-board-workspace';
 import {
   openWorkspaceSession,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createWorkspaceActionRegistry } from './workspace-actions';
 import {
   createWorkspaceSurfaceActions,

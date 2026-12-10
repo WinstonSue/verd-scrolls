@@ -1,17 +1,17 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseMarkdownToTextDocument } from '@sue/board-markdown-to-text';
-import { createFrameCell } from '@sue/board-core';
+import { parseMarkdownToTextDocument } from '@w-sue/board-markdown-to-text';
+import { createFrameCell } from '@w-sue/board-core';
 import { WorkspaceApp } from './workspace-app';
 import {
   createDocumentFile,
   type DocumentFileV1,
-} from '@sue/verd-board-workspace';
-import { createWorkspaceLink, parseWorkspaceLink } from '@sue/board-common';
-import { createFrameFile } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { createWorkspaceLink, parseWorkspaceLink } from '@w-sue/board-common';
+import { createFrameFile } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 const createDocumentLink = (fileId: string, slug?: string) =>
   createWorkspaceLink(
     slug ? { kind: 'heading', fileId, slug } : { kind: 'file', fileId },
@@ -19,8 +19,8 @@ const createDocumentLink = (fileId: string, slug?: string) =>
 
 // Keep the workspace, document page and TipTap editor real; canvas rendering
 // has separate coverage and is not involved in document link activation.
-vi.mock('@sue/verd-board-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@sue/verd-board-ui')>();
+vi.mock('@w-sue/verd-board-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@w-sue/verd-board-ui')>();
   return {
     ...actual,
     VerdFrame: ({ frameId }: { frameId: string }) => (

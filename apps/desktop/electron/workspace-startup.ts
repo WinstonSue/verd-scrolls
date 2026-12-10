@@ -1,7 +1,7 @@
 import {
   createLocalWorkspaceManager,
   seedBuiltinWorkspace as seed,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import { listStorageKeys } from './storage-file';
 
 /** Desktop preserves its legacy storage safety check around the shared manager. */

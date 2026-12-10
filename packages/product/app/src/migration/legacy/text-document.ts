@@ -5,7 +5,7 @@ import {
   type BoardTextDocument,
   type BoardTextKind,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 const generateId = () => crypto.randomUUID();
 const textNode = (text: string): BoardTextNode[] =>
   text ? [{ type: 'text', text }] : [];

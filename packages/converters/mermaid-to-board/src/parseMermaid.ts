@@ -1,5 +1,5 @@
 import { mermaidDiagramToUml } from './uml.js';
-import type { FrameSnapshot } from '@sue/board-core';
+import type { FrameSnapshot } from '@w-sue/board-core';
 import mermaid, { MermaidConfig } from 'mermaid';
 import { GraphImage } from './interfaces.js';
 import { MERMAID_CONFIG } from './constants.js';

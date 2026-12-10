@@ -2,13 +2,13 @@ import {
   ConfigPanel,
   defineSettings,
   type SettingEditorProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { useEffect, useState } from 'react';
 import {
   MIN_MIND_MAX_WIDTH,
   MAX_MIND_MAX_WIDTH,
   validMindMaxWidth,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 /** Keep incomplete number input local; only valid integer widths reach settings/transactions. */
 function MindWidthDraft({
   value,

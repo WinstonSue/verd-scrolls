@@ -3,18 +3,18 @@ import {
   createDocumentReferenceCell,
   createFrameCell,
   createFrameReferenceCell,
-} from '@sue/board-core';
-import { createFrameFile } from '@sue/verd-board-workspace';
+} from '@w-sue/board-core';
+import { createFrameFile } from '@w-sue/verd-board-workspace';
 import {
   createDocumentFile,
   workspaceFileId,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   buildWorkspaceReferenceGraph,
   workspaceDocumentDependents,
   workspaceFileClosure,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 describe('workspace export document dependencies', () => {
   it('matches actual export closures through references and cycles while ignoring legacy ownership and missing targets', () => {

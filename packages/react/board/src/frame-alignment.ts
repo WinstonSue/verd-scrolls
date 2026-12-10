@@ -1,4 +1,4 @@
-import type { Point, RectangleClient } from '@sue/board-core';
+import type { Point, RectangleClient } from '@w-sue/board-core';
 
 export interface AlignmentGuide {
   axis: 'x' | 'y';

@@ -1,4 +1,4 @@
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import { serializeTextPreview } from './text-preview';
 
 export interface TextMeasurement {

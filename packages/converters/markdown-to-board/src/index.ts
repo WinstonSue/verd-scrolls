@@ -1,4 +1,4 @@
-import type { FrameSnapshot } from '@sue/board-core';
+import type { FrameSnapshot } from '@w-sue/board-core';
 import {
   parseMarkdownToFrameSnapshot as parseDefinition,
   type MarkdownParseOptions,

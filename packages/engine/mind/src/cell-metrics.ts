@@ -3,9 +3,9 @@ import {
   isBoardTextDocument,
   type BoardTextDocument,
   type BoardTextNode,
-} from '@sue/board-common';
-import type { NodeCell } from '@sue/board-core';
-import { type MindNodeData } from '@sue/board-mind';
+} from '@w-sue/board-common';
+import type { NodeCell } from '@w-sue/board-core';
+import { type MindNodeData } from '@w-sue/board-mind';
 
 const labelDocuments = new WeakMap<object, BoardTextDocument>();
 const emojiDocuments = new WeakMap<object, BoardTextDocument>();

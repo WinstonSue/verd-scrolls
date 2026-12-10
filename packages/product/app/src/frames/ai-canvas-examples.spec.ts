@@ -1,21 +1,21 @@
-import type { BoardTextNode } from '@sue/board-common';
+import type { BoardTextNode } from '@w-sue/board-common';
 import {
   isFrameCell,
   validateCellStore,
   type CellStore,
   type FrameSnapshot,
-} from '@sue/board-core';
-import { parseMarkdownToFrameSnapshot } from '@sue/board-markdown-to-board';
+} from '@w-sue/board-core';
+import { parseMarkdownToFrameSnapshot } from '@w-sue/board-markdown-to-board';
 import {
   parseMermaidToArchitectureFrame,
   parseMermaidToWorkflowFrame,
-} from '@sue/board-mermaid-to-board';
+} from '@w-sue/board-mermaid-to-board';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../tests/fixtures/plugins/registry';
-import { isDocumentFileV1 } from '@sue/verd-board-workspace';
+import { isDocumentFileV1 } from '@w-sue/verd-board-workspace';
 import {
   assembleWorkspaceStore,
   isFrameFileV2,
@@ -24,7 +24,7 @@ import {
   remapImportedFiles,
   validateFrameFiles,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 /**
  * The native AI specification embeds every import fixture as a real codeBlock.

@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { NodeGeometry } from '@sue/board-core';
+import type { NodeGeometry } from '@w-sue/board-core';
 import type { FrameCameraStore } from './frame-camera-store';
 import { FrameInteractionStroke } from './frame-interaction-stroke';
 import { frameInteractiveColors, useFrameTheme } from './frame-theme';

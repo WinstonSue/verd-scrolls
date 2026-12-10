@@ -1,1 +1,1 @@
-export { splitWorkspaceFileName as splitIndependentFileName } from '@sue/verd-board-workspace';
+export { splitWorkspaceFileName as splitIndependentFileName } from '@w-sue/verd-board-workspace';

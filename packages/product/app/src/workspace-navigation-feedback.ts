@@ -3,7 +3,7 @@ import type {
   ActionRegistry,
   ActionResult,
   BoundAction,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 
 export const NAVIGATION_LOADING_DELAY = 300;
 export const REPLACEABLE_NAVIGATION_ACTIONS = new Set([

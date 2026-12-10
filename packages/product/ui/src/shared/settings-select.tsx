@@ -1,8 +1,8 @@
-import { Select, type SelectProps } from '@sue/design-web-react';
+import { Select, type SelectProps } from '@w-sue/design-web-react';
 import type {
   ControlProps,
   SettingEditorProps,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import {
   createContext,
   useContext,

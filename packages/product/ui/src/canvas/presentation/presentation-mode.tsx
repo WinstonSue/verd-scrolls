@@ -1,11 +1,11 @@
-import { frameScene, type FrameSnapshot } from '@sue/board-core';
-import { createActionRegistry } from '@sue/board-common';
-import { ActionHelp, resolveActionShortcut } from '@sue/board-react-actions';
+import { frameScene, type FrameSnapshot } from '@w-sue/board-core';
+import { createActionRegistry } from '@w-sue/board-common';
+import { ActionHelp, resolveActionShortcut } from '@w-sue/board-react-actions';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameCanvasProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -53,7 +53,7 @@ export interface PresentationModeProps {
   ownsFullscreen?: boolean;
   navigation?: {
     requestId: number;
-    target: import('@sue/board-common').WorkspaceFileTarget;
+    target: import('@w-sue/board-common').WorkspaceFileTarget;
     signal?: AbortSignal;
   };
   onNavigationResult?(

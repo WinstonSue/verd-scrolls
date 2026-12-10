@@ -6,12 +6,12 @@ import {
   type BoardStyleColor,
   type Cell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   tableGrid,
   type TableCellData,
   type TableEntry,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import {
   resolveFrameAppearance,
   frameThemeAppearance,
@@ -19,7 +19,7 @@ import {
   type FrameThemeAppearance,
   type FrameThemeAppearanceContext,
   type ResolvedFrameCellAppearance,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 
 const shapeKind = (cell: NodeCell) =>
   typeof cell.geometry.outline === 'object'

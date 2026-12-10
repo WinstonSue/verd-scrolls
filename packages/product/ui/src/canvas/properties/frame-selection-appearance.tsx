@@ -1,7 +1,7 @@
 import {
   FrameAppearanceSettings,
   type FrameCanvasController,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   resolveBoardTheme,
   BoardStyleColors,
@@ -19,9 +19,9 @@ import {
   type CellOperation,
   type CellStore,
   type NodeAppearance,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { useI18n } from '../../i18n';
-import { mindFrameColorScheme } from '@sue/board-mind';
+import { mindFrameColorScheme } from '@w-sue/board-mind';
 
 export function FrameSelectionAppearance({
   store,

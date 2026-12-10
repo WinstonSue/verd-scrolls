@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import {
   assertGitContentPath,
   type GitVersionFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 const digest = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');

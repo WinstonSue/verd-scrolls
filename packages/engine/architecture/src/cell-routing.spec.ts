@@ -3,7 +3,7 @@ import {
   createEdgeRoutingContext,
   edgePolyline,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

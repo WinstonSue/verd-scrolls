@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createFrameCell, type FrameSnapshot } from '@sue/board-core';
-import { createMindFrameSnapshot } from '@sue/board-mind';
-import { createWorkflowFrameSnapshot } from '@sue/board-workflow';
-import { createArchitectureFrameSnapshot } from '@sue/board-architecture';
+import { createFrameCell, type FrameSnapshot } from '@w-sue/board-core';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
+import { createWorkflowFrameSnapshot } from '@w-sue/board-workflow';
+import { createArchitectureFrameSnapshot } from '@w-sue/board-architecture';
 import {
   createUmlClassFrameSnapshot,
   createUmlSequenceFrameSnapshot,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import {
   createFrameFile,
   frameFileFor,
@@ -17,7 +17,7 @@ import {
   quickDiagramKinds,
   type QuickFileEntry,
   type QuickFileKind,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { readIndependentFileDiagram } from './independent-file-diagram';
 
 const markdownPath = (filename: string) => /\.(md|markdown)$/i.test(filename);

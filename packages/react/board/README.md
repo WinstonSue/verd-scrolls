@@ -1,29 +1,29 @@
-# @sue/board-react
+# @w-sue/board-react
 
 通用 FrameCanvas、可组合 FrameEditor、工具栏、属性控件、快捷键分发、图像导出，以及内置富文本。不依赖领域引擎、领域 UI、产品包或转换器。
 
-在项目 .npmrc 配置两个 scope，访问权限和令牌由仓库管理员提供；令牌保存在用户配置或 CI secret。最小编辑器只使用 @sue，完整产品的 @ylib 传递依赖也需要相应授权。
+最小编辑器从 npm 官方 registry 安装 @w-sue 包。安装完整产品的私有 @ylib 传递依赖时，需向仓库管理员获取读取权限，将令牌保存在用户级 .npmrc 或 CI secret。
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
 最小 Mind 安装四个 Board 包（文本和布局自动安装）：
 
 ```bash
-pnpm add @sue/board-core @sue/board-mind @sue/board-react @sue/board-react-mind react react-dom
+pnpm add @w-sue/board-core @w-sue/board-mind @w-sue/board-react @w-sue/board-react-mind react react-dom
 ```
 
 <!-- consumer-example -->
 
 ```tsx
 import { useState } from 'react';
-import { createMindFrameSnapshot } from '@sue/board-mind';
-import { FrameEditor } from '@sue/board-react';
-import { createMindUIPlugin } from '@sue/board-react-mind';
-import '@sue/board-react/style.css';
-import '@sue/board-react-mind/style.css';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
+import { FrameEditor } from '@w-sue/board-react';
+import { createMindUIPlugin } from '@w-sue/board-react-mind';
+import '@w-sue/board-react/style.css';
+import '@w-sue/board-react-mind/style.css';
 const plugins = [createMindUIPlugin()];
 export function Editor() {
   const [value, setValue] = useState(createMindFrameSnapshot('frame', 'topic'));
@@ -49,7 +49,7 @@ export function Editor() {
 
 ## 统一用户操作与定位
 
-`FrameCanvasController` exposes `actions()`, `getActionState(id,args?)`, `executeAction(id,args?,invocation?)` and `actionSource`. Toolbar, menu, shortcut, palette and help read the same definitions. `Ctrl/Cmd+Shift+P` opens the nearest scope's palette. `@sue/board-react-actions` supplies the shared React surface; board CSS already includes its styles.
+`FrameCanvasController` exposes `actions()`, `getActionState(id,args?)`, `executeAction(id,args?,invocation?)` and `actionSource`. Toolbar, menu, shortcut, palette and help read the same definitions. `Ctrl/Cmd+Shift+P` opens the nearest scope's palette. `@w-sue/board-react-actions` supplies the shared React surface; board CSS already includes its styles.
 
 Replace `clipboard`, `undo/redo`, `fit`, `centerSelection`, `setZoom`, `editText`, `moveSelection`, `selectionCommandState` and `executeSelectionCommand` with `canvas.clipboard.*`, `canvas.history.*`, `canvas.view.*`, `canvas.selection.edit`, `canvas.selection.move` and selection/arrangement action IDs. `frameSelectionActionId(FrameSelectionOperation)` maps arrangement/group/lock operations. Low-level `dispatch`, image export and bounds helpers remain host composition APIs.
 

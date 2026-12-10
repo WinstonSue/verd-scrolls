@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import { FrameImageExportDialog } from './frame-image-export-dialog';
-import type { FrameImageOptions } from '@sue/board-react';
+import type { FrameImageOptions } from '@w-sue/board-react';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

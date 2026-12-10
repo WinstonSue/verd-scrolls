@@ -5,7 +5,7 @@ import {
   type Point,
   type PortRef,
   type TerminalRef,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 export const PORT_COINCIDENCE_EPSILON = 1e-6;
 export type PortOwner = PortRef | TerminalRef;

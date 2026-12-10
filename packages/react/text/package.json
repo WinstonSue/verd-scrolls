@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-react-text",
+  "name": "@w-sue/board-react-text",
   "version": "0.2.3",
   "main": "./dist/index.cjs",
   "types": "./src/index.ts",
@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.5",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-react-actions": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-react-actions": "workspace:*",
     "@tiptap/core": "^3.16.0",
     "@tiptap/extension-bubble-menu": "3.20.0",
     "@tiptap/extension-bullet-list": "^3.16.0",
@@ -92,12 +92,12 @@
         "require": "./dist/schema.cjs"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/react/text"
   }
 }

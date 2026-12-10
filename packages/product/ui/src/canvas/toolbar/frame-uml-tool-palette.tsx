@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { ActionResult, ActionState } from '@sue/board-common';
-import { isFrameCell, isNodeCell, type CellStore } from '@sue/board-core';
-import { umlRoot, type UmlFragmentData } from '@sue/board-uml';
+import type { ActionResult, ActionState } from '@w-sue/board-common';
+import { isFrameCell, isNodeCell, type CellStore } from '@w-sue/board-core';
+import { umlRoot, type UmlFragmentData } from '@w-sue/board-uml';
 import {
   ArrowRightLeft,
   Braces,

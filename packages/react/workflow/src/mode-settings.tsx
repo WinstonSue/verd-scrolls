@@ -1,11 +1,11 @@
-import { isNodeCell } from '@sue/board-core';
+import { isNodeCell } from '@w-sue/board-core';
 import {
   ConfigPanel,
   defineSettings,
   settingsCommitResult,
   type FramePluginContext,
-} from '@sue/board-react';
-import type { WorkflowStartData } from '@sue/board-workflow';
+} from '@w-sue/board-react';
+import type { WorkflowStartData } from '@w-sue/board-workflow';
 
 /** Shared by the minimal editor and product inspector; the transaction belongs to the host. */
 export function WorkflowModeSettings(

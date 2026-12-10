@@ -8,7 +8,7 @@ import {
   type CellStore,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { layoutArchitectureCells } from './cell-utils';
 import { ArchitectureKind, type ArchitectureLayerData } from './public-api';
 export const architecturePorts = () =>
@@ -186,7 +186,7 @@ export const moveArchitectureModuleToLayer = (
     throw new Error('Cannot move locked architecture content');
   const frame = store.cells[
     index.parentOf.get(moduleId)!
-  ] as import('@sue/board-core').FrameCell;
+  ] as import('@w-sue/board-core').FrameCell;
   const layers = frame.children.filter(
     (id) => store.cells[id].kind === ArchitectureKind.architectureLayer,
   );
@@ -277,7 +277,7 @@ export const reorderArchitectureLayers = (
   const frame = store.cells[frameId];
   if (frame?.cellType !== 'frame')
     throw new Error('Missing architecture frame');
-  const layers = (frame as import('@sue/board-core').FrameCell).children
+  const layers = (frame as import('@w-sue/board-core').FrameCell).children
     .map((id) => store.cells[id])
     .filter((cell) => cell.kind === ArchitectureKind.architectureLayer);
   if (
@@ -290,10 +290,10 @@ export const reorderArchitectureLayers = (
     {
       type: 'replace_cell',
       cell: {
-        ...(frame as import('@sue/board-core').FrameCell),
+        ...(frame as import('@w-sue/board-core').FrameCell),
         children: [
           ...ids,
-          ...(frame as import('@sue/board-core').FrameCell).children.filter(
+          ...(frame as import('@w-sue/board-core').FrameCell).children.filter(
             (id) => !ids.includes(id),
           ),
         ],

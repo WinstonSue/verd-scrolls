@@ -10,7 +10,7 @@ import {
   type CellStore,
   type EdgeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createFreehandCell,
   createCardCell,
@@ -19,11 +19,11 @@ import {
   createVectorLineCell,
   gestureBounds,
   type FreehandCellData,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import type {
   FrameCanvasDrawingContext,
   FrameCanvasTool,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 
 /** One pure factory supplies both the visible draft and the committed cells. */
 export function createFrameDrawingTool({
@@ -42,7 +42,7 @@ export function createFrameDrawingTool({
     (
       frameId: string,
       anchorId: string,
-    ) => import('@sue/board-core').FrameSnapshot
+    ) => import('@w-sue/board-core').FrameSnapshot
   >;
   onComplete?(): void;
   semanticSwimlane?: boolean;

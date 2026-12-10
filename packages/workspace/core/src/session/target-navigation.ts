@@ -1,7 +1,7 @@
-import type { WorkspaceFileTarget } from '@sue/board-common';
-import type { CellSelection, Point } from '@sue/board-core';
+import type { WorkspaceFileTarget } from '@w-sue/board-common';
+import type { CellSelection, Point } from '@w-sue/board-core';
 import type { FrameFileV2 } from '../frames/frame-files';
-import type { BoardTextSelection as DocumentSelection } from '@sue/board-common';
+import type { BoardTextSelection as DocumentSelection } from '@w-sue/board-common';
 
 export interface WorkspaceNavigationRequest {
   searchMatch?: { revision: string; term: string; text: string; from?: number };

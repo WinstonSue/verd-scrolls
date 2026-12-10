@@ -21,7 +21,7 @@ import {
   size,
 } from '@floating-ui/dom';
 import type { Editor } from '@tiptap/react';
-import type { BoundAction } from '@sue/board-common';
+import type { BoundAction } from '@w-sue/board-common';
 import {
   Baseline,
   ArrowUpRight,

@@ -1,16 +1,16 @@
-# @sue/board-react-workflow
+# @w-sue/board-react-workflow
 
 完整 workflow UI 插件：渲染、交互、创建工具、属性、快捷键、设置与语言贡献。由 createWorkflowUIPlugin() 显式组合对应引擎，不通过 import 副作用注册。
 
-在项目 .npmrc 配置两个 scope，访问权限和令牌由仓库管理员提供；令牌保存在用户配置或 CI secret。最小编辑器只使用 @sue，完整产品的 @ylib 传递依赖也需要相应授权。
+最小编辑器从 npm 官方 registry 安装 @w-sue 包。安装完整产品的私有 @ylib 传递依赖时，需向仓库管理员获取读取权限，将令牌保存在用户级 .npmrc 或 CI secret。
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
 ```bash
-pnpm add @sue/board-core @sue/board-workflow @sue/board-react @sue/board-react-workflow react react-dom
+pnpm add @w-sue/board-core @w-sue/board-workflow @w-sue/board-react @w-sue/board-react-workflow react react-dom
 ```
 
 只需四个 Board 包；共享文本、布局自动安装。不会引入其他领域、产品包或转换器。支持 React 18/19、ESM/CJS、严格 TypeScript 声明。
@@ -19,11 +19,11 @@ pnpm add @sue/board-core @sue/board-workflow @sue/board-react @sue/board-react-w
 
 ```tsx
 import { useState } from 'react';
-import { createWorkflowFrameSnapshot } from '@sue/board-workflow';
-import { FrameEditor } from '@sue/board-react';
-import { createWorkflowUIPlugin } from '@sue/board-react-workflow';
-import '@sue/board-react/style.css';
-import '@sue/board-react-workflow/style.css';
+import { createWorkflowFrameSnapshot } from '@w-sue/board-workflow';
+import { FrameEditor } from '@w-sue/board-react';
+import { createWorkflowUIPlugin } from '@w-sue/board-react-workflow';
+import '@w-sue/board-react/style.css';
+import '@w-sue/board-react-workflow/style.css';
 const plugins = [createWorkflowUIPlugin()];
 export function Editor() {
   const [value, setValue] = useState(createWorkflowFrameSnapshot('frame', 'start'));

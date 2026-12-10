@@ -1,10 +1,10 @@
-import { createInlineText } from '@sue/board-common';
-import * as Core from '@sue/board-core';
+import { createInlineText } from '@w-sue/board-common';
+import * as Core from '@w-sue/board-core';
 import {
   createCellStore,
   createFrameCell,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import React, { act, createRef, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';

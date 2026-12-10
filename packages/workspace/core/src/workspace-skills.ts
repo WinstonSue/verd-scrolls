@@ -2,7 +2,7 @@ import { Document, isMap, parseDocument } from 'yaml';
 import {
   patterns,
   builtinSkillPaths,
-} from '@sue/verd-board-agent-patterns/agent';
+} from '@w-sue/verd-board-agent-patterns/agent';
 import {
   isProjectInternalPath,
   type FileVersion,

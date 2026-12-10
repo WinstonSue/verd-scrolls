@@ -3,21 +3,21 @@ import {
   collectWorkspaceAssetIds,
   workspaceAssetPath,
   type WorkspaceResource,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { unzip, zip, zipSync, strToU8, strFromU8 } from 'fflate';
 import {
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
-} from '@sue/board-markdown-to-text';
-import { createDocumentHeadingSlugger } from '@sue/board-react-text';
-import { createWorkspaceLink, type BoardTextNode } from '@sue/board-common';
-import { normalizeWorkspacePath } from '@sue/verd-board-workspace';
-import { isSkillDocumentPath } from '@sue/verd-board-workspace';
+} from '@w-sue/board-markdown-to-text';
+import { createDocumentHeadingSlugger } from '@w-sue/board-react-text';
+import { createWorkspaceLink, type BoardTextNode } from '@w-sue/board-common';
+import { normalizeWorkspacePath } from '@w-sue/verd-board-workspace';
+import { isSkillDocumentPath } from '@w-sue/verd-board-workspace';
 import type {
   DocumentFileV1,
   WorkspaceFile,
-} from '@sue/verd-board-workspace';
-import { workspaceFileId, isWorkspaceFile } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { workspaceFileId, isWorkspaceFile } from '@w-sue/verd-board-workspace';
 const MAX = 256 * 1024 * 1024;
 const decodePath = (value: string) => {
   try {

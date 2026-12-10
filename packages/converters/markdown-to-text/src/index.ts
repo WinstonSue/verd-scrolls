@@ -18,7 +18,7 @@ import {
   type BoardTextDocument,
   type BoardTextMarkNode,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 
 export interface MarkdownConversionWarning {
   message: string;

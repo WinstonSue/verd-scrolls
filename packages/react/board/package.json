@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-react",
+  "name": "@w-sue/board-react",
   "version": "0.2.3",
   "main": "./dist/index.cjs",
   "types": "./src/index.ts",
@@ -11,12 +11,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-common": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-react-text": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-react-text": "workspace:*",
     "lucide-react": "1.47.0",
-    "@sue/schema-settings-react": "0.0.1",
-    "@sue/board-react-actions": "workspace:*"
+    "@w-sue/schema-settings-react": "0.0.1",
+    "@w-sue/board-react-actions": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -59,7 +59,7 @@
       },
       "./style.css": "./dist/style.css"
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "sideEffects": [
@@ -69,7 +69,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/react/board"
   }
 }

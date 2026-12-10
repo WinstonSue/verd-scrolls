@@ -1,22 +1,22 @@
-# @sue/board-core
+# @w-sue/board-core
 
 通用 Cell/Frame、原子事务、历史、索引、CellRegistry/CellUtil 和几何算法。领域模型与 kind 分别由 draw、mind、workflow、architecture、uml 包导出；核心不反向导出它们。
 
-在项目 .npmrc 配置两个 scope，访问权限和令牌由仓库管理员提供；令牌保存在用户配置或 CI secret。最小编辑器只使用 @sue，完整产品的 @ylib 传递依赖也需要相应授权。
+最小编辑器从 npm 官方 registry 安装 @w-sue 包。安装完整产品的私有 @ylib 传递依赖时，需向仓库管理员获取读取权限，将令牌保存在用户级 .npmrc 或 CI secret。
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
 ```bash
-pnpm add @sue/board-core
+pnpm add @w-sue/board-core
 ```
 
 <!-- consumer-example -->
 
 ```ts
-import { createCellRegistry, createCellRuntime, createCellStore, createFrameCell } from '@sue/board-core';
+import { createCellRegistry, createCellRuntime, createCellStore, createFrameCell } from '@w-sue/board-core';
 const registry = createCellRegistry({ plugins: [] });
 const runtime = createCellRuntime({ store: createCellStore(createFrameCell('root')) }, registry);
 console.log(runtime.snapshot);

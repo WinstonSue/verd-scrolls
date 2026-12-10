@@ -3,8 +3,8 @@ import {
   isNodeCell,
   type Cell,
   type CellPlugin,
-} from '@sue/board-core';
-import { mapBoardTextLinks, type BoardTextDocument } from '@sue/board-common';
+} from '@w-sue/board-core';
+import { mapBoardTextLinks, type BoardTextDocument } from '@w-sue/board-common';
 import type { TableCellData } from './cell-commands';
 import { registerDrawCells } from './cell-utils';
 import {

@@ -1,12 +1,12 @@
-import { ArchitectureKind } from '@sue/board-architecture';
+import { ArchitectureKind } from '@w-sue/board-architecture';
 import {
   createFrameCell,
   type Cell,
   type CellStore,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
-import { MindKind } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { MindKind } from '@w-sue/board-mind';
 import { describe, expect, it, vi } from 'vitest';
 import {
   clampPresentationIndex,

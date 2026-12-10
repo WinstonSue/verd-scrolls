@@ -9,7 +9,7 @@ import {
   createFrameCell,
   ThemeColorMode,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import { createTestFramePluginSet } from '../../../../tests/fixtures/plugins/ui';
 import { FrameCanvas, type FrameCanvasController } from './frame-canvas';

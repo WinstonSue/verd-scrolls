@@ -6,9 +6,9 @@ import {
   type CellRegistry,
   type FrameCell,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { StorageAdapter } from '../storage-adapter';
-import { createWorkspaceCellRegistry } from '@sue/verd-board-workspace';
+import { createWorkspaceCellRegistry } from '@w-sue/verd-board-workspace';
 
 export const WORKSPACE_KEY = 'main_board_content';
 export const MIGRATION_BACKUP_KEY = 'legacy_workspace_backup';

@@ -3,7 +3,7 @@ import {
   workspaceFileId,
   type LocalAgentTask,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { parseOperations } from './schema';
 import { selectedComments } from './comment-context';
 import type { NativeSnapshot } from './node/workspace-lock';

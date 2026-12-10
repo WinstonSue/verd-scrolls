@@ -1,4 +1,4 @@
-import { FrameSettingsControl } from '@sue/board-react';
+import { FrameSettingsControl } from '@w-sue/board-react';
 import {
   addArchitectureModule,
   createArchitectureModuleCell,
@@ -7,7 +7,7 @@ import {
   moveArchitectureModuleToLayer,
   type ArchitectureLayerData,
   type ArchitectureModuleData,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   frameScene,
   indexCells,
@@ -17,12 +17,12 @@ import {
   lockedByAncestor,
   selectionAllows,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   type FrameActionContext,
   type FramePluginContext,
   type FrameUIPlugin,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { createArchitectureFrameExtensions } from './frame-extension';
 import { ArchitectureLayerField } from './layer-field';
 import { createArchitecturePlacementTool } from './placement-tool';
@@ -111,7 +111,7 @@ export const createArchitectureUIPlugin = (): FrameUIPlugin => ({
             cell: {
               ...edge,
               data: {
-                ...((edge as import('@sue/board-core').EdgeCell)
+                ...((edge as import('@w-sue/board-core').EdgeCell)
                   .data as object),
                 relation: args.relation,
               },

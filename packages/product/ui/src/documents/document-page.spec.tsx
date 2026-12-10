@@ -1,12 +1,12 @@
 import { act, StrictMode, useContext, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBlockText } from '@sue/board-common';
-import { createActionRegistry } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
+import { createActionRegistry } from '@w-sue/board-common';
 import type {
   DocumentEditorController,
   DocumentEditorProps,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 import { DocumentPage, type DocumentPageProps } from './document-page';
 import { I18nProvider } from '../i18n';
 
@@ -43,8 +43,8 @@ const { controller } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@sue/board-react-text', async (original) => {
-  const real = await original<typeof import('@sue/board-react-text')>();
+vi.mock('@w-sue/board-react-text', async (original) => {
+  const real = await original<typeof import('@w-sue/board-react-text')>();
   return {
     ...real,
     DocumentEditor: ({ onReady }: DocumentEditorProps) => {

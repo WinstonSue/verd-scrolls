@@ -7,7 +7,7 @@ import {
   type NodeCell,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { umlRelationMarkers } from './model';
 import {
   umlRoot,

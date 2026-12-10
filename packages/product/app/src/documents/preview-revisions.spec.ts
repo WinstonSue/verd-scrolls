@@ -3,20 +3,20 @@ import {
   createDocumentReferenceCell,
   createFrameCell,
   createFrameReferenceCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createFrameFile, type FrameFileV2 } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import { createFrameFile, type FrameFileV2 } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import {
   openWorkspaceSession,
   type WorkspaceFileEntry,
   type WorkspaceSessionSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   createDocumentFile,
   type DocumentFileV1,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createPreviewRevisions } from './preview-revisions';
 
 let empty: WorkspaceSessionSnapshot;

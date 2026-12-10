@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BoardTextNode } from '@sue/board-common';
+import type { BoardTextNode } from '@w-sue/board-common';
 import {
   agentLaunchLabel,
   aiOptimizeLabel,
   VmDialog,
   WorkspaceButton,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   workspaceFileId,
   type LocalAgentClient,
@@ -19,7 +19,7 @@ import {
   type WorkspaceFile,
   type WorkspaceHandle,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { ContentVersionPreview } from './version-preview';
 
 export type AgentTarget =

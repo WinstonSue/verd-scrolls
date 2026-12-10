@@ -1,4 +1,4 @@
-import type { BoardTheme, Viewport } from '@sue/board-core';
+import type { BoardTheme, Viewport } from '@w-sue/board-core';
 
 export const ARCHITECTURE_DOCUMENT_VERSION = 2 as const;
 

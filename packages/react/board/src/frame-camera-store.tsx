@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import type { Viewport } from '@sue/board-core';
+import type { Viewport } from '@w-sue/board-core';
 
 /** Body and sibling control overlays can belong to the same logical cell. */
 export function frameHoverOwner(target: EventTarget | null): string | null {

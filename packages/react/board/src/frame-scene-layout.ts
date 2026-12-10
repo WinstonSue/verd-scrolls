@@ -23,7 +23,7 @@ import {
   type RectangleClient,
   type EdgeRoutingContext,
   type arrowMarkerGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   canonicalFrameProjection,
   type FrameViewProjection,

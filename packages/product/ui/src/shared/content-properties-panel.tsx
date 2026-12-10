@@ -2,7 +2,7 @@ import {
   ConfigPanel,
   defineSettings,
   type SettingEditorProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { SettingsDraftInput } from './settings-draft';
 interface Values {
   tags: string;

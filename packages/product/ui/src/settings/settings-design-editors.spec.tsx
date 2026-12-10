@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ConfigPanel, defineSettings } from '@sue/schema-settings-react';
+import { ConfigPanel, defineSettings } from '@w-sue/schema-settings-react';
 import { settingsDesignComponents } from './settings-design-editors';
 
 (

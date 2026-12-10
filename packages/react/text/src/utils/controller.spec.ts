@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/react';
-import { Alignment, createInlineText } from '@sue/board-common';
+import { Alignment, createInlineText } from '@w-sue/board-common';
 import { lineExtensions } from '../constants/editor-config';
 import { createBoardTextController } from './controller';
 

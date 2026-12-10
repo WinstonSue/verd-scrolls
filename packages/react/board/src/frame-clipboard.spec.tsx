@@ -4,7 +4,7 @@ import {
   createFrameCell,
   type CellTransaction,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -144,7 +144,7 @@ describe('Frame clipboard and rendering', () => {
         await act(async () =>
           ref.current!.runtime.select({ focus: ['root'], ids: ['a'] }),
         );
-        let result!: Promise<import('@sue/board-common').ActionResult>;
+        let result!: Promise<import('@w-sue/board-common').ActionResult>;
         await act(async () => {
           result = ref.current!.executeAction(`canvas.clipboard.${'cut'}`);
         });

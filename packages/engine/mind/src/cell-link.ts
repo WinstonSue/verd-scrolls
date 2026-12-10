@@ -5,7 +5,7 @@ import {
   type EdgeCell,
   type GeometrySide,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   MindLayoutType,
   isHorizontalLogicLayout,
@@ -13,8 +13,8 @@ import {
   isLeftLayout,
   isRightLayout,
   isTopLayout,
-} from '@sue/board-layouts';
-import { type MindNodeData } from '@sue/board-mind';
+} from '@w-sue/board-layouts';
+import { type MindNodeData } from '@w-sue/board-mind';
 
 import { mindChildIds } from './cell-utils';
 

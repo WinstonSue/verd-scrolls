@@ -9,11 +9,11 @@ import {
   createFsWorkspaceHost,
   discoverWorkspace,
   readWorkspaceProjectContext,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import {
   createDocumentFile,
   openWorkspaceSession,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { createServiceWorkspaceHost } from '../../../packages/product/app/src/host/service-workspace-host';
 
 vi.setConfig({ testTimeout: 20_000 });

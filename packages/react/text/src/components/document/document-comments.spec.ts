@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
-import type { CommentThread, TextCommentAnchor } from '@sue/board-common';
+import type { CommentThread, TextCommentAnchor } from '@w-sue/board-common';
 import { createDocumentExtensions } from '../../constants/editor-config';
 import {
   captureTextCommentAnchorFromNode,

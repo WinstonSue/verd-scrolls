@@ -3,8 +3,8 @@ import {
   type CellStore,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
-import { MindLayoutType } from '@sue/board-layouts';
+} from '@w-sue/board-core';
+import { MindLayoutType } from '@w-sue/board-layouts';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

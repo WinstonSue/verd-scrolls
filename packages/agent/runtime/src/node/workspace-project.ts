@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { isWorkspaceFile, workspaceFileId } from '@sue/verd-board-workspace';
+import { isWorkspaceFile, workspaceFileId } from '@w-sue/verd-board-workspace';
 import {
   readNativeSnapshotUnlocked,
   withWorkspaceLock,
@@ -9,9 +9,9 @@ import {
 import { metadataPath, metadataState } from './workspace-metadata';
 import { readAgentResources } from './agent-resources';
 import { readWorkspaceSkillsUnlocked } from './workspace-skills';
-import type { WorkspaceSkillDefinition } from '@sue/verd-board-workspace';
+import type { WorkspaceSkillDefinition } from '@w-sue/verd-board-workspace';
 import { readWorkspaceDirectoryContext } from './workspace-context';
-import type { WorkspaceDirectoryContext } from '@sue/verd-board-workspace';
+import type { WorkspaceDirectoryContext } from '@w-sue/verd-board-workspace';
 
 const START = '<!-- verdscrolls:agent:start -->';
 const END = '<!-- verdscrolls:agent:end -->';

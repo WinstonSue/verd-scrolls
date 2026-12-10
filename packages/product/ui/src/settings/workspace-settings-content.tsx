@@ -8,11 +8,11 @@ import {
   SettingsSelect,
 } from './settings-design-editors';
 import { SettingsSection } from '../shared/components/settings-layout';
-import { validMindMaxWidth } from '@sue/board-mind';
+import { validMindMaxWidth } from '@w-sue/board-mind';
 import { SettingsDraftInput } from '../shared/settings-draft';
 import { ArrowUp, ArrowDown, X, Plus } from 'lucide-react';
-import { type ActionSource } from '@sue/board-react-actions';
-import { ConfigPanel, defineSettings } from '@sue/board-react';
+import { type ActionSource } from '@w-sue/board-react-actions';
+import { ConfigPanel, defineSettings } from '@w-sue/board-react';
 import './settings-sections.scss';
 import { useEffect, useRef, useState } from 'react';
 import { type BuiltinWorkspaceSettingsProps } from './builtin-workspace-settings';
@@ -58,8 +58,8 @@ export interface WorkspaceSettingsProps {
   onConfig(
     patch: WorkspaceSettingsPatch,
   ):
-    | import('@sue/schema-settings-react').CommitResult
-    | Promise<import('@sue/schema-settings-react').CommitResult>;
+    | import('@w-sue/schema-settings-react').CommitResult
+    | Promise<import('@w-sue/schema-settings-react').CommitResult>;
   readonly?: boolean;
   storage?: 'desktop' | 'filesystem' | 'browser';
   storageLocation?: string;
@@ -348,8 +348,8 @@ function EntryDocuments({
   onChange(
     ids: string[],
   ):
-    | import('@sue/schema-settings-react').CommitResult
-    | Promise<import('@sue/schema-settings-react').CommitResult>;
+    | import('@w-sue/schema-settings-react').CommitResult
+    | Promise<import('@w-sue/schema-settings-react').CommitResult>;
 }) {
   const [query, setQuery] = useState('');
   const [picker, setPicker] = useState(false);

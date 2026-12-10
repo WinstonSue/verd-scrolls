@@ -1,2 +1,2 @@
 /** Compatibility entry; shared implementations live in the workspace SDK. */
-export * from '@sue/verd-board-workspace';
+export * from '@w-sue/verd-board-workspace';

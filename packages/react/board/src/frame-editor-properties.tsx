@@ -2,7 +2,7 @@ import { FrameAppearanceSettings } from './frame-appearance-settings';
 import { FrameSettingsText } from './frame-settings';
 import { FrameGeometryControls } from './frame-settings';
 import { FrameSettingsControl } from './frame-settings';
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import {
   updateCellAppearance,
   isEdgeCell,
@@ -10,7 +10,7 @@ import {
   isNodeCell,
   type Cell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { FramePluginContext } from './frame-plugins';
 import { FramePropertyNumber } from './frame-property-number';
 import {
@@ -21,7 +21,7 @@ import {
 export function FrameEditorProperties(
   context: FramePluginContext & {
     onOpenLink?(href: string): void;
-    linkActivation?: import('@sue/board-react-text').RichTextLinkActivation;
+    linkActivation?: import('@w-sue/board-react-text').RichTextLinkActivation;
   },
 ) {
   const { cell, disabled, language, controller } = context;

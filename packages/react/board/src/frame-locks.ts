@@ -1,4 +1,4 @@
-import { isFrameCell, isGroupCell, type CellStore } from '@sue/board-core';
+import { isFrameCell, isGroupCell, type CellStore } from '@w-sue/board-core';
 
 /** One immutable render snapshot, rather than whole-store scans per leaf. */
 export function createFrameLockResolver(store: CellStore) {

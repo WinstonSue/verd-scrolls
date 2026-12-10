@@ -5,7 +5,7 @@ import {
   type EdgeJump,
   type Point,
   type RectangleClient,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { memo, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { FrameScaleContent, type FrameCameraStore } from './frame-camera-store';
 import { FrameInteractionStroke } from './frame-interaction-stroke';
@@ -178,7 +178,7 @@ export function FrameInteractiveEdge({
   targetId?: string;
   jumps?: readonly EdgeJump[];
   rounded?: boolean;
-  safetyBounds?: readonly import('@sue/board-core').RectangleClient[];
+  safetyBounds?: readonly import('@w-sue/board-core').RectangleClient[];
   relatedSelected?: boolean;
   interactive?: boolean;
   points: Point[];

@@ -1,5 +1,5 @@
-import type { FilePersistenceState } from '@sue/verd-board-workspace';
-import type { WorkspaceReferenceGraph } from '@sue/verd-board-workspace';
+import type { FilePersistenceState } from '@w-sue/verd-board-workspace';
+import type { WorkspaceReferenceGraph } from '@w-sue/verd-board-workspace';
 
 /** A page includes its referenced sources, but never unrelated workspace files. */
 export function createPageFilePersistence(

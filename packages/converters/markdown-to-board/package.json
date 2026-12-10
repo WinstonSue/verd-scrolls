@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-markdown-to-board",
+  "name": "@w-sue/board-markdown-to-board",
   "version": "0.2.2",
   "description": "Markdown to VerdBoard mind map",
   "main": "./dist/index.cjs",
@@ -20,9 +20,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-common": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-mind": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-mind": "workspace:*",
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",
     "unified": "^11.0.5"
@@ -51,12 +51,12 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/converters/markdown-to-board"
   }
 }

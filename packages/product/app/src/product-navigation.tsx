@@ -14,7 +14,7 @@ import {
   WorkspaceButton,
   WorkspaceInput,
   workspaceFileIcon,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   quickDiagramKinds,
   isCanvasPath,
@@ -24,7 +24,7 @@ import {
   type QuickFileKind,
   type OpenWorkspaceRequest,
   type WorkspaceHistoryEntry,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { IndependentFileRenameDialog } from './independent-file-rename-dialog';
 import { myWorkspaceEntries } from './management/workspace-switcher';
 import type { QuickFileTabsHost } from './quick-file-tabs';

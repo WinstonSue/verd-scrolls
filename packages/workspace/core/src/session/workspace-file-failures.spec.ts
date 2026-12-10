@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCellRuntime, createFrameCell } from '@sue/board-core';
+import { createCellRuntime, createFrameCell } from '@w-sue/board-core';
 import {
   createWorkflowStartCell,
   createWorkflowTaskCell,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import { createDocumentFile } from '../documents/document-files';
 import { createFrameFile, type FrameFileV2 } from '../frames/frame-files';
 import { createWorkspaceCellRegistry } from '../frames/plugins';

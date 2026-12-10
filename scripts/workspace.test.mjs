@@ -129,7 +129,7 @@ test('project content validates, package facts are current, refresh is idempoten
   assert.ok(
     model.layers
       .find((layer) => layer.label === '领域引擎')
-      .nodes.some((node) => node.id === '@sue/board-uml'),
+      .nodes.some((node) => node.id === '@w-sue/board-uml'),
   );
   const file = entries.find((e) => e.file.frame?.id === PACKAGE_FRAME_ID).file;
   assert.equal(packageDrift(file, model), false);
@@ -137,7 +137,7 @@ test('project content validates, package facts are current, refresh is idempoten
   assert.ok(
     model.layers
       .flatMap((l) => l.nodes)
-      .some((n) => n.id === '@sue/board-markdown-to-text'),
+      .some((n) => n.id === '@w-sue/board-markdown-to-text'),
   );
   await withWorkspaceRuntime(async (runtime) => {
     assert.deepEqual(await validateWorkspace(entries, runtime), []);
@@ -473,7 +473,7 @@ test('new dependency hit paths stay behind authored navigation notes', async () 
   changed.layers
     .find((layer) => layer.directory === 'packages/agent')
     .nodes.push({ id: 'test:external-agent', label: 'External Agent' });
-  changed.edges.push(['test:external-agent', '@sue/verd-board-workspace']);
+  changed.edges.push(['test:external-agent', '@w-sue/verd-board-workspace']);
   const next = refreshPackageFile(file, changed);
   const annotations = file.frame.children.filter(
     (id) => !id.startsWith('demo:packages/'),

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { validateCellStore } from '@sue/board-core';
+import { validateCellStore } from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 
 it('retains the real legacy text marks in a valid minimal workflow fixture', () => {

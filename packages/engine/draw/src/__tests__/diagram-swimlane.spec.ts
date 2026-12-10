@@ -12,7 +12,7 @@ import {
   translateCellSelection,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createUmlClassCell,
   createUmlClassFrameSnapshot,

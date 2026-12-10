@@ -4,7 +4,7 @@ import {
   type CommentActivation,
   type CommentSurfaceProps,
 } from '../shared/comments-panel';
-import type { CommentAnchor } from '@sue/board-common';
+import type { CommentAnchor } from '@w-sue/board-common';
 import { IconButton } from '../shared/components/icon-button';
 import {
   agentLaunchLabel,
@@ -65,7 +65,7 @@ import {
   createActionRegistry,
   type BoundAction,
   type ActionResult,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   ActionScope,
   formatActionShortcut,
@@ -75,7 +75,7 @@ import {
   useActionSource,
   type ActionScopeValue,
   type ActionSource,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import {
   DocumentEditor,
   LinkEditorHost,
@@ -86,11 +86,11 @@ import {
   type DocumentEditorController,
   type DocumentHistoryAdapter,
   type DocumentSelection,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 import type {
   BoardTextDocument,
   WorkspaceFileTarget,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import './document-page.scss';
 import {
   WorkspaceLinkEditor,
@@ -102,22 +102,22 @@ export type {
   DocumentEditorController,
   DocumentHistoryAdapter,
   DocumentSelection,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 
 export interface DocumentPageProps {
   commentSurface?: CommentSurfaceProps;
-  selectionAction?: import('@sue/board-react-text').DocumentEditorProps['selectionAction'];
-  folding?: import('@sue/board-react-text').DocumentFoldingAdapter;
-  onAttachmentFile?: import('@sue/board-react-text').DocumentEditorProps['onAttachmentFile'];
-  renderAttachment?: import('@sue/board-react-text').DocumentEditorProps['renderAttachment'];
-  renderWebEmbed?: import('@sue/board-react-text').DocumentEditorProps['renderWebEmbed'];
+  selectionAction?: import('@w-sue/board-react-text').DocumentEditorProps['selectionAction'];
+  folding?: import('@w-sue/board-react-text').DocumentFoldingAdapter;
+  onAttachmentFile?: import('@w-sue/board-react-text').DocumentEditorProps['onAttachmentFile'];
+  renderAttachment?: import('@w-sue/board-react-text').DocumentEditorProps['renderAttachment'];
+  renderWebEmbed?: import('@w-sue/board-react-text').DocumentEditorProps['renderWebEmbed'];
   compact?: boolean;
   linkActivation?: RichTextLinkActivation;
   linkChoices?: readonly WorkspaceLinkChoice[];
   onCreateFolderLink?(path: string): Promise<string>;
   onPreviewLink?(href: string): void;
   frameChoices?: readonly DocumentFrameChoice[];
-  renderFrameReference?: import('@sue/board-react-text').DocumentFrameReferenceRenderer;
+  renderFrameReference?: import('@w-sue/board-react-text').DocumentFrameReferenceRenderer;
   value: BoardTextDocument;
   title: string;
   readonly?: boolean;
@@ -129,12 +129,12 @@ export interface DocumentPageProps {
   onOptimize?(range: { from: number; to: number }): void;
   history?: DocumentHistoryAdapter;
   restore?: { revision: number; selection?: DocumentSelection };
-  onChange: import('@sue/board-react-text').DocumentEditorProps['onChange'];
+  onChange: import('@w-sue/board-react-text').DocumentEditorProps['onChange'];
   /** Exports the document file in a supported format. */
   onExport?(format: 'json' | 'markdown'): void;
   /** Resolves a picked image file to an insertable src; null cancels. */
   onInsertImage?(file: File): Promise<string | null>;
-  captureInsertionScope?: import('@sue/board-react-text').DocumentEditorProps['captureInsertionScope'];
+  captureInsertionScope?: import('@w-sue/board-react-text').DocumentEditorProps['captureInsertionScope'];
   onInsertionError?(message: string): void;
   onReady?(controller: DocumentEditorController | null): void;
   /** Receives explicit link activation; the workspace resolves the target. */

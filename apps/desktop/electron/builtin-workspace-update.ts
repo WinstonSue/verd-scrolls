@@ -1,1 +1,1 @@
-export { createBuiltinWorkspaceUpdater } from '@sue/verd-board-agent/node';
+export { createBuiltinWorkspaceUpdater } from '@w-sue/verd-board-agent/node';

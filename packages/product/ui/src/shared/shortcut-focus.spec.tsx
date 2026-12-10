@@ -1,8 +1,8 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createMindFrameSnapshot } from '@sue/board-mind';
-import { createFrameCell } from '@sue/board-core';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
+import { createFrameCell } from '@w-sue/board-core';
 import { I18nProvider } from '../i18n';
 import { VerdFrame } from '../canvas/verd-frame';
 

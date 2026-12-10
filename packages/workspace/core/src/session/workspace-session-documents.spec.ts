@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FrameCell } from '@sue/board-core';
+import type { FrameCell } from '@w-sue/board-core';
 import { WORKSPACE_ROOT_ID, type FrameFileV2 } from '../frames/frame-files';
 import {
   createDocumentFile,

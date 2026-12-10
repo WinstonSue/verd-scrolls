@@ -2,7 +2,7 @@ import {
   Disclosure,
   SettingsActions,
   WorkspaceButton,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import { Component, useState, type ReactNode } from 'react';
 
 export function WorkspaceFileError({

@@ -2,7 +2,7 @@ import {
   createCellStore,
   createFrameCell,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -110,7 +110,7 @@ describe('composable FrameEditor', () => {
         onIntent={async (transaction) => {
           if (!accept)
             return { status: 'rejected' as const, message: 'Denied by host' };
-          const { applyCellOperations } = await import('@sue/board-core');
+          const { applyCellOperations } = await import('@w-sue/board-core');
           value = {
             store: applyCellOperations(
               value.store,

@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-mind",
+  "name": "@w-sue/board-mind",
   "version": "0.2.2",
   "main": "./dist/index.cjs",
   "types": "./src/public-api.ts",
@@ -11,9 +11,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-layouts": "workspace:*"
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-layouts": "workspace:*"
   },
   "devDependencies": {
     "eslint": "^9.22.0",
@@ -46,13 +46,13 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/engine/mind"
   }
 }

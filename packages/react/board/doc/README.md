@@ -1,4 +1,4 @@
-# @sue/board-react 内部文档
+# @w-sue/board-react 内部文档
 
 [使用说明](../README.md) 描述公开 Frame API；[STRUCTURE.md](./STRUCTURE.md) 描述当前源码、运行时和渲染链路。
 

@@ -9,7 +9,7 @@ import {
   stageBuiltinWorkspace,
   readNativeSnapshot,
   editWorkspaceLease,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import { createBuiltinWorkspaceUpdater } from './builtin-workspace-update';
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const cleanups: (() => Promise<unknown>)[] = [];

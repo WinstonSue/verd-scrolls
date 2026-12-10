@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import type { WorkspaceDirectoryContext } from '@sue/verd-board-workspace';
+import type { WorkspaceDirectoryContext } from '@w-sue/verd-board-workspace';
 import { discoverWorkspaceRepository } from './workspace-git';
 
 export const PROJECT_WORKSPACE_CONFIG_FILE = '.verd.config.json';

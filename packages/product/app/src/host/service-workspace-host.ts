@@ -1,4 +1,4 @@
-import { VersionError } from '@sue/verd-board-workspace';
+import { VersionError } from '@w-sue/verd-board-workspace';
 import {
   decodeServiceValue,
   encodeServiceValue,
@@ -13,7 +13,7 @@ import type {
   WorkspaceHandle,
   WorkspaceHost,
   LocalAgentClient,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type { ProductNavigationHost } from '../product-navigation';
 
 type RequestApi = ServiceHostApi & { localAgent: LocalAgentClient['request'] };

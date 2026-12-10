@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import {
   createDocumentFile,
   documentDisplayName,

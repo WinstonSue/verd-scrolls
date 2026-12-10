@@ -6,8 +6,8 @@ import {
   type EdgeCell,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
-import { createDrawPlugin } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { createDrawPlugin } from '@w-sue/board-draw';
 import {
   createUmlClassCell,
   createUmlClassFrameSnapshot,
@@ -27,7 +27,7 @@ import {
   type UmlRelation,
   type UmlRelationData,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import type { Diagram } from 'mermaid/dist/Diagram.js';
 import type {
   ClassMember,
@@ -104,7 +104,7 @@ export function mermaidDiagramToUml(
       : createUmlSequenceFrameSnapshot(frameId, rootId);
   const frame = snapshot.store.cells[
       frameId
-    ] as import('@sue/board-core').FrameCell,
+    ] as import('@w-sue/board-core').FrameCell,
     root = snapshot.store.cells[rootId] as NodeCell<UmlSequenceData>;
   let counter = 0;
   const idFor = (key: string) => meta.cellIds?.[key] ?? `mermaid:uml:${key}`;

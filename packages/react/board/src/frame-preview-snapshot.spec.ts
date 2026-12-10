@@ -5,7 +5,7 @@ import {
   validateCellStore,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../tests/fixtures/plugins/registry';
 import { canvasPreviewSnapshot } from './frame-preview-snapshot';

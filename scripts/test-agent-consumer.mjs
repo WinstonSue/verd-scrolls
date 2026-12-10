@@ -31,7 +31,9 @@ if (reuse < 0) {
     fs
       .readFileSync(path.join(root, '.npmrc'), 'utf8')
       .split('\n')
-      .filter((line) => /^(registry|@sue:registry|@ylib:registry)=/.test(line))
+      .filter((line) =>
+        /^(registry|@w-sue:registry|@ylib:registry)=/.test(line),
+      )
       .join('\n') + '\n',
   );
   fs.writeFileSync(
@@ -46,10 +48,11 @@ if (reuse < 0) {
         private: true,
         type: 'module',
         dependencies: {
-          '@sue/verd-board-agent': archives['@sue/verd-board-agent'],
-          '@sue/verd-board-agent-patterns':
-            archives['@sue/verd-board-agent-patterns'],
-          '@sue/verd-board-workspace': archives['@sue/verd-board-workspace'],
+          '@w-sue/verd-board-agent': archives['@w-sue/verd-board-agent'],
+          '@w-sue/verd-board-agent-patterns':
+            archives['@w-sue/verd-board-agent-patterns'],
+          '@w-sue/verd-board-workspace':
+            archives['@w-sue/verd-board-workspace'],
         },
       },
       null,
@@ -74,7 +77,7 @@ const checkInstalled = (entry) => {
     'peerDependencies',
   ]) {
     for (const [name, dependency] of Object.entries(entry[group] ?? {})) {
-      if (['@sue/verd-board-app', '@sue/verd-board-ui'].includes(name))
+      if (['@w-sue/verd-board-app', '@w-sue/verd-board-ui'].includes(name))
         throw new Error(
           'Standalone Agent installed product dependency: ' + name,
         );
@@ -92,11 +95,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { readNativeSnapshot, prepareAuthoringBatch, applyPreparedBatch, validateNativeWorkspace } from '@sue/verd-board-agent';
-import { patterns, patternWorkspaceUrl, loadPatternGuide, loadPatternGuides } from '@sue/verd-board-agent-patterns/agent';
-import { recommendationWorkspaceUrl } from '@sue/verd-board-agent-patterns/recommendations';
+import { readNativeSnapshot, prepareAuthoringBatch, applyPreparedBatch, validateNativeWorkspace } from '@w-sue/verd-board-agent';
+import { patterns, patternWorkspaceUrl, loadPatternGuide, loadPatternGuides } from '@w-sue/verd-board-agent-patterns/agent';
+import { recommendationWorkspaceUrl } from '@w-sue/verd-board-agent-patterns/recommendations';
 import { fileURLToPath } from 'node:url';
-for (const name of ['@sue/verd-board-app', '@sue/verd-board-ui']) {
+for (const name of ['@w-sue/verd-board-app', '@w-sue/verd-board-ui']) {
   await assert.rejects(fs.access(path.join(process.cwd(), 'node_modules', name)), {code:'ENOENT'});
 }
 const base = process.cwd(), root = path.join(base, 'content-'+Date.now());
@@ -205,7 +208,7 @@ assert.notEqual(spawnSync(cli,['patterns','workspace','--dest',copied,'--lease',
 await release(root,lease);lease=undefined;
 const snapshot=await readNativeSnapshot(root),doc=snapshot.entries.find(e=>e.file.format==='verd-document');
 const worker=spawn(process.execPath,['--input-type=module','-e',\
-  "import {createFsWorkspaceHost} from '@sue/verd-board-agent/node';import {openWorkspaceSession} from '@sue/verd-board-workspace';"+\
+  "import {createFsWorkspaceHost} from '@w-sue/verd-board-agent/node';import {openWorkspaceSession} from '@w-sue/verd-board-workspace';"+\
   "const h=createFsWorkspaceHost({defaultRoot:()=>process.env.TEST_ROOT});const key=await h.openWorkspace({path:process.env.TEST_ROOT});const s=await openWorkspaceSession(h,key,{delayMs:60000});"+\
   "const f=structuredClone(s.getState().documents.get(process.env.TEST_DOC).file);f.title='Desktop unsaved';await s.apply({type:'file',file:f});console.log('ready');process.stdin.once('data',async()=>{const saved=await s.flush();console.log(JSON.stringify({saved,dirty:s.getState().dirty}));s.dispose();await h.closeWorkspace(key);process.exit(saved?1:0);});"\
 ],{cwd:base,env:{...process.env,TEST_ROOT:root,TEST_DOC:doc.file.id},stdio:['pipe','pipe','pipe']});
@@ -219,8 +222,8 @@ await new Promise((resolve,reject)=>worker.on('exit',code=>code===0?resolve():re
 assert.ok(stdout.includes('"saved":false'));
 
 // A project can mount the published Node service without installing product app/ui.
-const { createProjectWorkspaceService } = await import('@sue/verd-board-agent/node');
-const { encodeServiceValue, decodeServiceValue } = await import('@sue/verd-board-workspace');
+const { createProjectWorkspaceService } = await import('@w-sue/verd-board-agent/node');
+const { encodeServiceValue, decodeServiceValue } = await import('@w-sue/verd-board-workspace');
 const sdk = await createProjectWorkspaceService({projectRoot:base,workspacePath:path.basename(root),dataRoot:path.join(base,'sdk-data')});
 try {
  const port=await sdk.listen(0), endpoint='http://127.0.0.1:'+port+'/api/v1';
@@ -237,7 +240,7 @@ try {
 
 assert.ok((await readNativeSnapshot(root)).entries.find(e=>e.file.id===doc.file.id).file.text.plainText.startsWith('CLI current'));
 assertValid(validateNativeWorkspace((await readNativeSnapshot(root)).entries));
-const dead=spawn(process.execPath,['--input-type=module','-e',  "import {withWorkspaceLock} from '@sue/verd-board-agent/node';await withWorkspaceLock(process.env.TEST_ROOT,async()=>{console.log('locked');await new Promise(()=>setInterval(()=>{},1000));});"],{cwd:base,env:{...process.env,NODE_OPTIONS:'',TEST_ROOT:root},stdio:['ignore','pipe','pipe']});
+const dead=spawn(process.execPath,['--input-type=module','-e',  "import {withWorkspaceLock} from '@w-sue/verd-board-agent/node';await withWorkspaceLock(process.env.TEST_ROOT,async()=>{console.log('locked');await new Promise(()=>setInterval(()=>{},1000));});"],{cwd:base,env:{...process.env,NODE_OPTIONS:'',TEST_ROOT:root},stdio:['ignore','pipe','pipe']});
 await new Promise((resolve,reject)=>{dead.stdout.once('data',resolve);dead.on('error',reject);dead.on('exit',code=>reject(new Error('Lock worker exited '+code)));});
 const died=new Promise(resolve=>dead.once('exit',resolve));dead.kill('SIGKILL');await died;
 assertValid(validateNativeWorkspace((await readNativeSnapshot(root)).entries));

@@ -6,12 +6,12 @@ import {
   type Alignment,
   textWithDefaultAlignment,
   textWithoutDefaultAlignment,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   useRichTextLinks,
   type RichTextLinkActivation,
   LineText,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 
 export function existingTextDocument(
   text: unknown,

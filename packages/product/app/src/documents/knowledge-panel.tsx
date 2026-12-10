@@ -4,7 +4,7 @@ import {
   createWorkspaceLink,
   parseWorkspaceLink,
   type WorkspaceTarget,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   DocumentPreview,
   VmDialog,
@@ -12,7 +12,7 @@ import {
   WorkspaceButton,
   WorkspaceEmptyState,
   WorkspaceInput,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   queryKnowledgeTargets,
   type KnowledgeRelation,

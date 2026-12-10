@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFrameCell } from '@sue/board-core';
+import { createFrameCell } from '@w-sue/board-core';
 import { createDocumentFile } from '../documents/document-files';
 import { createFrameFile } from '../frames/frame-files';
 import { createMemoryWorkspaceHost } from '../host/memory-workspace-host';

@@ -1,4 +1,4 @@
-import { DEFAULT_MIND_MAX_WIDTH } from '@sue/board-mind';
+import { DEFAULT_MIND_MAX_WIDTH } from '@w-sue/board-mind';
 import { createContext, useContext } from 'react';
 /** A provider belongs to one editor; embedded editors never share mutable preferences. */
 export const MindUISettings = createContext({

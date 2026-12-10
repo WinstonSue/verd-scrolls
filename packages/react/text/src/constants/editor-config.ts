@@ -12,7 +12,7 @@ import { DocumentFolding } from '../components/document/document-rich-content';
 import { DocumentSearchHighlight } from '../components/document/document-search-highlight';
 import { StableBlocks } from './stable-blocks';
 import { DocumentComments } from '../components/document/document-comments';
-import type { CommentThread } from '@sue/board-common';
+import type { CommentThread } from '@w-sue/board-common';
 import { DocumentTableSelection } from '../components/document/document-table';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Heading } from '@tiptap/extension-heading';

@@ -12,7 +12,7 @@ import {
   useInteractions,
 } from '@floating-ui/react';
 import { Waypoints, FileText } from 'lucide-react';
-import { createDefaultShapeGeometryRegistry } from '@sue/board-core';
+import { createDefaultShapeGeometryRegistry } from '@w-sue/board-core';
 import { usePortalRoot } from '../../shared/components/portal-root';
 import { useI18n, type Translations } from '../../i18n';
 

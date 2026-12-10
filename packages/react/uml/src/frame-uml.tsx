@@ -6,7 +6,7 @@ import {
   type CellStore,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   type FramePluginContext,
   FramePropertyGroup,
@@ -14,7 +14,7 @@ import {
   FrameSettingsText,
   FrameSettingsControl,
   mergeSettingsPatch,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   sequenceEventLocations,
   umlEvents,
@@ -25,7 +25,7 @@ import {
   type UmlNoteData,
   type UmlRelationData,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { useId, useState } from 'react';
 type Props = {
   store: CellStore;
@@ -111,13 +111,13 @@ export function UmlPalette({
     (cell) =>
       cell.kind === (sequence ? 'uml-participant' : 'uml-class') &&
       (
-        store.cells[frameId] as import('@sue/board-core').FrameCell
+        store.cells[frameId] as import('@w-sue/board-core').FrameCell
       ).children.includes(cell.id),
   );
   const [source, setSource] = useState(''),
     [target, setTarget] = useState(''),
     [branch, setBranch] = useState('');
-  const frame = store.cells[frameId] as import('@sue/board-core').FrameCell;
+  const frame = store.cells[frameId] as import('@w-sue/board-core').FrameCell;
   const operands = frame.children
     .map((id) => store.cells[id])
     .filter((cell) => cell.kind === 'uml-fragment')
@@ -290,7 +290,7 @@ export function UmlProperties(props: Props) {
       });
   };
   const members = (
-    store.cells[frameId] as import('@sue/board-core').FrameCell
+    store.cells[frameId] as import('@w-sue/board-core').FrameCell
   ).children
     .map((id) => store.cells[id])
     .filter(isNodeCell);

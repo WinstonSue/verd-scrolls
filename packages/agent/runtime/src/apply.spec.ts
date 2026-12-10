@@ -7,7 +7,7 @@ import { planIntegrity, prepareAuthoringBatch } from './authoring';
 import { digest, readNativeSnapshot } from './node/workspace-lock';
 import { initializeWorkspaceProject } from './node/test-workspace-init';
 import { editWorkspaceLease } from './node/authoring-lease';
-import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import type { WorkspaceEditCredential } from '@w-sue/verd-board-workspace';
 
 const staged = vi.hoisted(() => ({
   failure: undefined as 'version-conflict' | 'lost-response' | undefined,

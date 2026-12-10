@@ -6,9 +6,9 @@ import {
   diagramKindOf,
   isFrameFileV2,
   quickDiagramKinds,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { createQuickEditFile, quickEditDirectory } from './quick-edit';
-import { listQuickFiles } from '@sue/verd-board-app/node';
+import { listQuickFiles } from '@w-sue/verd-board-app/node';
 import { createRecentIndependentFiles } from './recent-independent-files';
 
 const mocks = vi.hoisted(() => {

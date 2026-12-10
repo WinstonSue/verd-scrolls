@@ -2,7 +2,7 @@
 import { act, useContext, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { LinkEditorHost, type LinkEditRequest } from '@sue/board-react-text';
+import { LinkEditorHost, type LinkEditRequest } from '@w-sue/board-react-text';
 import {
   WorkspaceLinkEditor,
   type WorkspaceLinkChoice,

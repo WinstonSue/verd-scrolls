@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createArchitectureFrameSnapshot } from '@sue/board-architecture';
+import { createArchitectureFrameSnapshot } from '@w-sue/board-architecture';
 import { createArchitecturePlacementTool } from './placement-tool';
 it('uses the same stable draft and final placement without mutating the source', () => {
   const snapshot = createArchitectureFrameSnapshot('frame', 'layer');

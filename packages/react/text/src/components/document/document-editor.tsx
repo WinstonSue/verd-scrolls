@@ -24,13 +24,13 @@ import {
   parseWorkspaceLink,
   type ActionResult,
   type BoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   ActionScope,
   matchesActionShortcut,
   resolveActionShortcut,
   type ActionSource,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import { createDocumentExtensions } from '../../constants/editor-config';
 import {
   documentFromEditor,

@@ -1,17 +1,17 @@
-import type { BoardTextNode } from '@sue/board-common';
+import type { BoardTextNode } from '@w-sue/board-common';
 import {
   createFrameCell,
   type Cell,
   type CellId,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createMindChildCell,
   createMindRootCell,
   MindKind,
   stackMindTreeRoots,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import type { Heading, List, PhrasingContent, RootContent } from 'mdast';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';

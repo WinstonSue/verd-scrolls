@@ -11,7 +11,7 @@ import {
   type CellStore,
   type NodeAppearance,
   type ResolvedBoardTheme,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { FrameRenderExtension } from './frame-canvas';
 
 /** Narrow, pure context shared by painting and property inspectors. */

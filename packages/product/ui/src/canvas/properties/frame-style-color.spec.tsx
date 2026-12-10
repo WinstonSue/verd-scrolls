@@ -7,8 +7,8 @@ import {
   type NodeCell,
   resolveBoardTheme,
   resolveThemeSeries,
-} from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+} from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { I18nProvider } from '../../i18n';
 import { FrameSelectionAppearance } from './frame-selection-appearance';
 (

@@ -1,19 +1,19 @@
 export { FrameAppMenu } from './canvas/toolbar/frame-app-menu';
 export * from './shared/comments-panel';
-export { PreviewMountProvider, usePreviewMount } from '@sue/board-react';
+export { PreviewMountProvider, usePreviewMount } from '@w-sue/board-react';
 export type {
   FrameCanvasController,
   FrameLinkHost,
   FrameDocumentReferences,
   FrameDocumentEditingView,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 export {
   DocumentEditor,
   DocumentPreview,
   useRichTextLinks,
   type RichTextLinkActivation,
-} from '@sue/board-react-text';
-export type { DocumentPreviewController } from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
+export type { DocumentPreviewController } from '@w-sue/board-react-text';
 export * from './shared/preferences/appearance-preferences';
 export * from './shared/preferences/interaction-preferences';
 export * from './shared/preferences/agent-preferences';
@@ -42,11 +42,11 @@ export * from './workspace/workspace-trash';
 export {
   FrameAutoCalculationProvider,
   createFrameAutoCalculationSession,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 export type {
   FrameAutoCalculationConfig,
   FrameAutoCalculationSession,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 
 export {
   SettingsCenter,

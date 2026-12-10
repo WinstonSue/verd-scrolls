@@ -2,7 +2,7 @@ import {
   FrameCanvasPreview,
   useFrameAppearance,
   type FrameCanvasPreviewProps,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { useMemo } from 'react';
 import { useAppearancePreference } from '../../shared/preferences/appearance-preferences';
 import { createVerdFramePluginSet } from '../frame-plugins';

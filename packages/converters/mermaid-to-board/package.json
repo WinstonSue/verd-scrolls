@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-mermaid-to-board",
+  "name": "@w-sue/board-mermaid-to-board",
   "version": "0.2.2",
   "description": "Mermaid to VerdBoard diagrams",
   "main": "./dist/index.cjs",
@@ -20,15 +20,15 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-architecture": "workspace:*",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-draw": "workspace:*",
-    "@sue/board-workflow": "workspace:*",
+    "@w-sue/board-architecture": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-draw": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
     "@types/d3": "^7.4.3",
     "@types/dompurify": "3.0.5",
     "mermaid": "10.9.3",
-    "@sue/board-uml": "workspace:*"
+    "@w-sue/board-uml": "workspace:*"
   },
   "devDependencies": {
     "eslint": "^9.22.0",
@@ -53,12 +53,12 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/converters/mermaid-to-board"
   }
 }

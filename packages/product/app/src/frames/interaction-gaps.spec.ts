@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { FrameCell, NodeCell } from '@sue/board-core';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
+import type { FrameCell, NodeCell } from '@w-sue/board-core';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 import {
   createCanvasSession,
   type CanvasSession,
@@ -9,7 +9,7 @@ import {
 import {
   assessReferencePlace,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   planReturnToSource,
   rememberEntrySource,

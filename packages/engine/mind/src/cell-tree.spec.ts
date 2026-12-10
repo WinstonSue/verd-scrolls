@@ -1,5 +1,5 @@
-import { createCellRuntime, type NodeCell } from '@sue/board-core';
-import { MindLayoutType } from '@sue/board-layouts';
+import { createCellRuntime, type NodeCell } from '@w-sue/board-core';
+import { MindLayoutType } from '@w-sue/board-layouts';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

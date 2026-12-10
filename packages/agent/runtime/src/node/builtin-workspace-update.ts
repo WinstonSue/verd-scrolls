@@ -9,9 +9,9 @@ import { preserveWorkspaceResources } from './workspace-resource-storage';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { canonicalRoot } from '@sue/verd-board-file-workspace';
+import { canonicalRoot } from '@w-sue/verd-board-file-workspace';
 import { createFsWorkspaceHost } from './workspace-host-fs';
-import type { WorkspaceHandle } from '@sue/verd-board-workspace';
+import type { WorkspaceHandle } from '@w-sue/verd-board-workspace';
 
 const exists = (p: string) =>
   fs.lstat(p).then(

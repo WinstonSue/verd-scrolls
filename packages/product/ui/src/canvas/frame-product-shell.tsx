@@ -4,32 +4,32 @@ import {
   type CommentActivation,
 } from '../shared/comments-panel';
 import { FrameCommentMarkers } from './frame-comment-markers';
-import type { CommentAnchor, CommentThread } from '@sue/board-common';
+import type { CommentAnchor, CommentThread } from '@w-sue/board-common';
 import { agentLaunchLabel } from '../shared/preferences/agent-preferences';
 import {
   frameLanes,
   resolveBoardTheme,
   type ResolvedBoardTheme,
-} from '@sue/board-core';
-import { FrameThemeContext } from '@sue/board-react';
-import { frameSelectionActionId } from '@sue/board-react';
+} from '@w-sue/board-core';
+import { FrameThemeContext } from '@w-sue/board-react';
+import { frameSelectionActionId } from '@w-sue/board-react';
 import {
   useActionSource,
   formatActionShortcut,
   ActionScope,
   type ActionSource,
   type ActionScopeValue,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import {
   canonicalFrameProjection,
   combineFrameActionSources,
   type FrameActionDefinition,
-} from '@sue/board-react';
-import { actionLabel } from '@sue/board-common';
-import type { FramePluginContext } from '@sue/board-react';
-import { mergeSettingsPatch } from '@sue/board-react';
-import { FrameGeometryControls } from '@sue/board-react';
-import { FrameSettingsControl } from '@sue/board-react';
+} from '@w-sue/board-react';
+import { actionLabel } from '@w-sue/board-common';
+import type { FramePluginContext } from '@w-sue/board-react';
+import { mergeSettingsPatch } from '@w-sue/board-react';
+import { FrameGeometryControls } from '@w-sue/board-react';
+import { FrameSettingsControl } from '@w-sue/board-react';
 import { ProductPropertyPanel } from './properties/product-property-panel';
 import {
   autoUpdate,
@@ -43,8 +43,8 @@ import {
   useInteractions,
   useRole,
 } from '@floating-ui/react';
-import { materializeArchitecturePositions } from '@sue/board-architecture';
-import { createInlineText } from '@sue/board-common';
+import { materializeArchitecturePositions } from '@w-sue/board-architecture';
+import { createInlineText } from '@w-sue/board-common';
 import {
   appearanceCells,
   clearFrameCells,
@@ -67,10 +67,10 @@ import {
   type CellSelection,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
-import { setVectorLineShape, type VectorLineData } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { setVectorLineShape, type VectorLineData } from '@w-sue/board-draw';
 
-import type { FramePluginSet } from '@sue/board-react';
+import type { FramePluginSet } from '@w-sue/board-react';
 import {
   existingTextDocument,
   FrameCanvas,
@@ -78,8 +78,8 @@ import {
   type FrameCanvasController,
   type FrameInstanceHost,
   type FrameOpenSource,
-} from '@sue/board-react';
-import { materializeWorkflowPositions } from '@sue/board-workflow';
+} from '@w-sue/board-react';
+import { materializeWorkflowPositions } from '@w-sue/board-workflow';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -151,10 +151,10 @@ import { FrameIconButton } from './toolbar/frame-icon-button';
 import { FrameImageExportDialog } from './dialogs/frame-image-export-dialog';
 import { FrameImportDialog } from './dialogs/frame-import-dialog';
 import { FrameMarkdownPreview } from './dialogs/frame-markdown-preview';
-import { FrameMindProperties, MindSchemeField } from '@sue/board-react-mind';
+import { FrameMindProperties, MindSchemeField } from '@w-sue/board-react-mind';
 import { isFrameSnapshot, openFrameOperations } from './frame-open';
-import { FramePropertyNumber } from '@sue/board-react';
-import { FramePropertyGroup } from '@sue/board-react';
+import { FramePropertyNumber } from '@w-sue/board-react';
+import { FramePropertyGroup } from '@w-sue/board-react';
 import { FrameSaveStatus } from '../shared/save-status';
 import { FrameFindBar } from './toolbar/frame-find-bar';
 import { FrameSelectionAppearance } from './properties/frame-selection-appearance';
@@ -164,7 +164,7 @@ import {
 } from './properties/frame-selection-text';
 import { FrameShapePicker } from './toolbar/frame-shape-picker';
 import { FrameToolMenu } from './toolbar/frame-tool-menu';
-import { UmlProperties } from '@sue/board-react-uml';
+import { UmlProperties } from '@w-sue/board-react-uml';
 import { FrameUmlToolPalette } from './toolbar/frame-uml-tool-palette';
 import {
   createFrameViewStateStore,
@@ -280,7 +280,7 @@ export function FrameProductShell({
   useActionSource(controller.current?.actionSource);
   useActionSource(activeController()?.actionSource);
   const [actionTool, setActionTool] = useState<
-    import('@sue/board-react').FrameCanvasTool | null
+    import('@w-sue/board-react').FrameCanvasTool | null
   >(null);
   useEffect(() => {
     onReady?.(controller.current);
@@ -879,7 +879,7 @@ export function FrameProductShell({
       });
   };
   const replace = (
-    next: import('@sue/board-core').Cell | undefined,
+    next: import('@w-sue/board-core').Cell | undefined,
     restoreView = false,
   ) => {
     if (!next) return;
@@ -1044,7 +1044,7 @@ export function FrameProductShell({
   );
   const commitText = (
     cellId: string,
-    text: import('@sue/board-common').BoardTextDocument,
+    text: import('@w-sue/board-common').BoardTextDocument,
     labelIndex?: number,
   ) => {
     const latest = controller.current?.runtime.store.cells[cellId];
@@ -1189,7 +1189,7 @@ export function FrameProductShell({
   const mountedSnapshot = async (
     targetId = frameId,
   ): Promise<FrameSnapshot> => {
-    const { copyCellFragment } = await import('@sue/board-core');
+    const { copyCellFragment } = await import('@w-sue/board-core');
     return {
       store: {
         rootId: targetId,
@@ -1222,7 +1222,7 @@ export function FrameProductShell({
         );
       if (format === 'markdown') {
         const { serializeFrameToMarkdown } =
-          await import('@sue/board-markdown-to-board');
+          await import('@w-sue/board-markdown-to-board');
         if (!feedbackIsCurrent()) return;
         const markdown = serializeFrameToMarkdown(snapshot);
         const target = snapshot.store.cells[targetId];
@@ -1242,7 +1242,7 @@ export function FrameProductShell({
         });
       } else if (format === 'mermaid') {
         const { serializeFrameToMermaid } =
-          await import('@sue/board-mermaid-to-board');
+          await import('@w-sue/board-mermaid-to-board');
         if (!feedbackIsCurrent()) return;
         download(
           new Blob([serializeFrameToMermaid(snapshot)], { type: 'text/plain' }),
@@ -1268,7 +1268,7 @@ export function FrameProductShell({
     const root = snapshot?.store?.cells[snapshot.store.rootId];
     if (!isFrameCell(root)) throw new Error('Invalid imported FrameSnapshot');
     const { copyCellFragment, planCellPaste, validateCellStore } =
-      await import('@sue/board-core');
+      await import('@w-sue/board-core');
     const issues = validateCellStore(snapshot.store, registry);
     if (issues.length)
       throw new Error(issues.map((issue) => issue.message).join('; '));
@@ -1277,7 +1277,7 @@ export function FrameProductShell({
     // only root coordinates move — children re-derive their positions.
     if (importedScene === 'mind-root' && scene === 'mind-root') {
       const { mindLayoutBounds, offsetMindTreeRoots } =
-        await import('@sue/board-mind');
+        await import('@w-sue/board-mind');
       const existing = mindLayoutBounds(store, frameId);
       const incoming = mindLayoutBounds(snapshot.store, root.id);
       if (existing && incoming)
@@ -1322,14 +1322,14 @@ export function FrameProductShell({
     if (/\.(?:md|markdown)$/i.test(file.name)) {
       if (!definition.trim()) throw new Error('Empty Markdown file');
       const { parseMarkdownToFrameSnapshot } =
-        await import('@sue/board-markdown-to-board');
+        await import('@w-sue/board-markdown-to-board');
       return parseMarkdownToFrameSnapshot(definition, undefined, {
         fallbackTitle: file.name.replace(/\.(?:md|markdown)$/i, ''),
       });
     }
     if (/\.(?:mmd|mermaid)$/i.test(file.name))
       return (
-        await import('@sue/board-mermaid-to-board')
+        await import('@w-sue/board-mermaid-to-board')
       ).parseMermaidToFrameSnapshot(definition, {
         scene:
           scene === 'workflow-start'
@@ -1349,7 +1349,7 @@ export function FrameProductShell({
       throw new Error('Invalid file');
     }
     if (isFrameSnapshot(parsed)) {
-      const issues = (await import('@sue/board-core')).validateCellStore(
+      const issues = (await import('@w-sue/board-core')).validateCellStore(
         parsed.store,
         registry,
       );
@@ -1592,7 +1592,7 @@ export function FrameProductShell({
             { key: 'Delete', mod: true },
           ],
           'command-palette': [{ key: 'p', mod: true, shift: true }],
-        } as Record<string, import('@sue/board-common').ActionShortcut[]>
+        } as Record<string, import('@w-sue/board-common').ActionShortcut[]>
       )[item.id],
       getState: () => ({ enabled: !item.disabled }),
       execute: (_context, _args, invocation) => {
@@ -2723,7 +2723,7 @@ export function FrameProductShell({
                     );
                     if (util && 'move' in util) {
                       const nodeUtil =
-                        util as import('@sue/board-core').BaseCellUtil;
+                        util as import('@w-sue/board-core').BaseCellUtil;
                       dispatch(
                         capability === 'move'
                           ? nodeUtil.move(latestStore, latest, geometry)
@@ -2988,7 +2988,7 @@ export function FrameProductShell({
                           value={cell.aspectRatio ?? 'custom'}
                           onCommit={(value) => {
                             const aspectRatio =
-                              value as import('@sue/board-core').FrameAspectRatio;
+                              value as import('@w-sue/board-core').FrameAspectRatio;
                             const ratios: Record<string, number> = {
                               a4: 210 / 297,
                               '1:1': 1,

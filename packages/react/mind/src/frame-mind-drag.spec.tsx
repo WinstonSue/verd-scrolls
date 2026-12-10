@@ -1,4 +1,4 @@
-import { createInlineText, type BoardTextDocument } from '@sue/board-common';
+import { createInlineText, type BoardTextDocument } from '@w-sue/board-common';
 import {
   createCellRuntime,
   createFrameCell,
@@ -7,7 +7,7 @@ import {
   type FrameSnapshot,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addMindChild,
   createMindChildCell,
@@ -17,12 +17,12 @@ import {
   layoutMindCells,
   mindChildIds,
   type MindRootData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameRenderExtension,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';

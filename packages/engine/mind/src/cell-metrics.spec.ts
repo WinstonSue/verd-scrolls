@@ -1,5 +1,5 @@
-import { createBlockText, createInlineText } from '@sue/board-common';
-import { createCellRuntime, type NodeCell } from '@sue/board-core';
+import { createBlockText, createInlineText } from '@w-sue/board-common';
+import { createCellRuntime, type NodeCell } from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

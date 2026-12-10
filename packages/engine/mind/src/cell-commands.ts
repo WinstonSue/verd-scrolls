@@ -2,7 +2,7 @@ import {
   createInlineText,
   inheritTextFormatting,
   isBoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   createFrameCell,
   indexCells,
@@ -14,7 +14,7 @@ import {
   type FrameSnapshot,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { mindChildIds } from './cell-utils';
 import {
   MindKind,

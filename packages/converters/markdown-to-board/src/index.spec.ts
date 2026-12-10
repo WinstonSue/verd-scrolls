@@ -1,5 +1,5 @@
-import { isNodeCell, validateCellStore } from '@sue/board-core';
-import { mindChildIds, MindKind } from '@sue/board-mind';
+import { isNodeCell, validateCellStore } from '@w-sue/board-core';
+import { mindChildIds, MindKind } from '@w-sue/board-mind';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

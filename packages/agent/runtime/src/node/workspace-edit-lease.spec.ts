@@ -7,7 +7,7 @@ import {
   digest,
   workspaceCoordinationPath,
   type WorkspaceEditCredential,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 
 const roots: string[] = [];

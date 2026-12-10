@@ -1,4 +1,4 @@
-import type { Point, BoardTheme, Viewport } from '@sue/board-core';
+import type { Point, BoardTheme, Viewport } from '@w-sue/board-core';
 
 /** Historical, heterogeneous JSON records. Used only while decoding old storage. */
 export interface LegacyBoardElement {

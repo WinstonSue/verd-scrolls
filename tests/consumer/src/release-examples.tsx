@@ -1,27 +1,27 @@
-import { createArchitecturePlugin } from '@sue/board-architecture';
-import { createCellRegistry, createCellRuntime } from '@sue/board-core';
-import { createDrawPlugin } from '@sue/board-draw';
+import { createArchitecturePlugin } from '@w-sue/board-architecture';
+import { createCellRegistry, createCellRuntime } from '@w-sue/board-core';
+import { createDrawPlugin } from '@w-sue/board-draw';
 import {
   parseMarkdownToFrameSnapshot,
   serializeFrameToMarkdown,
-} from '@sue/board-markdown-to-board';
+} from '@w-sue/board-markdown-to-board';
 import {
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
-} from '@sue/board-markdown-to-text';
+} from '@w-sue/board-markdown-to-text';
 import {
   parseMermaidToFrameSnapshot,
   serializeFrameToMermaid,
-} from '@sue/board-mermaid-to-board';
-import { createMindPlugin } from '@sue/board-mind';
-import { createUmlPlugin } from '@sue/board-uml';
-import { createWorkflowPlugin } from '@sue/board-workflow';
+} from '@w-sue/board-mermaid-to-board';
+import { createMindPlugin } from '@w-sue/board-mind';
+import { createUmlPlugin } from '@w-sue/board-uml';
+import { createWorkflowPlugin } from '@w-sue/board-workflow';
 import {
   createDocumentFile,
   createWebWorkspaceHost,
   frameFileFor,
   openWorkspaceSession,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';
 
 /** Runs in the browser against installed packages, including real IndexedDB. */
 export async function verifyReleaseExamples() {

@@ -2,7 +2,7 @@ import { useWorkspaceDesignVariables } from '../shared/workspace-design';
 import { usePortalRoot } from '../shared/components/portal-root';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import type { WorkspaceActionBinding } from './workspace-action-bindings';
 import type { LucideIcon } from 'lucide-react';
 import {

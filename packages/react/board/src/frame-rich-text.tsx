@@ -1,11 +1,11 @@
 import { createContext, useContext, memo, type CSSProperties } from 'react';
 import type { FrameLinkHost } from './frame-view-projection';
-import { type BoardTextDocument, type Alignment } from '@sue/board-common';
+import { type BoardTextDocument, type Alignment } from '@w-sue/board-common';
 import {
   useRichTextLinks,
   type RichTextLinkOptions,
   TextPreview,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 
 export const FrameRichTextPreviewContext = createContext(false);
 export const FrameRichTextLinkContext = createContext<

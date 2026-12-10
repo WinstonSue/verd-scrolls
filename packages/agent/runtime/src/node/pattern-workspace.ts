@@ -2,14 +2,14 @@ import { stageBuiltinWorkspace } from './builtin-workspace';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recommendationWorkspaceUrl } from '@sue/verd-board-agent-patterns/recommendations';
-import { validateNativeWorkspace } from '@sue/verd-board-workspace';
+import { recommendationWorkspaceUrl } from '@w-sue/verd-board-agent-patterns/recommendations';
+import { validateNativeWorkspace } from '@w-sue/verd-board-workspace';
 import {
   withWorkspaceLock,
   readNativeSnapshotUnlocked,
 } from './workspace-lock';
-import { assertWorkspaceEditAccessUnlocked } from '@sue/verd-board-file-workspace';
-import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import { assertWorkspaceEditAccessUnlocked } from '@w-sue/verd-board-file-workspace';
+import type { WorkspaceEditCredential } from '@w-sue/verd-board-workspace';
 
 /** Existing Desktop copies win. Explicit CLI destinations never get overwritten. */
 export async function initializePatternWorkspace(

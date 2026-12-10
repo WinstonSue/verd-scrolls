@@ -1,21 +1,21 @@
-import { applyCellOperations } from '@sue/board-core';
-import { createActionRegistry } from '@sue/board-common';
+import { applyCellOperations } from '@w-sue/board-core';
+import { createActionRegistry } from '@w-sue/board-common';
 import {
   canonicalFrameProjection,
   type FrameActionContext,
-} from '@sue/board-react';
-import { createUmlUIPlugin } from '@sue/board-react-uml';
+} from '@w-sue/board-react';
+import { createUmlUIPlugin } from '@w-sue/board-react-uml';
 import {
   addUmlCell,
   createUmlClassCell,
   createUmlClassFrameSnapshot,
   createUmlSequenceFrameSnapshot,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestCellRegistry } from '../../../../../../tests/fixtures/plugins/registry';
-import { UmlPalette, UmlProperties } from '@sue/board-react-uml';
+import { UmlPalette, UmlProperties } from '@w-sue/board-react-uml';
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;

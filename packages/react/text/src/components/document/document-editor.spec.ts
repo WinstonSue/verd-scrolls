@@ -2,7 +2,7 @@ import { markdownPasteTransaction } from './document-markdown-paste';
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '@tiptap/react';
-import { createBlockText, type ActionResult } from '@sue/board-common';
+import { createBlockText, type ActionResult } from '@w-sue/board-common';
 import {
   contentExtensions,
   createDocumentExtensions,

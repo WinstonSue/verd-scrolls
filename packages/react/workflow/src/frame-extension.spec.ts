@@ -7,13 +7,13 @@ import {
   ThemeColorMode,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
-import { resolveFrameCellAppearance } from '@sue/board-react';
+} from '@w-sue/board-core';
+import { resolveFrameCellAppearance } from '@w-sue/board-react';
 import {
   createWorkflowPlugin,
   createWorkflowStartCell,
   createWorkflowTaskCell,
-} from '@sue/board-workflow';
+} from '@w-sue/board-workflow';
 import { expect, it } from 'vitest';
 import { createWorkflowFrameExtensions } from './frame-extension';
 

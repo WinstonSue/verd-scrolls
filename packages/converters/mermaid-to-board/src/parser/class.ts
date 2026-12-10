@@ -19,7 +19,7 @@ import type {
   ClassRelation,
   NamespaceNode,
 } from 'mermaid/dist/diagrams/class/classTypes.js';
-import { StrokeStyle } from '@sue/board-common';
+import { StrokeStyle } from '@w-sue/board-common';
 import { parseAuthoredStyle } from '../authored-style';
 
 // Taken from mermaidParser.relationType

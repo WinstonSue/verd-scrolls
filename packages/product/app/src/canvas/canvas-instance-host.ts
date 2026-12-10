@@ -1,9 +1,9 @@
-import { isFrameReferenceCell, type FrameSnapshot } from '@sue/board-core';
+import { isFrameReferenceCell, type FrameSnapshot } from '@w-sue/board-core';
 import {
   isRegularCanvas,
   type WorkspaceSession,
-} from '@sue/verd-board-workspace';
-import type { FrameInstanceHost } from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-workspace';
+import type { FrameInstanceHost } from '@w-sue/verd-board-ui';
 import {
   refOccurrenceId,
   rootOccurrenceId,

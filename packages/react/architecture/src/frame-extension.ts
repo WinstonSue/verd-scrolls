@@ -3,7 +3,7 @@ import {
   layoutArchitectureCells,
   layoutArchitectureEdges,
   type ArchitectureLayerData,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   isNodeCell,
   compositeThemeFill,
@@ -11,14 +11,14 @@ import {
   translateCellSelection,
   type CellRegistry,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   frameThemeAppearance,
   resolveFrameAppearance,
   type FrameRenderContext,
   type FrameRenderExtension,
   type FrameThemeAppearanceContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { createElement } from 'react';
 
 const seriesCache = new WeakMap<CellStore, Map<string, Map<string, number>>>();
@@ -48,7 +48,7 @@ const architectureThemeAppearance = (context: FrameThemeAppearanceContext) => {
   const indices = architectureSeries(store, frameId);
   const ordinal = indices.get(cell.id);
   const family =
-    `series-${((ordinal ?? 0) % 6) + 1}` as import('@sue/board-core').BoardStyleColor;
+    `series-${((ordinal ?? 0) % 6) + 1}` as import('@w-sue/board-core').BoardStyleColor;
   let background: string | undefined;
   if (cell.kind === 'architecture-module') {
     const layer = architectureLayerIds(store, frameId)

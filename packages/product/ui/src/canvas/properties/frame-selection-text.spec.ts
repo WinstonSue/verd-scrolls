@@ -1,4 +1,4 @@
-import { Alignment, createInlineText } from '@sue/board-common';
+import { Alignment, createInlineText } from '@w-sue/board-common';
 import {
   applyCellOperations,
   createCellRuntime,
@@ -6,7 +6,7 @@ import {
   createFrameCell,
   groupCells,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../../../tests/fixtures/plugins/registry';
 import {

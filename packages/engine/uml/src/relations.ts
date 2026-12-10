@@ -6,7 +6,7 @@ import {
   type Cell,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 export type UmlClassifier = 'class' | 'interface' | 'abstract' | 'enum';
 export interface UmlClassData {
@@ -263,7 +263,7 @@ export function planUmlPaste(request: {
 }):
   | {
       idMap: ReadonlyMap<string, string>;
-      operations: import('@sue/board-core').CellOperation[];
+      operations: import('@w-sue/board-core').CellOperation[];
       selection: { focus: string[]; ids: string[] };
     }
   | undefined {
@@ -314,7 +314,7 @@ export function planUmlPaste(request: {
     } else mapping.set(cell.id, request.allocateId(cell.id));
   }
   const remap = (id: string) => mapping.get(id) ?? id;
-  const operations: import('@sue/board-core').CellOperation[] = [];
+  const operations: import('@w-sue/board-core').CellOperation[] = [];
   for (const original of incoming) {
     if (isUmlRoot(original) || reused.has(original.id)) continue;
     let cell = structuredClone(original);

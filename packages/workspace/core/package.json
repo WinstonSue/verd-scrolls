@@ -1,5 +1,5 @@
 {
-  "name": "@sue/verd-board-workspace",
+  "name": "@w-sue/verd-board-workspace",
   "version": "0.2.3",
   "private": false,
   "main": "./dist/index.cjs",
@@ -10,16 +10,16 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-architecture": "workspace:*",
-    "@sue/board-common": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-draw": "workspace:*",
-    "@sue/board-layouts": "workspace:*",
-    "@sue/board-mind": "workspace:*",
-    "@sue/board-react-text": "workspace:*",
-    "@sue/board-uml": "workspace:*",
-    "@sue/board-workflow": "workspace:*",
-    "@sue/verd-board-agent-patterns": "workspace:*",
+    "@w-sue/board-architecture": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-draw": "workspace:*",
+    "@w-sue/board-layouts": "workspace:*",
+    "@w-sue/board-mind": "workspace:*",
+    "@w-sue/board-react-text": "workspace:*",
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
+    "@w-sue/verd-board-agent-patterns": "workspace:*",
     "buffer": "^6.0.3",
     "isomorphic-git": "^1.44.11",
     "yaml": "2.9.1"
@@ -56,12 +56,12 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/workspace/core"
   }
 }

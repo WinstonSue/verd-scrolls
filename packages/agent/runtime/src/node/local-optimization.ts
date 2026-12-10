@@ -3,7 +3,7 @@ import {
   isBoardTextDocument,
   type BoardTextDocument,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   applyCellOperations,
   collectLayoutPlacementBlocks,
@@ -20,11 +20,11 @@ import {
   type CellLayoutPosition,
   type CellOperation,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createDocumentSchema,
   reconcileTextComments,
-} from '@sue/board-react-text/schema';
+} from '@w-sue/board-react-text/schema';
 import {
   createWorkspaceCellRegistry,
   isWorkspaceContentPath,
@@ -33,7 +33,7 @@ import {
   workspaceFileId,
   type LocalOptimizationTarget,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type { NativeSnapshot } from './workspace-lock';
 
 const validId = (value: unknown): value is string =>

@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-react-draw",
+  "name": "@w-sue/board-react-draw",
   "version": "0.2.3",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -17,10 +17,10 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-react": "workspace:*",
-    "@sue/board-draw": "workspace:*",
-    "@sue/board-common": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-react": "workspace:*",
+    "@w-sue/board-draw": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
     "lucide-react": "1.47.0"
   },
   "peerDependencies": {
@@ -63,12 +63,12 @@
       },
       "./style.css": "./dist/style.css"
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/react/draw"
   }
 }

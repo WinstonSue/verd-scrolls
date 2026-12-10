@@ -2,7 +2,7 @@ import {
   WorkspaceButton,
   WorkspaceInput,
   VmDialog,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { FileText, Search } from 'lucide-react';
 import type { SearchHit, WorkspaceSearchScope } from './search';

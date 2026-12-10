@@ -3,27 +3,27 @@ import { flushSync } from 'react-dom';
 import {
   frameSnapshotToImage,
   type FrameDocumentReferences,
-} from '@sue/board-react';
-import { DocumentPreview } from '@sue/board-react-text';
-import { FrameCanvasPreview, createFramePluginSet } from '@sue/board-react';
-import { createDrawUIPlugin } from '@sue/board-react-draw';
-import { createMindUIPlugin } from '@sue/board-react-mind';
-import { createWorkflowUIPlugin } from '@sue/board-react-workflow';
-import { createArchitectureUIPlugin } from '@sue/board-react-architecture';
-import { createUmlUIPlugin } from '@sue/board-react-uml';
+} from '@w-sue/board-react';
+import { DocumentPreview } from '@w-sue/board-react-text';
+import { FrameCanvasPreview, createFramePluginSet } from '@w-sue/board-react';
+import { createDrawUIPlugin } from '@w-sue/board-react-draw';
+import { createMindUIPlugin } from '@w-sue/board-react-mind';
+import { createWorkflowUIPlugin } from '@w-sue/board-react-workflow';
+import { createArchitectureUIPlugin } from '@w-sue/board-react-architecture';
+import { createUmlUIPlugin } from '@w-sue/board-react-uml';
 import {
   assembleWorkspaceStore,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
-import { isNodeCell } from '@sue/board-core';
+} from '@w-sue/verd-board-workspace';
+import { isNodeCell } from '@w-sue/board-core';
 import { collectTextOverflowWarnings } from './preview-diagnostics';
-import '@sue/board-react/style.css';
-import '@sue/board-react-text/style.css';
-import '@sue/board-react-draw/style.css';
-import '@sue/board-react-mind/style.css';
-import '@sue/board-react-workflow/style.css';
-import '@sue/board-react-architecture/style.css';
-import '@sue/board-react-uml/style.css';
+import '@w-sue/board-react/style.css';
+import '@w-sue/board-react-text/style.css';
+import '@w-sue/board-react-draw/style.css';
+import '@w-sue/board-react-mind/style.css';
+import '@w-sue/board-react-workflow/style.css';
+import '@w-sue/board-react-architecture/style.css';
+import '@w-sue/board-react-uml/style.css';
 
 declare global {
   interface Window {
@@ -79,8 +79,8 @@ window.renderAgentPreview = async (files, fileId, format) => {
         blockId = decodeURIComponent(encodedBlock ?? '');
       const token = id + '#' + blockId;
       const source = documents.get(id);
-      let block: import('@sue/board-common').BoardTextNode | undefined;
-      const find = (node: import('@sue/board-common').BoardTextNode) => {
+      let block: import('@w-sue/board-common').BoardTextNode | undefined;
+      const find = (node: import('@w-sue/board-common').BoardTextNode) => {
         if (node.attrs?.['blockId'] === blockId) block = node;
         else node.content?.forEach(find);
       };

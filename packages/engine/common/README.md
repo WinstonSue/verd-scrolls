@@ -1,4 +1,4 @@
-# @sue/board-common
+# @w-sue/board-common
 
 ## 接入
 
@@ -7,14 +7,14 @@ BoardTextDocument 与纯文本工具。新增结构校验、纯文本派生与�
 在项目 `.npmrc` 配置两个 scope：
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
-两个仓库都需要获得访问授权。令牌放在用户级 `.npmrc` 或 CI secret，通过仓库管理员获取；不要提交令牌。`@ylib/tabs` 是产品包的传递依赖，只有 `@sue` 配置不足以安装完整产品。
+Verd 包从 npm 官方 registry 安装。完整产品包含私有 `@ylib/tabs` 传递依赖，需向仓库管理员获取读取权限，将令牌保存在用户级 `.npmrc` 或 CI secret。
 
 ```bash
-pnpm add @sue/board-common@0.1.0
+pnpm add @w-sue/board-common@0.1.0
 ```
 
 React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundler 模块解析。ESM、CJS 与声明从 `dist` 加载，不导入 `src` 或未声明的深层路径。仓库开发的 Node/pnpm 要求不等同于浏览器运行时要求。
@@ -22,18 +22,18 @@ React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundl
 <!-- consumer-example -->
 
 ```ts
-import { createInlineText, deriveBoardTextPlainText } from '@sue/board-common';
+import { createInlineText, deriveBoardTextPlainText } from '@w-sue/board-common';
 const text = createInlineText('Hello');
 console.log(deriveBoardTextPlainText(text.content));
 ```
 
-画布容器必须有明确高度。独立文本/画布加载 `@sue/board-react-text/style.css`；`VerdFrame`/`WorkspaceApp` 加载 `@sue/verd-board-ui/style.css`（已包含文本样式）。
+画布容器必须有明确高度。独立文本/画布加载 `@w-sue/board-react-text/style.css`；`VerdFrame`/`WorkspaceApp` 加载 `@w-sue/verd-board-ui/style.css`（已包含文本样式）。
 
 `BoardTextController` 仅新增可选的 `getActiveAlign`；已有实现保持兼容。其他纯文本与格式工具均为新增导出。
 
 ## API 与使用细节
 
-Pure shared text, Action and workspace-link contracts. This package has no runtime dependency on React or `@sue/board-core`.
+Pure shared text, Action and workspace-link contracts. This package has no runtime dependency on React or `@w-sue/board-core`.
 
 ## Actions 与稳定链接
 

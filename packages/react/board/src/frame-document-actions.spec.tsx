@@ -5,8 +5,8 @@ import {
   createFrameCell,
   type CellTransaction,
   type FrameSnapshot,
-} from '@sue/board-core';
-import { createInlineText } from '@sue/board-common';
+} from '@w-sue/board-core';
+import { createInlineText } from '@w-sue/board-common';
 import { act, createRef, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';

@@ -10,20 +10,20 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/verd-board-app": "workspace:*",
-    "@sue/verd-board-ui": "workspace:*",
-    "@sue/board-architecture": "workspace:*",
-    "@sue/board-mind": "workspace:*",
-    "@sue/board-react": "workspace:*",
-    "@sue/board-react-architecture": "workspace:*",
-    "@sue/board-react-mind": "workspace:*",
-    "@sue/board-react-workflow": "workspace:*",
-    "@sue/board-workflow": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/verd-board-app": "workspace:*",
+    "@w-sue/verd-board-ui": "workspace:*",
+    "@w-sue/board-architecture": "workspace:*",
+    "@w-sue/board-mind": "workspace:*",
+    "@w-sue/board-react": "workspace:*",
+    "@w-sue/board-react-architecture": "workspace:*",
+    "@w-sue/board-react-mind": "workspace:*",
+    "@w-sue/board-react-workflow": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "@sue/board-uml": "workspace:*",
-    "@sue/board-react-uml": "workspace:*"
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-react-uml": "workspace:*"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.0",

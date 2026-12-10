@@ -16,7 +16,7 @@ import type {
   ActionResult,
   ActionState,
   BoundAction,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { ActionHelp, CommandPalette, type ActionPanelFocus } from './panels';
 import { matchesActionShortcut, resolveActionShortcut } from './shortcuts';
 

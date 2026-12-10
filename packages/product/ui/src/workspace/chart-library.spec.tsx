@@ -1,4 +1,4 @@
-import { createActionRegistry } from '@sue/board-common';
+import { createActionRegistry } from '@w-sue/board-common';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';

@@ -1,11 +1,11 @@
-import { materializeArchitecturePositions } from '@sue/board-architecture';
-import type { CellRegistry, FrameSnapshot } from '@sue/board-core';
+import { materializeArchitecturePositions } from '@w-sue/board-architecture';
+import type { CellRegistry, FrameSnapshot } from '@w-sue/board-core';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameRenderExtension,
-} from '@sue/board-react';
-import { materializeWorkflowPositions } from '@sue/board-workflow';
+} from '@w-sue/board-react';
+import { materializeWorkflowPositions } from '@w-sue/board-workflow';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { useWorkspaceNativeDialog } from '../../shared/components/workspace-dialog-focus';
@@ -53,10 +53,10 @@ export function FrameImportDialog({
         const snapshot =
           format === 'markdown'
             ? (
-                await import('@sue/board-markdown-to-board')
+                await import('@w-sue/board-markdown-to-board')
               ).parseMarkdownToFrameSnapshot(text)
             : await (
-                await import('@sue/board-mermaid-to-board')
+                await import('@w-sue/board-mermaid-to-board')
               ).parseMermaidToFrameSnapshot(text, {
                 scene:
                   scene === 'workflow' ||

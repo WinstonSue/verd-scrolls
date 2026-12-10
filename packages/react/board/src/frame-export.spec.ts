@@ -1,4 +1,4 @@
-import { createFrameCell, createCellStore } from '@sue/board-core';
+import { createFrameCell, createCellStore } from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { cloneFrameImageSvg, frameSnapshotToImage } from './frame-export';
 const svg = (contents: string) => {

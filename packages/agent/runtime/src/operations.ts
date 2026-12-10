@@ -8,11 +8,11 @@ import {
   withCommentAnchor,
   type CommentAnchor,
   type CommentThread,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   reconcileTextComments,
   resolveTextCommentAnchor,
-} from '@sue/board-react-text/schema';
+} from '@w-sue/board-react-text/schema';
 import {
   applyCellOperations,
   createFrameCell,
@@ -27,13 +27,13 @@ import {
   type NodeCell,
   type FrameCell,
   type EdgeCell,
-} from '@sue/board-core';
-import * as draw from '@sue/board-draw';
-import * as mind from '@sue/board-mind';
-import * as workflow from '@sue/board-workflow';
-import * as architecture from '@sue/board-architecture';
-import * as uml from '@sue/board-uml';
-import { parseMarkdownToTextDocument } from '@sue/board-markdown-to-text';
+} from '@w-sue/board-core';
+import * as draw from '@w-sue/board-draw';
+import * as mind from '@w-sue/board-mind';
+import * as workflow from '@w-sue/board-workflow';
+import * as architecture from '@w-sue/board-architecture';
+import * as uml from '@w-sue/board-uml';
+import { parseMarkdownToTextDocument } from '@w-sue/board-markdown-to-text';
 import {
   createDocumentFile,
   createWorkspaceCellRegistry,
@@ -42,7 +42,7 @@ import {
   workspaceFileClosure,
   workspaceFileId,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type { AuthoringEntry, AuthoringOperation } from './types';
 
 const registry = () => createWorkspaceCellRegistry();

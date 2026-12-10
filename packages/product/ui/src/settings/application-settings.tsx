@@ -2,15 +2,15 @@ import { SettingsSection } from '../shared/components/settings-layout';
 import { SettingsDraftInput } from '../shared/settings-draft';
 import { settingsDesignComponents } from './settings-design-editors';
 import { WorkspaceButton } from '../shared/workspace-design';
-import { validMindMaxWidth } from '@sue/board-mind';
-import { ConfigPanel, defineSettings } from '@sue/board-react';
+import { validMindMaxWidth } from '@w-sue/board-mind';
+import { ConfigPanel, defineSettings } from '@w-sue/board-react';
 import { useId } from 'react';
 import { useI18n } from '../i18n';
 import {
   useMindMaxWidth,
   setMindMaxWidth,
 } from '../shared/preferences/mind-preferences';
-import { DEFAULT_MIND_MAX_WIDTH } from '@sue/board-mind';
+import { DEFAULT_MIND_MAX_WIDTH } from '@w-sue/board-mind';
 import {
   useAppearancePreference,
   setAppearancePreference,
@@ -30,7 +30,7 @@ type ApplicationValues = {
   zoomSensitivity: number;
   dragPanSpeed: number;
   smartGuides: boolean;
-  linkActivation: import('@sue/board-react-text').RichTextLinkActivation;
+  linkActivation: import('@w-sue/board-react-text').RichTextLinkActivation;
 };
 export function useApplicationSettingsModel() {
   const id = useId();

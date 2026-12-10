@@ -138,7 +138,7 @@ test('package connectors keep canonical routes, show bridges and highlight relat
     });
     await connector.dispatchEvent('pointerout');
     const focusNode = canvas
-      .locator('[data-cell-id="demo:packages/module/@sue/board-mind"]')
+      .locator('[data-cell-id="demo:packages/module/@w-sue/board-mind"]')
       .first();
     const box = (await focusNode.boundingBox())!;
     await canvas.dispatchEvent('wheel', {
@@ -174,7 +174,7 @@ test('package connectors keep canonical routes, show bridges and highlight relat
     await focusNode.click();
     await connector.dispatchEvent('pointerover');
     const selectedOutline = canvas
-      .locator('[data-node-highlight="demo:packages/module/@sue/board-mind"]')
+      .locator('[data-node-highlight="demo:packages/module/@w-sue/board-mind"]')
       .first();
     await expect(selectedOutline).toHaveAttribute('stroke-width', '2.5');
     await expect(selectedOutline).not.toHaveAttribute(

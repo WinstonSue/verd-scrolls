@@ -1,5 +1,5 @@
-import { createInlineText, formatBoardText } from '@sue/board-common';
-import type { NodeAppearance, EdgeAppearance } from '@sue/board-core';
+import { createInlineText, formatBoardText } from '@w-sue/board-common';
+import type { NodeAppearance, EdgeAppearance } from '@w-sue/board-core';
 import type { AuthoredStyle } from './interfaces';
 
 export const parseAuthoredStyle = (

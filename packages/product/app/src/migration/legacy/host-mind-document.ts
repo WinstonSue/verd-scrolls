@@ -1,10 +1,10 @@
-import type { BoardTheme, Viewport } from '@sue/board-core';
+import type { BoardTheme, Viewport } from '@w-sue/board-core';
 
 export const MIND_DOCUMENT_VERSION = 1 as const;
 
 /**
  * @deprecated Host-owned tree kept for the legacy `main_mind_content` store.
- * The standard document is `MindDocument` from `@sue/board-mind`.
+ * The standard document is `MindDocument` from `@w-sue/board-mind`.
  */
 export interface LegacyMindHostNode {
   id: string;
@@ -12,7 +12,7 @@ export interface LegacyMindHostNode {
   children: LegacyMindHostNode[];
 }
 
-/** @deprecated Legacy host tree. The standard document lives in `@sue/board-mind`. */
+/** @deprecated Legacy host tree. The standard document lives in `@w-sue/board-mind`. */
 export interface LegacyMindHostDocument {
   version: typeof MIND_DOCUMENT_VERSION;
   roots: LegacyMindHostNode[];
@@ -20,7 +20,7 @@ export interface LegacyMindHostDocument {
   theme?: BoardTheme;
 }
 
-/** @deprecated Import `MindDocument` from `@sue/board-mind`. */
+/** @deprecated Import `MindDocument` from `@w-sue/board-mind`. */
 export type MindDocument = LegacyMindHostDocument;
 
 const isHostNode = (value: unknown): value is LegacyMindHostNode => {

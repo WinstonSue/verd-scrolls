@@ -1,11 +1,11 @@
-import { createActionRegistry, type ActionResult } from '@sue/board-common';
+import { createActionRegistry, type ActionResult } from '@w-sue/board-common';
 import {
   createCellStore,
   createFrameCell,
   createFrameReferenceCell,
   createDocumentReferenceCell,
-} from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+} from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';

@@ -25,13 +25,13 @@ import { framePaintOrder } from './frame-paint-order';
 import { FrameMenu } from './frame-menu';
 import { FrameVirtualLayer } from './frame-virtual-layer';
 import { useFrameCursor } from './frame-control-cursor';
-import { shouldActivateRichTextLink } from '@sue/board-react-text';
+import { shouldActivateRichTextLink } from '@w-sue/board-react-text';
 import {
   resolveBoardTheme,
   readableThemeText,
   type BoardAppearance,
   type ResolvedBoardTheme,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   resolveFrameCellAppearance,
   type FrameThemeAppearanceContext,
@@ -70,7 +70,7 @@ import {
   type ActionInvocation,
   type BoundAction,
   type BoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   alignCells,
   applyCellOperations,
@@ -169,13 +169,13 @@ import {
   type Point,
   type RectangleClient,
   type ResizeHandle,
-} from '@sue/board-core';
-import { measureBoardText } from '@sue/board-react-text';
+} from '@w-sue/board-core';
+import { measureBoardText } from '@w-sue/board-react-text';
 import {
   ActionScope,
   resolveActionShortcut,
   type ActionSource,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import {
   createFrameActions,
   frameIntentActionResult,
@@ -357,7 +357,7 @@ export interface FrameRenderExtension {
   renderShapeCacheKey?: (context: FrameRenderContext) => readonly unknown[];
   textBounds?: (
     context: FrameRenderContext,
-  ) => import('@sue/board-core').RectangleClient;
+  ) => import('@w-sue/board-core').RectangleClient;
   presentation?: (context: FrameRenderContext) => FramePresentation | undefined;
   /** Optional highlight filter bounds for custom-rendered edges whose geometry extends beyond route points. */
   highlightBounds?: (
@@ -494,9 +494,9 @@ export interface FrameCanvasController {
   getGeometryDiagnostics(): readonly GeometryDiagnostic[];
   applyGeometryLayout(
     selection: CellSelection,
-    style: import('@sue/board-core').CellLayoutStyle,
+    style: import('@w-sue/board-core').CellLayoutStyle,
   ): Promise<FrameIntentResult>;
-  setAutoLayoutStyle(style: import('@sue/board-core').CellLayoutStyle): void;
+  setAutoLayoutStyle(style: import('@w-sue/board-core').CellLayoutStyle): void;
   executeAction(
     id: string,
     args?: unknown,
@@ -552,7 +552,7 @@ export interface FrameDocumentReferenceProps {
   referenceInteraction?: 'direct' | 'details';
   onOpenDetails?(open: () => void): void;
   kind: 'document-frame' | 'document-reference';
-  annotation?: import('@sue/board-common').BoardTextDocument;
+  annotation?: import('@w-sue/board-common').BoardTextDocument;
   ownerFrameId: string;
   cellId: string;
   readonly: boolean;
@@ -625,7 +625,7 @@ interface FrameCanvasCommon {
   onExitInstance?: () => void;
   embedShell?: {
     refId: string;
-    geometry: import('@sue/board-core').NodeGeometry;
+    geometry: import('@w-sue/board-core').NodeGeometry;
     offsets: ReadonlyMap<string, Point>;
     onContentOffset(rootId: string, offset: Point): void;
   };
@@ -783,7 +783,7 @@ interface ConnectionDraft {
   dragged?: boolean;
 }
 
-const defaultCamera = (): import('@sue/board-core').Viewport => ({
+const defaultCamera = (): import('@w-sue/board-core').Viewport => ({
   zoom: 1,
   origination: [0, 0],
 });
@@ -849,7 +849,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
   const autoCalculationRef = useRef(autoCalculation);
   autoCalculationRef.current = autoCalculation;
   const autoLayoutStyleRef = useRef<
-    import('@sue/board-core').CellLayoutStyle | null
+    import('@w-sue/board-core').CellLayoutStyle | null
   >(null);
   useEffect(() => {
     const config = autoCalculationRef.current;
@@ -1110,7 +1110,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
   );
   const refreshSelectionWorldBoundsRef = useRef(() => {});
   const paintCameraRef = useRef<
-    (camera: import('@sue/board-core').Viewport) => void
+    (camera: import('@w-sue/board-core').Viewport) => void
   >(() => {});
   const publishViewStateRef = useRef(() => {});
   const viewStatePublishQueued = useRef(false);
@@ -1607,7 +1607,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       .reverse()
       .find((id) => isFrameCell(runtime.store.cells[id])) ?? frameId;
   const selectInserted = async (
-    operations: import('@sue/board-core').CellOperation[],
+    operations: import('@w-sue/board-core').CellOperation[],
     result: FrameIntentResult,
   ) => {
     if (result.status !== 'accepted') return result;
@@ -2417,8 +2417,11 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       const bounds = frameSelectionWorldBounds({
         allowUnmounted:
           isFrameCell(runtime.store.cells[frameId]) &&
-          (runtime.store.cells[frameId] as import('@sue/board-core').FrameCell)
-            .children.length >= 1000 &&
+          (
+            runtime.store.cells[
+              frameId
+            ] as import('@w-sue/board-core').FrameCell
+          ).children.length >= 1000 &&
           !props.extensions?.some(
             (extension) =>
               extension.visible &&
@@ -2765,7 +2768,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     return controller;
   });
   const view = (
-    runtime.store.cells[frameId] as import('@sue/board-core').FrameCell
+    runtime.store.cells[frameId] as import('@w-sue/board-core').FrameCell
   )?.view;
   const resolvedTheme = useMemo(
     () => resolveBoardTheme(view?.theme, props.appearance),
@@ -2777,7 +2780,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
   );
   const themeForFrame = useMemo(() => {
     const themes = new WeakMap<object, ResolvedBoardTheme>();
-    return (frame: import('@sue/board-core').FrameCell) => {
+    return (frame: import('@w-sue/board-core').FrameCell) => {
       let theme = themes.get(frame);
       if (!theme)
         themes.set(
@@ -2787,7 +2790,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       return theme;
     };
   }, [props.appearance]);
-  type Camera = import('@sue/board-core').Viewport;
+  type Camera = import('@w-sue/board-core').Viewport;
   const cameraRef = useRef<Camera>(defaultCamera());
   const paintedCameraRef = useRef<Camera>(defaultCamera());
   const cameraStore = useMemo(
@@ -2997,7 +3000,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     const bounds = frameSelectionWorldBounds({
       allowUnmounted:
         isFrameCell(runtime.store.cells[frameId]) &&
-        (runtime.store.cells[frameId] as import('@sue/board-core').FrameCell)
+        (runtime.store.cells[frameId] as import('@w-sue/board-core').FrameCell)
           .children.length >= 1000 &&
         !props.extensions?.some(
           (extension) =>
@@ -3108,7 +3111,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
     const bounds = frameSelectionWorldBounds({
       allowUnmounted:
         isFrameCell(runtime.store.cells[frameId]) &&
-        (runtime.store.cells[frameId] as import('@sue/board-core').FrameCell)
+        (runtime.store.cells[frameId] as import('@w-sue/board-core').FrameCell)
           .children.length >= 1000 &&
         !props.extensions?.some(
           (extension) =>
@@ -3256,8 +3259,11 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       bounds: frameSelectionWorldBounds({
         allowUnmounted:
           isFrameCell(runtime.store.cells[frameId]) &&
-          (runtime.store.cells[frameId] as import('@sue/board-core').FrameCell)
-            .children.length >= 1000 &&
+          (
+            runtime.store.cells[
+              frameId
+            ] as import('@w-sue/board-core').FrameCell
+          ).children.length >= 1000 &&
           !props.extensions?.some(
             (extension) =>
               extension.visible &&
@@ -4283,7 +4289,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         const util = runtime.registry.get(cell.kind);
         const hit =
           util && 'hitTest' in util
-            ? (util as import('@sue/board-core').NodeUtil).hitTest(
+            ? (util as import('@w-sue/board-core').NodeUtil).hitTest(
                 runtime.store,
                 cell,
                 point,
@@ -5794,7 +5800,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         const canMove =
           frameCellUI(props.extensions, cell.kind).pointerMove === true ||
           (util && 'capabilities' in util
-            ? (util as import('@sue/board-core').BaseCellUtil).capabilities(
+            ? (util as import('@w-sue/board-core').BaseCellUtil).capabilities(
                 store,
                 cell,
                 embedded ? 'embedded' : 'root',
@@ -5965,7 +5971,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
         const allowed =
           capabilities && 'capabilities' in capabilities
             ? (
-                capabilities as import('@sue/board-core').BaseCellUtil
+                capabilities as import('@w-sue/board-core').BaseCellUtil
               ).capabilities(
                 store,
                 cell,
@@ -9588,7 +9594,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                               preview.y + preview.height / 2,
                             ];
                         const base =
-                          util as import('@sue/board-core').BaseCellUtil;
+                          util as import('@w-sue/board-core').BaseCellUtil;
                         const authoredPreview =
                           drag.mode === 'rotate'
                             ? { ...cell.geometry, rotation: preview.rotation }
@@ -9893,9 +9899,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
                       text.id = previous.id;
                       text.align = previous.align;
                       const findText = (
-                        node: import('@sue/board-common').BoardTextNode,
+                        node: import('@w-sue/board-common').BoardTextNode,
                       ):
-                        | import('@sue/board-common').BoardTextNode
+                        | import('@w-sue/board-common').BoardTextNode
                         | undefined =>
                         node.type === 'text'
                           ? node

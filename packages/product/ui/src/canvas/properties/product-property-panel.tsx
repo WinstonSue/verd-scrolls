@@ -1,7 +1,7 @@
 import {
   FramePropertyPanel,
   FrameSettingsComponentsProvider,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import type { ComponentProps } from 'react';
 import {
   SettingsSelectEditor,

@@ -1,14 +1,14 @@
-import { withGitVersioning } from '@sue/verd-board-workspace';
-import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
-import { type GitWorkspaceData } from '@sue/verd-board-workspace';
+import { withGitVersioning } from '@w-sue/verd-board-workspace';
+import { isWorkspaceContentPath } from '@w-sue/verd-board-workspace';
+import { type GitWorkspaceData } from '@w-sue/verd-board-workspace';
 import { createBrowserGitEngine } from '../git/browser-git-engine';
 import {
   isFolderIdentityPath,
   readFolderIdentity,
-} from '@sue/verd-board-workspace';
-import { isFrameFileV2 } from '@sue/verd-board-workspace';
-import { isDocumentFileV1 } from '@sue/verd-board-workspace';
-import { digestBytes } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { isFrameFileV2 } from '@w-sue/verd-board-workspace';
+import { isDocumentFileV1 } from '@w-sue/verd-board-workspace';
+import { digestBytes } from '@w-sue/verd-board-workspace';
 import {
   baseName,
   isProjectInternalPath,
@@ -39,7 +39,7 @@ import {
   type WorkspaceHost,
   type WorkspaceSessionState,
   type WorkspaceHostSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 const DB_NAME = 'verdboard-host';
 const DB_VERSION = 2;

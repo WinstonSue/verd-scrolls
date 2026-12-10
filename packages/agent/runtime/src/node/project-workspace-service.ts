@@ -8,7 +8,7 @@ import {
   normalizeWorkspacePath,
   type ServiceHostApi,
   type WorkspaceHost,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import {
   configuredProjectWorkspace,

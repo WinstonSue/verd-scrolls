@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
-import type { WorkspaceHost } from '@sue/verd-board-workspace';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
-import type { VersionScope, VersionStatus } from '@sue/verd-board-workspace';
+import type { WorkspaceHost } from '@w-sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
+import type { VersionScope, VersionStatus } from '@w-sue/verd-board-workspace';
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 for (const storage of ['memory', 'browser'])

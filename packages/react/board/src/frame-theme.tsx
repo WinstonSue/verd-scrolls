@@ -9,7 +9,7 @@ import {
   readableThemeText,
   resolveBoardTheme,
   type ResolvedBoardTheme,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 const legacyTheme = resolveBoardTheme();
 export const FrameThemeContext = createContext<ResolvedBoardTheme>(legacyTheme);

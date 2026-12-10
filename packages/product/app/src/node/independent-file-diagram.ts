@@ -6,7 +6,7 @@ import {
   isFrameFileV2,
   WORKSPACE_PACKAGE_MAX_JSON_BYTES,
   type DiagramKind,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 function rootDiagram(value: unknown): DiagramKind | undefined {
   if (isFrameFileV2(value)) return diagramKindOf(value);

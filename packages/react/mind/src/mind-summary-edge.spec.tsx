@@ -1,16 +1,16 @@
-import { createCellRuntime } from '@sue/board-core';
+import { createCellRuntime } from '@w-sue/board-core';
 import {
   addMindChild,
   createMindChildCell,
   createMindFrameSnapshot,
   createMindSummary,
   setMindSummaryRange,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   FrameCanvas,
   type FrameCanvasController,
   type FrameIntentResult,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';

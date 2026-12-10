@@ -5,7 +5,7 @@ import {
   createBlockText,
   type BoardTextDocument,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   DocumentPreview,
   type DocumentPreviewController,

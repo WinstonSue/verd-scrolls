@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   patterns,
   patternWorkspaceUrl,
-} from '@sue/verd-board-agent-patterns/agent';
+} from '@w-sue/verd-board-agent-patterns/agent';
 import {
   validateNativeWorkspace,
   isWorkspaceFile,
@@ -17,13 +17,13 @@ import {
   isWorkspaceContentPath,
   WORKSPACE_RULES,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
-import { createDocumentSchema } from '@sue/board-react-text/schema';
+} from '@w-sue/verd-board-workspace';
+import { createDocumentSchema } from '@w-sue/board-react-text/schema';
 import {
   parseMermaidToWorkflowFrame,
   parseMermaidToArchitectureFrame,
-} from '@sue/board-mermaid-to-board';
-import { frameFileFor } from '@sue/verd-board-workspace';
+} from '@w-sue/board-mermaid-to-board';
+import { frameFileFor } from '@w-sue/verd-board-workspace';
 import { digest, type NativeSnapshot } from './node/workspace-lock';
 import { parseOperations, authoringOperationSchema } from './schema';
 import { runOperations } from './operations';
@@ -68,7 +68,7 @@ export async function expandPatterns(
       for (const [oldId, newId] of remappedImport.idMap)
         sourceMap[`${operationIndex}:${oldId}`] = newId;
       const file = remappedImport
-        .files[0] as import('@sue/verd-board-workspace').FrameFileV2;
+        .files[0] as import('@w-sue/verd-board-workspace').FrameFileV2;
       if (op.title) file.frame.name = op.title;
       expanded.push({ type: 'file.import', file, path: op.path });
       continue;

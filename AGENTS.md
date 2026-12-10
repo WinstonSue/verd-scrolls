@@ -67,9 +67,9 @@
 
 ## 包落点与实现边界
 
-- 产品 UI：`packages/product/ui`（`@sue/verd-board-ui`）；源码按 canvas、documents、workspace、settings、shared、i18n 分目录，测试和功能样式随实现。公共 JS 聚合仅在根 `index.ts`，样式聚合在 `styles/index.scss`。
-- 共享工作区核心：`packages/workspace/core`（`@sue/verd-board-workspace`），维护文件模型、Host 契约、Session、条件提交、历史与通用 Git。
-- 产品应用：`packages/product/app`（`@sue/verd-board-app`），维护宿主、旧迁移和应用组合；根入口和 `/headless` 转导出共享核心。
+- 产品 UI：`packages/product/ui`（`@w-sue/verd-board-ui`）；源码按 canvas、documents、workspace、settings、shared、i18n 分目录，测试和功能样式随实现。公共 JS 聚合仅在根 `index.ts`，样式聚合在 `styles/index.scss`。
+- 共享工作区核心：`packages/workspace/core`（`@w-sue/verd-board-workspace`），维护文件模型、Host 契约、Session、条件提交、历史与通用 Git。
+- 产品应用：`packages/product/app`（`@w-sue/verd-board-app`），维护宿主、旧迁移和应用组合；根入口和 `/headless` 转导出共享核心。
 - 独立 Agent：`packages/agent/runtime` 与 `packages/agent/patterns`，保持现有 npm 包名；Agent/共享核心的生产依赖闭包不得包含产品 app/ui。
 - 根 `workspace/` 是系统介绍唯一来源；既有脚本生成内置资源，不维护 product/docs 包壳。
 - 引擎：`packages/engine`（common、core、layouts、draw、mind、text、workflow、architecture）；React：`packages/react`（board、text、mind、workflow、architecture）。

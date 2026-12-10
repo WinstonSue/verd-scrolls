@@ -2,7 +2,7 @@ import {
   isEdgeCell,
   type ArrangementBlock,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 export function flowRows(
   store: CellStore,
   blocks: ArrangementBlock[],

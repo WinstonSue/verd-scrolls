@@ -1,8 +1,8 @@
 import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FramePropertyNumber } from '@sue/board-react';
-import { FramePropertyPanel, FramePropertyGroup } from '@sue/board-react';
+import { FramePropertyNumber } from '@w-sue/board-react';
+import { FramePropertyPanel, FramePropertyGroup } from '@w-sue/board-react';
 import { I18nProvider } from '../../i18n';
 
 (

@@ -1,1 +1,1 @@
-export { createExternalFileHost } from '@sue/verd-board-app/node';
+export { createExternalFileHost } from '@w-sue/verd-board-app/node';

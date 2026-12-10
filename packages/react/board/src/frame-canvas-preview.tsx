@@ -1,4 +1,4 @@
-import { type FrameSnapshot, type BoardAppearance } from '@sue/board-core';
+import { type FrameSnapshot, type BoardAppearance } from '@w-sue/board-core';
 import {
   FrameCanvas,
   type FrameCanvasController,

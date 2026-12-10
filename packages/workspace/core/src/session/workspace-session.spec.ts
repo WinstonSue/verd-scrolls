@@ -2,7 +2,7 @@ import type {
   CellStore,
   FrameCell,
   FrameReferenceCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it, vi } from 'vitest';
 import { createDocumentFile } from '../documents/document-files';
 import { WORKSPACE_ROOT_ID, type FrameFileV2 } from '../frames/frame-files';

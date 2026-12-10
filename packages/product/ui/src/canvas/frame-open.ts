@@ -11,7 +11,7 @@ import {
   type CellRegistry,
   type CellStore,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createVerdFramePluginSet } from './frame-plugins';
 
 export const isFrameSnapshot = (value: unknown): value is FrameSnapshot => {

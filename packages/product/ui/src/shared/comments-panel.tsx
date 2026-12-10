@@ -6,7 +6,7 @@ import {
   type CommentKind,
   type CommentStatus,
   type CommentThread,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { WorkspaceButton } from './workspace-design';
 
 export type CommentLocation = 'attached' | 'partial' | 'stale' | 'detached';

@@ -4,7 +4,7 @@ import {
   resizeHandles,
   type NodeGeometry,
   type ResizeHandle,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { PointerEvent } from 'react';
 import { FrameInteractionStroke } from './frame-interaction-stroke';
 import { frameInteractiveColors, useFrameTheme } from './frame-theme';

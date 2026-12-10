@@ -1,14 +1,14 @@
-import { frameLaneScene, frameLanes, planLaneDrop } from '@sue/board-core';
-import { createInlineText } from '@sue/board-common';
+import { frameLaneScene, frameLanes, planLaneDrop } from '@w-sue/board-core';
+import { createInlineText } from '@w-sue/board-common';
 import {
   createDefaultShapeGeometryRegistry,
   frameScene,
-} from '@sue/board-core';
-import { createDrawPlugin, DrawKind } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { createDrawPlugin, DrawKind } from '@w-sue/board-draw';
 import {
   type FrameActionContext,
   type FrameUIPlugin,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { useState } from 'react';
 import { frameDrawExtensions } from './frame-draw-extension';
 import { createFrameDrawingTool } from './frame-drawing-tool';
@@ -247,7 +247,7 @@ export const createDrawUIPlugin = (): FrameUIPlugin => ({
     })),
 });
 
-function DrawToolbar(context: import('@sue/board-react').FramePluginContext) {
+function DrawToolbar(context: import('@w-sue/board-react').FramePluginContext) {
   const [shape, setShape] = useState('rectangle');
   const shapes = createDefaultShapeGeometryRegistry().kinds();
   return (

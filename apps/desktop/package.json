@@ -12,17 +12,17 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-react": "workspace:*",
-    "@sue/board-react-text": "workspace:*",
-    "@sue/board-react-workflow": "workspace:*",
-    "@sue/board-workflow": "workspace:*",
-    "@sue/verd-board-agent": "workspace:*",
-    "@sue/verd-board-app": "workspace:*",
-    "@sue/verd-board-ui": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-react": "workspace:*",
+    "@w-sue/board-react-text": "workspace:*",
+    "@w-sue/board-react-workflow": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
+    "@w-sue/verd-board-agent": "workspace:*",
+    "@w-sue/verd-board-app": "workspace:*",
+    "@w-sue/verd-board-ui": "workspace:*",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "@sue/board-markdown-to-text": "workspace:*"
+    "@w-sue/board-markdown-to-text": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.2.2",

@@ -10,7 +10,7 @@ import {
   parentOf,
   type Cell,
   type CellPlugin,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { flowRows } from './arrangement';
 import { defaultWorkflowPort, registerWorkflowCells } from './cell-utils';
 import { WorkflowKind } from './kinds';
@@ -73,7 +73,7 @@ export const createWorkflowPlugin = (): CellPlugin => ({
           );
           const selected = new Set(blocks.flatMap((block) => block.members));
           const roots = Object.values(context.store.cells).filter(
-            (cell): cell is import('@sue/board-core').NodeCell =>
+            (cell): cell is import('@w-sue/board-core').NodeCell =>
               isNodeCell(cell) &&
               cell.kind === 'workflow-start' &&
               (cell.data as { memberIds: string[] }).memberIds.some((id) =>
@@ -114,8 +114,8 @@ export const createWorkflowPlugin = (): CellPlugin => ({
               projectedCells[op.cell.id] = op.cell;
           const projectedStore = { ...context.store, cells: projectedCells };
           const pickPort = (
-            node: import('@sue/board-core').NodeCell,
-            other: import('@sue/board-core').NodeCell,
+            node: import('@w-sue/board-core').NodeCell,
+            other: import('@w-sue/board-core').NodeCell,
             end: 'source' | 'target',
             edgeId: string,
           ) => {
@@ -144,7 +144,7 @@ export const createWorkflowPlugin = (): CellPlugin => ({
               edgeId,
             );
           };
-          const portOps: import('@sue/board-core').CellOperation[] = [];
+          const portOps: import('@w-sue/board-core').CellOperation[] = [];
           for (const edge of edges) {
             if (
               edge.kind !== 'workflow-edge' ||

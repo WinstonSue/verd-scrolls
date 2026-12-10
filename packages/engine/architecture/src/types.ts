@@ -1,4 +1,4 @@
-import type { CellId } from '@sue/board-core';
+import type { CellId } from '@w-sue/board-core';
 export interface ArchitectureEdgeData {
   /** Missing in historical diagrams; never infer semantics from their line style. */
   relation?: 'dependency' | 'flow';

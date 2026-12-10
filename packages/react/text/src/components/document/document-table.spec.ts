@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from '@tiptap/react';
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import { createDocumentExtensions } from '../../constants/editor-config';
 import { createDocumentController } from './document-controller';

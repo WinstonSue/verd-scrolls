@@ -10,7 +10,7 @@ import {
   translateCellSelection,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import {
   createTestCellRegistry as createFixtureRegistry,

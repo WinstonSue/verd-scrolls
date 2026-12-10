@@ -3,7 +3,7 @@ import {
   createFrameCell,
   polylinePath,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createFreehandCell,
   createGeometryCell,
@@ -14,24 +14,24 @@ import {
   tableSelectionRange,
   vectorLineMidpoints,
   vectorLinePath,
-} from '@sue/board-draw';
-import type { FrameRenderContext } from '@sue/board-react';
+} from '@w-sue/board-draw';
+import type { FrameRenderContext } from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { frameDrawExtensions } from '@sue/board-react-draw';
-import { FrameTable } from '@sue/board-react-draw';
-import { FrameVectorLine } from '@sue/board-react-draw';
+import { frameDrawExtensions } from '@w-sue/board-react-draw';
+import { FrameTable } from '@w-sue/board-react-draw';
+import { FrameVectorLine } from '@w-sue/board-react-draw';
 
-vi.mock('@sue/board-core', async (original) => {
-  const actual = await original<typeof import('@sue/board-core')>();
+vi.mock('@w-sue/board-core', async (original) => {
+  const actual = await original<typeof import('@w-sue/board-core')>();
   return {
     ...actual,
     polylinePath: vi.fn(actual.polylinePath),
   };
 });
-vi.mock('@sue/board-draw', async (original) => {
-  const actual = await original<typeof import('@sue/board-draw')>();
+vi.mock('@w-sue/board-draw', async (original) => {
+  const actual = await original<typeof import('@w-sue/board-draw')>();
   return {
     ...actual,
     tableSelectionRange: vi.fn(actual.tableSelectionRange),

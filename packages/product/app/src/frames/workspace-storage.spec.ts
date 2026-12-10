@@ -3,7 +3,7 @@ import {
   createCellStore,
   createFrameCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestCellRegistry as createFixtureRegistry } from '../../../../../tests/fixtures/plugins/registry';
 import {

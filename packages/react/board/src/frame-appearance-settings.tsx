@@ -4,7 +4,7 @@ import {
   type SettingEditorProps,
   type SettingsRequest,
   type CommitResult,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import { ConfigPanel } from './frame-settings';
 import { useContext, useId, useEffect, useRef, useState } from 'react';
 import { FramePropertyContext } from './frame-property-panel';

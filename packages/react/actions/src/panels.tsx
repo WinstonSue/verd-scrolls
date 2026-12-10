@@ -17,7 +17,7 @@ import {
   type ActionLanguage,
   type ActionResult,
   type BoundAction,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import type { ActionSource } from './scope';
 import { formatActionShortcut } from './shortcuts';
 

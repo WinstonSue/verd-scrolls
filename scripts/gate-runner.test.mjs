@@ -372,7 +372,7 @@ test('failure summaries retain Turbo-prefixed Vitest titles and Node test failur
     execute: async (_program, _args, { logFile }) => {
       await fs.writeFile(
         logFile,
-        '@sue/fixture:test:  FAIL src/example.spec.ts > useful failure\n✖ another useful failure (12ms)\n',
+        '@w-sue/fixture:test:  FAIL src/example.spec.ts > useful failure\n✖ another useful failure (12ms)\n',
       );
       throw new Error('fixture test failure');
     },

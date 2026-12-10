@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import {
   resourceStoragePath,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export async function previewAuthoring(
   files: WorkspaceFile[],

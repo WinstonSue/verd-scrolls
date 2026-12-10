@@ -17,7 +17,7 @@ export {
   type FrameImageRenderOptions,
 } from './frame-export';
 
-export { measureBoardText } from '@sue/board-react-text';
+export { measureBoardText } from '@w-sue/board-react-text';
 
 export * from './frame-editor';
 export * from './frame-i18n';

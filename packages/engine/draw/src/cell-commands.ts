@@ -4,13 +4,13 @@ import {
   createBlockText,
   createInlineText,
   type BoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   type NodeCell,
   type Point,
   type Port,
   type ColorSource,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createSwimlaneCell } from './cell-table';
 export interface FreehandCellData {
   points: Point[];

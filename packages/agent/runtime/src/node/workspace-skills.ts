@@ -5,7 +5,7 @@ import {
   workspaceSkillDefinitions,
   parseWorkspaceSkill,
   type WorkspaceSkillDocument,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 /** Never follow a Skill or one of its parent directories outside the workspace. */
 export async function assertSkillFile(root: string, relative: string) {

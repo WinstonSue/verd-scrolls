@@ -1,6 +1,6 @@
-import type { BoardTheme, Point, Viewport } from '@sue/board-core';
-import type { StrokeStyle } from '@sue/board-common';
-import type { MindLayoutType } from '@sue/board-layouts';
+import type { BoardTheme, Point, Viewport } from '@w-sue/board-core';
+import type { StrokeStyle } from '@w-sue/board-common';
+import type { MindLayoutType } from '@w-sue/board-layouts';
 import type { LegacyBoardElement } from './board-element';
 
 export interface MindElement extends LegacyBoardElement {

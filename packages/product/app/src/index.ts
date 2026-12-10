@@ -1,9 +1,9 @@
 import './styles/index.scss';
 
 export type { StorageAdapter, SaveStatus } from './storage-adapter';
-export * from '@sue/verd-board-workspace';
+export * from '@w-sue/verd-board-workspace';
 export * from './frames/workspace-storage';
-export { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
+export { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
 export { createWebWorkspaceHost } from './host/web-workspace-host';
 export { createDesktopWorkspaceHost } from './host/desktop-workspace-host';
 export * from './session/workspace-actions';
@@ -32,7 +32,7 @@ export * from './documents/knowledge-index';
 export {
   createGitVersionProvider,
   withGitVersioning,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export * from './host/service-workspace-host';
 export * from './host/browser-backup';

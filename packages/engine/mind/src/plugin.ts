@@ -5,10 +5,10 @@ import {
   type CellPlugin,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { layoutMindCells, registerMindCells } from './cell-utils';
 import { MindKind } from './kinds';
-import { mapBoardTextLinks } from '@sue/board-common';
+import { mapBoardTextLinks } from '@w-sue/board-common';
 function normalizeMindRelations(
   before: CellStore,
   store: CellStore,

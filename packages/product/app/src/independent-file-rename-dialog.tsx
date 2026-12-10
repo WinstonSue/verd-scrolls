@@ -3,7 +3,7 @@ import {
   VmDialog,
   WorkspaceButton,
   WorkspaceInput,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import { splitIndependentFileName } from './independent-file-name';
 
 export function IndependentFileRenameDialog({

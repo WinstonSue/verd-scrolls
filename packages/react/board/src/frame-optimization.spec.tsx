@@ -1,7 +1,7 @@
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { createCellStore, createFrameCell } from '@sue/board-core';
+import { createCellStore, createFrameCell } from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {
   createFrameLayouts,

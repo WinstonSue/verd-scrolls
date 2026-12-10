@@ -5,12 +5,12 @@ import {
   readableThemeText,
   type CellRegistry,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   resolveFrameAppearance,
   type FrameRenderContext,
   type FrameRenderExtension,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   layoutUmlCells,
   layoutUmlEdges,
@@ -22,7 +22,7 @@ import {
   type UmlClassData,
   type UmlFragmentData,
   type UmlParticipantData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { useEffect, useId, useRef } from 'react';
 import {
   resolveUmlPartAppearance,

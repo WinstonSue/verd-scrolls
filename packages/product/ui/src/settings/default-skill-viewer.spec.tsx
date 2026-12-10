@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   DefaultSkillViewer,
   type DefaultSkillContent,

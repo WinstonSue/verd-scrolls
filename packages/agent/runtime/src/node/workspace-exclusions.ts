@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import { normalizeWorkspacePath } from '@sue/verd-board-workspace';
+import { normalizeWorkspacePath } from '@w-sue/verd-board-workspace';
 
 interface WorkspaceMapping {
   workspace?: unknown;

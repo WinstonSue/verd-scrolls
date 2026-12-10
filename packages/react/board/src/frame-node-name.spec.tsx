@@ -1,11 +1,11 @@
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import {
   applyCellOperations,
   createCellStore,
   createFrameCell,
   type FrameSnapshot,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +17,8 @@ import {
 } from './frame-canvas';
 const testFramePluginSet = createTestFramePluginSet();
 
-vi.mock('@sue/board-react-text', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@sue/board-react-text')>()),
+vi.mock('@w-sue/board-react-text', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@w-sue/board-react-text')>()),
   LineText: ({
     text,
     onChange,

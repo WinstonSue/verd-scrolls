@@ -4,7 +4,7 @@ import {
   createCellStore,
   validateCellStore,
   indexCells,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createArchitectureFrameSnapshot } from '../../../architecture/src/cell-commands';
 import { createWorkflowFrameSnapshot } from '../../../workflow/src/cell-commands';
 import { createMindFrameSnapshot } from '../../../mind/src/cell-commands';

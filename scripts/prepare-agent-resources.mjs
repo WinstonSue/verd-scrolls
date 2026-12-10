@@ -158,7 +158,7 @@ export async function prepareAgentResources(
     await fs.mkdir(app);
     const npmrc = (await fs.readFile(path.join(root, '.npmrc'), 'utf8'))
       .split('\n')
-      .filter((l) => /^(registry|@sue:registry|@ylib:registry)=/.test(l))
+      .filter((l) => /^(registry|@w-sue:registry|@ylib:registry)=/.test(l))
       .join('\n');
     await fs.writeFile(
       path.join(app, '.npmrc'),
@@ -174,9 +174,9 @@ export async function prepareAgentResources(
         private: true,
         type: 'module',
         dependencies: {
-          '@sue/verd-board-agent': archives['@sue/verd-board-agent'],
-          '@sue/verd-board-agent-patterns':
-            archives['@sue/verd-board-agent-patterns'],
+          '@w-sue/verd-board-agent': archives['@w-sue/verd-board-agent'],
+          '@w-sue/verd-board-agent-patterns':
+            archives['@w-sue/verd-board-agent-patterns'],
         },
       }),
     );
@@ -210,14 +210,17 @@ export async function prepareAgentResources(
       path.join(app, 'package.json'),
       JSON.stringify({ private: true, type: 'module' }),
     );
-    const agent = path.join(app, 'node_modules/@sue/verd-board-agent');
+    const agent = path.join(app, 'node_modules/@w-sue/verd-board-agent');
     const patterns = path.join(
       app,
-      'node_modules/@sue/verd-board-agent-patterns',
+      'node_modules/@w-sue/verd-board-agent-patterns',
     );
     const { parseSkillDocument } = await import(
       pathToFileURL(
-        path.join(app, 'node_modules/@sue/verd-board-workspace/dist/index.js'),
+        path.join(
+          app,
+          'node_modules/@w-sue/verd-board-workspace/dist/index.js',
+        ),
       ).href
     );
     const catalog = JSON.parse(
@@ -259,12 +262,12 @@ export async function prepareAgentResources(
     await fs.mkdir(path.join(stage, 'bin'));
     await fs.writeFile(
       path.join(stage, 'bin/verd'),
-      '#!/bin/sh\nBASE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 2\nexport VERD_AGENT_RESOURCES="$BASE"\nunset NODE_OPTIONS NODE_PATH\nexec "$BASE/runtime/node" "$BASE/app/node_modules/@sue/verd-board-agent/dist/cli.js" "$@"\n',
+      '#!/bin/sh\nBASE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 2\nexport VERD_AGENT_RESOURCES="$BASE"\nunset NODE_OPTIONS NODE_PATH\nexec "$BASE/runtime/node" "$BASE/app/node_modules/@w-sue/verd-board-agent/dist/cli.js" "$@"\n',
       { mode: 0o755 },
     );
     await fs.writeFile(
       path.join(stage, 'bin/verd.cmd'),
-      '@echo off\r\nsetlocal\r\nset "VERD_AGENT_RESOURCES=%~dp0.."\r\nset "NODE_OPTIONS="\r\nset "NODE_PATH="\r\n"%~dp0..\\runtime\\node.exe" "%~dp0..\\app\\node_modules\\@sue\\verd-board-agent\\dist\\cli.js" %*\r\nexit /b %errorlevel%\r\n',
+      '@echo off\r\nsetlocal\r\nset "VERD_AGENT_RESOURCES=%~dp0.."\r\nset "NODE_OPTIONS="\r\nset "NODE_PATH="\r\n"%~dp0..\\runtime\\node.exe" "%~dp0..\\app\\node_modules\\@w-sue\\verd-board-agent\\dist\\cli.js" %*\r\nexit /b %errorlevel%\r\n',
     );
     const files = {};
     async function inventory(dir, prefix = '') {
@@ -282,10 +285,10 @@ export async function prepareAgentResources(
     }
     await inventory(stage);
     const toolVersion = packs.find(
-      (p) => p.name === '@sue/verd-board-agent',
+      (p) => p.name === '@w-sue/verd-board-agent',
     ).version;
     const specificationVersion = packs.find(
-      (p) => p.name === '@sue/verd-board-agent-patterns',
+      (p) => p.name === '@w-sue/verd-board-agent-patterns',
     ).version;
     const id = `${toolVersion}-${platform}-${arch}-${hash(JSON.stringify(files)).slice(7, 23)}`;
     await fs.writeFile(

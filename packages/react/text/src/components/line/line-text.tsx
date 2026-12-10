@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { lineExtensions } from '../../constants/editor-config';
-import { type BoardTextDocument } from '@sue/board-common';
+import { type BoardTextDocument } from '@w-sue/board-common';
 import { type LineTextProps, type LineTextRef } from '../../types';
 import { safeFocus, measureContainerSize } from '../../utils/measure';
 import {

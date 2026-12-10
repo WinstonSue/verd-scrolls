@@ -3,14 +3,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, it, expect, vi } from 'vitest';
 import { captureTrashMove } from '../session/workspace-trash-feedback';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 import { extractSearchRecord, searchRecords } from './search';
 import {
   readOrganization,
   remapOrganization,
   topLevelPaths,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 const doc = (id: string, text = '知识管理') => {
   const file = createDocumentFile(id, id);
   file.text.content = {
@@ -263,7 +263,7 @@ describe('workspace full text search', () => {
           },
         ]),
       ),
-    } as unknown as import('@sue/verd-board-workspace').FrameFileV2;
+    } as unknown as import('@w-sue/verd-board-workspace').FrameFileV2;
     records.push(extractSearchRecord(graph, 'diagram.verd'));
     const timings = Array.from({ length: 10 }, () => {
       const start = performance.now();
@@ -314,7 +314,7 @@ it('indexes visible diagram text and fields without expanding reference addresse
       hidden: { id: 'hidden', hidden: true, name: 'secret' },
       reference: { id: 'reference', data: { targetFrameId: 'internal-id' } },
     },
-  } as unknown as import('@sue/verd-board-workspace').FrameFileV2;
+  } as unknown as import('@w-sue/verd-board-workspace').FrameFileV2;
   const record = extractSearchRecord(file, 'board.verd');
   expect(searchRecords([record], 'customer ready')[0].fragment.cellId).toBe(
     'node',

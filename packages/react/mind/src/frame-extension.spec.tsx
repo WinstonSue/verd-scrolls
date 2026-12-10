@@ -1,4 +1,4 @@
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   isFrameCell,
   isNodeCell,
@@ -7,7 +7,7 @@ import {
   resolveThemeFamily,
   applyCellOperations,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createMindFrameSnapshot,
   mindCellMetrics,
@@ -15,20 +15,20 @@ import {
   createMindChildCell,
   addMindChild,
   type MindNodeData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   canonicalFrameProjection,
   resolveFrameCellAppearance,
   type FrameRenderContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import { createMindFrameExtensions } from './frame-extension';
 
-vi.mock('@sue/board-mind', async (original) => {
-  const actual = await original<typeof import('@sue/board-mind')>();
+vi.mock('@w-sue/board-mind', async (original) => {
+  const actual = await original<typeof import('@w-sue/board-mind')>();
   return {
     ...actual,
     mindCellMetrics: vi.fn(actual.mindCellMetrics),

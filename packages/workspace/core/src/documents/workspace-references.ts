@@ -5,13 +5,13 @@ import {
   type BoardTextDocument,
   type BoardTextNode,
   remapCommentThreads,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   isDocumentCell,
   isFrameReferenceCell,
   type CellId,
   type CellRegistry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   remapFrameFileIds,
   type FrameFileDiagnostic,
@@ -26,7 +26,7 @@ import { createWorkspaceCellRegistry } from '../frames/plugins';
 import {
   captureTextCommentAnchor,
   resolveTextCommentAnchor,
-} from '@sue/board-react-text/schema';
+} from '@w-sue/board-react-text/schema';
 
 export interface WorkspaceReference {
   sourceId: string;

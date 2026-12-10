@@ -1,5 +1,5 @@
 import { WorkspaceComments } from './workspace-comments';
-import type { ActionResult } from '@sue/board-common';
+import type { ActionResult } from '@w-sue/board-common';
 import {
   WorkspaceButton,
   WorkspaceInput,
@@ -8,14 +8,14 @@ import {
   FileTreeMenu,
   type FileTreeMenuItem,
   type CommentSurfaceProps,
-} from '@sue/verd-board-ui';
-import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-ui';
+import { isWorkspaceContentPath } from '@w-sue/verd-board-workspace';
 import { ManagementContext } from './workspace-management-slots';
 import {
   WorkspaceSearchDialog,
   ManagementDialog,
 } from './workspace-management-dialogs';
-import { diagramKindOf } from '@sue/verd-board-workspace';
+import { diagramKindOf } from '@w-sue/verd-board-workspace';
 import SearchWorker from './search.worker?worker&inline';
 import {
   cloneElement,
@@ -57,13 +57,13 @@ import type {
   WorkspaceSession,
   WorkspaceSessionSnapshot,
   WorkspaceCommand,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   workspaceFileDisplayName,
   workspaceFileId,
   workspaceFileTitle,
-} from '@sue/verd-board-workspace';
-import { readOrganization, topLevelPaths } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { readOrganization, topLevelPaths } from '@w-sue/verd-board-workspace';
 import {
   searchRecords,
   extractSearchRecord,

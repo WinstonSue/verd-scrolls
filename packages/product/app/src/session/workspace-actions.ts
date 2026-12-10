@@ -6,16 +6,16 @@ import {
   type ActionShortcut,
   type ActionEffect,
   type ActionState,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   normalizeWorkspaceSessionState,
   type WorkspaceSessionState,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type {
   CommandResult,
   WorkspaceCommand,
   WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export interface WorkspaceActionContext {
   session: WorkspaceSession | null;

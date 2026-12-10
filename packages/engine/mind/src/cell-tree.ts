@@ -8,8 +8,8 @@ import {
   type NodeCell,
   type NodeGeometry,
   type RectangleClient,
-} from '@sue/board-core';
-import { MindLayoutType } from '@sue/board-layouts';
+} from '@w-sue/board-core';
+import { MindLayoutType } from '@w-sue/board-layouts';
 import type { MindMetricsOptions } from './cell-metrics';
 import { layoutMindCells, mindChildIds } from './cell-utils';
 import {

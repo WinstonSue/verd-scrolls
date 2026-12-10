@@ -4,13 +4,13 @@ import {
   type NodeCell,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
-import { drawCellShapePaths } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { drawCellShapePaths } from '@w-sue/board-draw';
 import type {
   FrameRenderContext,
   FrameRenderExtension,
   ResolvedFrameCellAppearance,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { memo, type ReactElement } from 'react';
 import { FrameTable } from './frame-table';
 import { FrameVectorLine } from './frame-vector-line';

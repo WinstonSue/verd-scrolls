@@ -2,12 +2,12 @@ import { expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { patternWorkspaceUrl } from '@sue/verd-board-agent-patterns/agent';
-import { isEdgeCell, isNodeCell } from '@sue/board-core';
+import { patternWorkspaceUrl } from '@w-sue/verd-board-agent-patterns/agent';
+import { isEdgeCell, isNodeCell } from '@w-sue/board-core';
 import {
   validateNativeWorkspace,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { prepareAuthoringBatch } from './authoring';
 import { applyPreparedBatch } from './apply';
 import { readNativeSnapshot } from './node/workspace-lock';

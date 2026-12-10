@@ -3,7 +3,7 @@ import {
   FrameColorInput,
   useFrameTheme,
   type FrameCanvasController,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   Alignment,
   createInlineText,
@@ -13,7 +13,7 @@ import {
   textWithDefaultAlignment,
   type BoardTextDocument,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   appearanceCells,
   isFrameCell,
@@ -21,11 +21,11 @@ import {
   readableThemeText,
   type CellOperation,
   type CellStore,
-} from '@sue/board-core';
-import { isMindNodeKind } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { isMindNodeKind } from '@w-sue/board-mind';
 import { Bold, Italic, Strikethrough, Underline } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
-import { LinkEditorHost } from '@sue/board-react-text';
+import { LinkEditorHost } from '@w-sue/board-react-text';
 import { useI18n } from '../../i18n';
 
 export interface SelectionTextStyle {

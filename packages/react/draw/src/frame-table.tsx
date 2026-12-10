@@ -6,7 +6,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   resolveBoardTheme,
   resolveThemeColor,
@@ -14,7 +14,7 @@ import {
   isNodeCell,
   roundNodeDimensions,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   entriesInRange,
   entryAt,
@@ -34,7 +34,7 @@ import {
   updateTableText,
   type TableCellData,
   type TableTrack,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import {
   frameInteractiveColors,
   useFrameI18n,
@@ -42,7 +42,7 @@ import {
   FrameTextEditor,
   resolveFrameAppearance,
   type FrameRenderContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   memo,
   useEffect,

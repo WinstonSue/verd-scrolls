@@ -15,17 +15,17 @@ import * as git from 'isomorphic-git';
 import {
   createMemoryWorkspaceHost,
   digestBytes,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
 import type {
   WorkspaceHandle,
   WorkspaceHost,
-} from '@sue/verd-board-workspace';
-import { GitMemoryFs } from '@sue/verd-board-workspace';
-import { planGitPurge, rewriteGitPurge } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
-import { gitAssetReferences } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { GitMemoryFs } from '@w-sue/verd-board-workspace';
+import { planGitPurge, rewriteGitPurge } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
+import { gitAssetReferences } from '@w-sue/verd-board-workspace';
 
 const scratch: string[] = [];
 afterEach(async () => {

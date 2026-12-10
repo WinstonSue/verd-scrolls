@@ -3,7 +3,7 @@ import {
   createActionRegistry,
   type ActionResult,
   type ActionRegistry,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   copyCellFragment,
   deleteCells,
@@ -15,7 +15,7 @@ import {
   selectionAllows,
   type ArrangementCommand,
   type CellOperation,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   FrameActionContext,
   FrameActionDefinition,

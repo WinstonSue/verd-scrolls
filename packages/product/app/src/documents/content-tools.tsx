@@ -9,22 +9,22 @@ import {
   WorkspaceButton,
   WorkspaceEmptyState,
   WorkspaceDialogTabs,
-} from '@sue/verd-board-ui';
-import type { BoardTextNode } from '@sue/board-common';
-import { assembleWorkspaceStore } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-ui';
+import type { BoardTextNode } from '@w-sue/board-common';
+import { assembleWorkspaceStore } from '@w-sue/verd-board-workspace';
 import {
   workspaceFileId,
   isWorkspaceFile,
   type WorkspaceFile,
-} from '@sue/verd-board-workspace';
-import type { WorkspaceSession } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import type { WorkspaceSession } from '@w-sue/verd-board-workspace';
 import {
   readRevisions,
   readRevision,
   restoreRevision,
   storeAttachment,
   type Revision,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { portableArchiveWithAssets } from './portable-archive';
 import { VersionHistoryPanel } from './version-history-panel';
 const download = (name: string, bytes: Uint8Array) => {

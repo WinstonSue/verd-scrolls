@@ -1,5 +1,5 @@
-import { createArchitecturePlugin } from '@sue/board-architecture';
-import { createInlineText } from '@sue/board-common';
+import { createArchitecturePlugin } from '@w-sue/board-architecture';
+import { createInlineText } from '@w-sue/board-common';
 import {
   CellKind,
   createCellRegistry,
@@ -13,10 +13,10 @@ import {
   type NodeAppearance,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
-import { createDrawPlugin, drawCellPorts, DrawKind } from '@sue/board-draw';
-import { createUmlPlugin } from '@sue/board-uml';
-import { createWorkflowPlugin } from '@sue/board-workflow';
+} from '@w-sue/board-core';
+import { createDrawPlugin, drawCellPorts, DrawKind } from '@w-sue/board-draw';
+import { createUmlPlugin } from '@w-sue/board-uml';
+import { createWorkflowPlugin } from '@w-sue/board-workflow';
 import type { Node } from './elementSkeleton.js';
 import type { GraphImage, AuthoredStyle } from './interfaces.js';
 import {

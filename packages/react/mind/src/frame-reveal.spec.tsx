@@ -2,17 +2,17 @@ import {
   applyCellOperations,
   isNodeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addMindChild,
   createMindChildCell,
   createMindFrameSnapshot,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   canonicalFrameProjection,
   type FrameRenderContext,
   type FrameViewProjection,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';

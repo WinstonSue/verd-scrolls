@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createDocumentFile,
   folderIdentityWrite,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { afterEach, expect, it, vi } from 'vitest';
 import { codexHandoffUrl, createLocalCodexRunner } from './local-codex';
 import { prepareLocalOptimization } from './local-optimization';
@@ -236,7 +236,7 @@ it('resolves empty and renamed folders for handoff without creating an identity'
   const empty = path.join(directory, '空 文件夹');
   await fs.mkdir(empty);
   const handoff = (
-    target: import('@sue/verd-board-workspace').LocalAgentTarget,
+    target: import('@w-sue/verd-board-workspace').LocalAgentTarget,
   ) =>
     runner.request('owner', directory, {
       type: 'handoff',

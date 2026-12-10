@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import { FrameTextEditor } from './frame-text-editor';
 
 (

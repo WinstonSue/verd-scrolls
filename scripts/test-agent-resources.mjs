@@ -13,7 +13,7 @@ if (!process.argv[2])
   );
 for (const name of ['verd-board-app', 'verd-board-ui']) {
   await assert.rejects(
-    fs.access(path.join(resourceRoot, 'app/node_modules/@sue', name)),
+    fs.access(path.join(resourceRoot, 'app/node_modules/@w-sue', name)),
     { code: 'ENOENT' },
   );
 }
@@ -21,7 +21,7 @@ const { deployAgentResources } = await import(
   pathToFileURL(
     path.join(
       resourceRoot,
-      'app/node_modules/@sue/verd-board-agent/dist/node.js',
+      'app/node_modules/@w-sue/verd-board-agent/dist/node.js',
     ),
   )
 );
@@ -210,7 +210,7 @@ try {
     pathToFileURL(
       path.join(
         deployed,
-        'app/node_modules/@sue/verd-board-agent-patterns/dist/agent.js',
+        'app/node_modules/@w-sue/verd-board-agent-patterns/dist/agent.js',
       ),
     ).href
   );
@@ -234,7 +234,7 @@ try {
     pathToFileURL(
       path.join(
         resourceRoot,
-        'app/node_modules/@sue/board-react-text/dist/schema.js',
+        'app/node_modules/@w-sue/board-react-text/dist/schema.js',
       ),
     )
   );

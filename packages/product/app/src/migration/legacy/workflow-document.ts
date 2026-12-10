@@ -1,4 +1,4 @@
-import type { BoardTheme, Point, Viewport } from '@sue/board-core';
+import type { BoardTheme, Point, Viewport } from '@w-sue/board-core';
 type WorkflowEdgeRouting = 'auto' | 'fixed';
 
 export const WORKFLOW_DOCUMENT_VERSION = 1 as const;

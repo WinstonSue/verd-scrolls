@@ -1,5 +1,5 @@
-import { FrameSettingsControl, settingsCommitResult } from '@sue/board-react';
-import { type ArchitectureLayerData } from '@sue/board-architecture';
+import { FrameSettingsControl, settingsCommitResult } from '@w-sue/board-react';
+import { type ArchitectureLayerData } from '@w-sue/board-architecture';
 import {
   indexCells,
   isFrameCell,
@@ -9,7 +9,7 @@ import {
   type CellRegistry,
   type CellStore,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 export function ArchitectureLayerField({
   store,
   frameId,
@@ -25,7 +25,7 @@ export function ArchitectureLayerField({
   registry: CellRegistry;
   disabled: boolean;
   language: 'zh' | 'en';
-  executeAction: import('@sue/board-react').FrameActionContext['executeAction'];
+  executeAction: import('@w-sue/board-react').FrameActionContext['executeAction'];
   getStore?(): CellStore | undefined;
 }) {
   const frame = store.cells[frameId];

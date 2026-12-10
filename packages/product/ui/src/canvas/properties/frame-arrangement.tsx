@@ -1,8 +1,8 @@
-import { useActionSource } from '@sue/board-react-actions';
+import { useActionSource } from '@w-sue/board-react-actions';
 import {
   frameSelectionActionId,
   FrameSettingsControl,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   collectLayoutPlacementBlocks,
   frameScene,
@@ -11,12 +11,12 @@ import {
   type CellLayoutStyle,
   type CellSelection,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   FrameActionContext,
   FrameCanvasController,
   FrameSelectionOperation,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,

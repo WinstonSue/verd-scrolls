@@ -1,4 +1,4 @@
-import { Alignment, BoardTextController } from '@sue/board-common';
+import { Alignment, BoardTextController } from '@w-sue/board-common';
 
 export const AlignEditor = {
   isActive(editor: BoardTextController, alignment: Alignment) {

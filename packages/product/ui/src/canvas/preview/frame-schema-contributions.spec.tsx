@@ -2,13 +2,13 @@ import {
   createCellStore,
   createFrameCell,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createFramePluginSet,
   createFrameSettingsContribution,
   defineSettings,
   FrameEditor,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';

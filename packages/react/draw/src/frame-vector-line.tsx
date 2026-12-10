@@ -6,7 +6,7 @@ import {
   unrotateNodePoint,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   isClosedPath,
   moveVectorLinePoint,
@@ -15,11 +15,11 @@ import {
   vectorLineMidpoints,
   vectorLinePath,
   type VectorLineData,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import {
   frameInteractiveColors,
   type FrameRenderContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { memo, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { resolveDrawAppearance } from './frame-draw-theme';
 const VisibleVectorPath = memo(function VisibleVectorPath({

@@ -1,4 +1,4 @@
-import { isBoardTextNode } from '@sue/board-common';
+import { isBoardTextNode } from '@w-sue/board-common';
 import { setFoldIcon } from '../../utils/fold-icon';
 import {
   blockOrderMapping,

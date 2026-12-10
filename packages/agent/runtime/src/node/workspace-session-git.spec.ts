@@ -10,7 +10,7 @@ import {
   type WorkspaceSession,
   type WorkspaceHost,
   type WorkspaceHandle,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 
 const exec = promisify(execFile);

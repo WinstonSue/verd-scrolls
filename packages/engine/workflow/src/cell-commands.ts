@@ -15,8 +15,8 @@ import {
   type FrameSnapshot,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
-import { layoutDag } from '@sue/board-layouts';
+} from '@w-sue/board-core';
+import { layoutDag } from '@w-sue/board-layouts';
 import { workflowCellPorts, workflowStartOf } from './cell-utils';
 import { createWorkflowPlugin } from './plugin';
 import { WorkflowKind, type WorkflowStartData } from './public-api';
@@ -81,7 +81,7 @@ export const addWorkflowTask = (
   const frame = Object.values(store.cells).find(
     (cell) =>
       cell.cellType === 'frame' &&
-      (cell as import('@sue/board-core').FrameCell).children.includes(
+      (cell as import('@w-sue/board-core').FrameCell).children.includes(
         startId,
       ),
   );
@@ -121,10 +121,10 @@ export const addWorkflowTask = (
   ];
 };
 export const layoutWorkflowCells = (store: CellStore, frameId: string) => {
-  const result = new Map<string, import('@sue/board-core').NodeGeometry>();
+  const result = new Map<string, import('@w-sue/board-core').NodeGeometry>();
   const frame = store.cells[frameId];
   if (frame?.cellType !== 'frame') return result;
-  (frame as import('@sue/board-core').FrameCell).children.forEach((id) => {
+  (frame as import('@w-sue/board-core').FrameCell).children.forEach((id) => {
     const start = store.cells[id];
     if (!isNodeCell(start) || start.kind !== WorkflowKind.workflowStart) return;
     const data = (start as NodeCell<WorkflowStartData>).data!;

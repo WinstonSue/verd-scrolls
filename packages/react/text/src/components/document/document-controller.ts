@@ -19,7 +19,7 @@ import {
   type BoundAction,
   BoardTextDocument,
   deriveBoardTextPlainText,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import type {
   DocumentChangeSource,
   DocumentSelection,

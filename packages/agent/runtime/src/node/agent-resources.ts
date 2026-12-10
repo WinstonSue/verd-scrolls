@@ -40,7 +40,7 @@ export async function readAgentResources(
     'skills/verd-authoring/SKILL.md',
     'rules.json',
     'catalog.json',
-    'app/node_modules/@sue/verd-board-agent/dist/cli.js',
+    'app/node_modules/@w-sue/verd-board-agent/dist/cli.js',
     manifest.platform === 'win32' ? 'runtime/node.exe' : 'runtime/node',
   ])
     if (!manifest.files[required])

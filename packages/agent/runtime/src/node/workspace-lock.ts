@@ -4,7 +4,7 @@ import {
   canonicalRoot,
   digest,
   withWorkspaceLock,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import { readProjectContentExclusions } from './workspace-exclusions';
 import { readWorkspaceSkillsUnlocked } from './workspace-skills';
 import {
@@ -13,13 +13,13 @@ import {
   readFolderIdentity,
   type NativeWorkspaceEntry,
   type AuthoringDiagnostic,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export {
   createSerialQueue,
   digest,
   withWorkspaceLock,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 
 export async function readWorkspaceGeneration(
   root: string,

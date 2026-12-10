@@ -15,7 +15,7 @@ import {
   type CellStore,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { architecturePorts } from './cell-commands';
 import { architectureLayerIds, layoutArchitectureCells } from './cell-utils';
 import type { ArchitectureLayerData } from './types';
@@ -268,9 +268,9 @@ export function normalizeArchitectureContainers(
 export function planArchitectureDrop(
   store: CellStore,
   selected: readonly string[],
-  operations: readonly import('@sue/board-core').CellOperation[],
+  operations: readonly import('@w-sue/board-core').CellOperation[],
   registry: CellRegistry,
-): import('@sue/board-core').CellOperation[] {
+): import('@w-sue/board-core').CellOperation[] {
   const cells = { ...store.cells };
   for (const op of operations)
     if (op.type === 'replace_cell') cells[op.cell.id] = op.cell;

@@ -1,23 +1,23 @@
-# @sue/board-workflow
+# @w-sue/board-workflow
 
 Workflow 领域模型、命令、校验、布局、关系与几何策略。不依赖 React 或其他领域。领域 kind 常量与数据类型从 board-core 移至本包。
 
-在项目 .npmrc 配置两个 scope，访问权限和令牌由仓库管理员提供；令牌保存在用户配置或 CI secret。最小编辑器只使用 @sue，完整产品的 @ylib 传递依赖也需要相应授权。
+最小编辑器从 npm 官方 registry 安装 @w-sue 包。安装完整产品的私有 @ylib 传递依赖时，需向仓库管理员获取读取权限，将令牌保存在用户级 .npmrc 或 CI secret。
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
 ```bash
-pnpm add @sue/board-core @sue/board-workflow
+pnpm add @w-sue/board-core @w-sue/board-workflow
 ```
 
 <!-- consumer-example -->
 
 ```ts
-import { createCellRegistry, createCellRuntime } from '@sue/board-core';
-import { createWorkflowPlugin, createWorkflowFrameSnapshot } from '@sue/board-workflow';
+import { createCellRegistry, createCellRuntime } from '@w-sue/board-core';
+import { createWorkflowPlugin, createWorkflowFrameSnapshot } from '@w-sue/board-workflow';
 const registry = createCellRegistry({ plugins: [createWorkflowPlugin()] });
 const snapshot = createWorkflowFrameSnapshot('frame', 'start');
 const runtime = createCellRuntime(snapshot, registry);

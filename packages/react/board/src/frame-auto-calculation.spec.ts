@@ -9,7 +9,7 @@ import {
   type CellOperation,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {
   captureAutoCalculationScope,

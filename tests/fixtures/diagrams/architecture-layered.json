@@ -168,7 +168,7 @@
           }
         },
         "content": {
-          "label": "@sue/verd-board-app"
+          "label": "@w-sue/verd-board-app"
         },
         "data": {
           "shape": "box",
@@ -191,7 +191,7 @@
           }
         },
         "content": {
-          "label": "@sue/verd-board-ui"
+          "label": "@w-sue/verd-board-ui"
         },
         "data": {
           "shape": "box",
@@ -233,7 +233,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-react"
+          "label": "@w-sue/board-react"
         },
         "data": {
           "shape": "box",
@@ -256,7 +256,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-react-text"
+          "label": "@w-sue/board-react-text"
         },
         "data": {
           "shape": "box",
@@ -279,7 +279,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-react-mind"
+          "label": "@w-sue/board-react-mind"
         },
         "data": {
           "shape": "box",
@@ -302,7 +302,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-react-workflow"
+          "label": "@w-sue/board-react-workflow"
         },
         "data": {
           "shape": "box",
@@ -352,7 +352,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-core"
+          "label": "@w-sue/board-core"
         },
         "data": {
           "shape": "box",
@@ -375,7 +375,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-draw"
+          "label": "@w-sue/board-draw"
         },
         "data": {
           "shape": "box",
@@ -398,7 +398,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-mind"
+          "label": "@w-sue/board-mind"
         },
         "data": {
           "shape": "box",
@@ -421,7 +421,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-workflow"
+          "label": "@w-sue/board-workflow"
         },
         "data": {
           "shape": "box",
@@ -444,7 +444,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-layouts"
+          "label": "@w-sue/board-layouts"
         },
         "data": {
           "shape": "box",
@@ -467,7 +467,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-text"
+          "label": "@w-sue/board-text"
         },
         "data": {
           "shape": "box",
@@ -490,7 +490,7 @@
           }
         },
         "content": {
-          "label": "@sue/board-common"
+          "label": "@w-sue/board-common"
         },
         "data": {
           "shape": "box",

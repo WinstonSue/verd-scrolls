@@ -7,9 +7,9 @@ import {
   type PDFDocumentProxy,
   type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { createAssetLink } from '@sue/board-common';
-import type { DocumentAttachment } from '@sue/board-react-text';
-import { WorkspaceButton } from '@sue/verd-board-ui';
+import { createAssetLink } from '@w-sue/board-common';
+import type { DocumentAttachment } from '@w-sue/board-react-text';
+import { WorkspaceButton } from '@w-sue/verd-board-ui';
 import 'pdfjs-dist/web/pdf_viewer.css';
 async function readPdfText(
   page: PDFPageProxy,

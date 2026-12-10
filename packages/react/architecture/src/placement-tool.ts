@@ -4,7 +4,7 @@ import {
   createArchitectureModuleCell,
   architectureLayerIds,
   layoutArchitectureCells,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   laneContains,
   lockedByAncestor,
@@ -13,11 +13,11 @@ import {
   type CellStore,
   type NodeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   FrameCanvasTool,
   FrameCanvasDrawingContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 
 export function createArchitecturePlacementTool(
   shape: 'layer' | 'box' | 'store',

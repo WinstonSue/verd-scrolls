@@ -40,7 +40,7 @@ async function provider(root: string, id = 'test-v1') {
     'skills/verd-authoring/SKILL.md': 'Read rules then context',
     'rules.json': '{}',
     'catalog.json': '[]',
-    'app/node_modules/@sue/verd-board-agent/dist/cli.js': 'mock cli',
+    'app/node_modules/@w-sue/verd-board-agent/dist/cli.js': 'mock cli',
     [process.platform === 'win32' ? 'runtime/node.exe' : 'runtime/node']:
       'mock node',
   };

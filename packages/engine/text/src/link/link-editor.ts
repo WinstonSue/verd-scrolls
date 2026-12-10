@@ -1,4 +1,4 @@
-import { BoardTextController } from '@sue/board-common';
+import { BoardTextController } from '@w-sue/board-common';
 
 export const LinkEditor = {
   wrapLink(editor: BoardTextController, _text: string, url: string) {

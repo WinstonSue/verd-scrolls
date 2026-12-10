@@ -1,11 +1,11 @@
-import type { NodeCell, NodeGeometry, Point } from '@sue/board-core';
+import type { NodeCell, NodeGeometry, Point } from '@w-sue/board-core';
 import {
   curvePath,
   distanceToPolyline,
   flattenCurve,
   polylinePath,
   unrotateNodePoint,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 export interface VectorLineData {
   points: Point[];

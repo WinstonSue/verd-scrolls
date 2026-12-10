@@ -1,5 +1,5 @@
 /** Additional entry only for explicitly instrumented E2E builds. */
-import { createServiceWorkspaceHost as createHost } from '@sue/verd-board-app';
+import { createServiceWorkspaceHost as createHost } from '@w-sue/verd-board-app';
 export function createServiceWorkspaceHost() {
   const settings = window as unknown as {
     __verdTestParent: string;
@@ -17,4 +17,4 @@ export {
   createWebWorkspaceHost as createBrowserWorkspaceHost,
   exportBrowserBackup,
   encodeServiceValue,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';

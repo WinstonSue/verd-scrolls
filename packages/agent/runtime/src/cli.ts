@@ -11,7 +11,7 @@ import {
   patternRules,
   patternWorkspaceUrl,
   commonSkillPath,
-} from '@sue/verd-board-agent-patterns/agent';
+} from '@w-sue/verd-board-agent-patterns/agent';
 import {
   isWorkspaceFile,
   isFrameFileV2,
@@ -23,8 +23,8 @@ import {
   WORKSPACE_RULES,
   type WorkspaceEditCredential,
   type WorkspaceEditLockRequest,
-} from '@sue/verd-board-workspace';
-import { canonicalRoot } from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-workspace';
+import { canonicalRoot } from '@w-sue/verd-board-file-workspace';
 import { describeAuthoring, prepareAuthoringBatch } from './authoring';
 import { applyPreparedBatch } from './apply';
 import { inspectComments } from './comment-context';
@@ -44,7 +44,7 @@ import type { PreparedBatch } from './types';
 import {
   deriveBoardTextPlainText,
   parseWorkspaceLink,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 
 async function readJson(input: string) {
   if (input !== '-') return JSON.parse(await fs.readFile(input, 'utf8'));

@@ -7,7 +7,7 @@ import {
   normalizeResourceKey,
   resourceStoragePath,
   type WorkspaceResourceMeta,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 /** Reject symlinks at every component, including a not-yet-created destination. */
 export async function assertResourcePath(root: string, key: string) {

@@ -2,7 +2,7 @@ import {
   nodeShapeGeometry,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import rough from 'roughjs';
 
 export interface GeometryCellData {

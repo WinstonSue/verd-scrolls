@@ -1,4 +1,4 @@
-import type { CellId } from '@sue/board-core';
+import type { CellId } from '@w-sue/board-core';
 import type { DocumentFileV1 } from '../documents/document-files';
 import type { FrameFileV2 } from '../frames/frame-files';
 

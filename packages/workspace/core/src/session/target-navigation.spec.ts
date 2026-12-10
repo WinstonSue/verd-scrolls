@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFrameCell } from '@sue/board-core';
+import { createFrameCell } from '@w-sue/board-core';
 import { createFrameFile } from '../frames/frame-files';
 import { cellOwnerIndex, resolveWorkspaceTarget } from './target-navigation';
 

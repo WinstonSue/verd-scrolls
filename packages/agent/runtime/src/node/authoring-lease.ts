@@ -2,12 +2,12 @@ import {
   editWorkspaceLease as coordinateLease,
   assertWorkspaceEditWriteUnlocked,
   withWorkspaceLock,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import type {
   WorkspaceEditCredential,
   WorkspaceEditLeaseSnapshot,
   WorkspaceEditLockRequest,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type { PreparedBatch } from '../types';
 import { recoverWorkspaceForEditLeaseUnlocked } from './workspace-host-fs';
 

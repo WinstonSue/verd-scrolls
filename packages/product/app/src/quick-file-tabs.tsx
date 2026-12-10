@@ -7,13 +7,13 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { WorkspaceTabBar, WorkspaceTabs } from '@sue/verd-board-ui';
-import { workspaceFileDisplayName } from '@sue/verd-board-workspace';
+import { WorkspaceTabBar, WorkspaceTabs } from '@w-sue/verd-board-ui';
+import { workspaceFileDisplayName } from '@w-sue/verd-board-workspace';
 import type {
   ExternalFileBinding,
   LocalAgentClient,
   WorkspaceHost,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   ExternalFileApp,
   type ExternalFileActions,

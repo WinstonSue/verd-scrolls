@@ -2,7 +2,7 @@ import {
   boardTextColor,
   isBoardTextDocument,
   type BoardTextNode,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   resolveBoardTheme,
   resolveThemeFamily,
@@ -22,8 +22,8 @@ import {
   type CellStore,
   type FrameCell,
   type NodeCell,
-} from '@sue/board-core';
-import { type MindNodeData } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { type MindNodeData } from '@w-sue/board-mind';
 import { type MindColorScheme } from './public-api';
 
 export interface MindPalette {

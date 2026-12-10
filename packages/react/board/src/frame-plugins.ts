@@ -10,7 +10,7 @@ import {
   type NodeGeometry,
   type Point,
   type RectangleClient,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { ComponentType } from 'react';
 import {
   remapWorkspaceLink,
@@ -19,7 +19,7 @@ import {
   type ActionResult,
   type ActionState,
   type ActionInvocation,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import type { FrameSettingsContribution } from './frame-settings';
 import type {
   FrameCanvasController,

@@ -1,4 +1,4 @@
-import { withGitVersioning } from '@sue/verd-board-workspace';
+import { withGitVersioning } from '@w-sue/verd-board-workspace';
 import {
   canonicalRoot,
   editWorkspaceLease,
@@ -7,12 +7,12 @@ import {
   adoptWorkspaceEditGenerationUnlocked,
   type WorkspaceEditAccess,
   type WorkspaceEditCredential,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import {
   FOLDER_ID_FILE,
   isFolderIdentityPath,
   readFolderIdentity,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { readWorkspaceGeneration } from './workspace-lock';
 import {
   assertResourcePath,
@@ -81,7 +81,7 @@ import {
   type WorkspaceHost,
   type WorkspaceSessionState,
   type WorkspaceHostSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 const META_DIR = WORKSPACE_META_DIR;
 const TRANSACTIONS_DIR = 'transactions';

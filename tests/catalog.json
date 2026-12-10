@@ -2,12 +2,12 @@
   "version": 1,
   "units": [
     {
-      "id": "package:@sue/board-architecture",
+      "id": "package:@w-sue/board-architecture",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "architecture",
       "directory": "packages/engine/architecture",
-      "packages": ["@sue/board-architecture"],
+      "packages": ["@w-sue/board-architecture"],
       "runner": "vitest",
       "tests": [
         "packages/engine/architecture/src/cell-arrangement.spec.ts",
@@ -17,12 +17,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-common",
+      "id": "package:@w-sue/board-common",
       "layer": "foundation",
       "responsibility": "unit-and-integration",
       "feature": "common",
       "directory": "packages/engine/common",
-      "packages": ["@sue/board-common"],
+      "packages": ["@w-sue/board-common"],
       "runner": "vitest",
       "tests": [
         "packages/engine/common/src/actions.spec.ts",
@@ -36,12 +36,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-core",
+      "id": "package:@w-sue/board-core",
       "layer": "foundation",
       "responsibility": "unit-and-integration",
       "feature": "core",
       "directory": "packages/engine/core",
-      "packages": ["@sue/board-core"],
+      "packages": ["@w-sue/board-core"],
       "runner": "vitest",
       "tests": [
         "packages/engine/core/src/cell/arrangement-graph.spec.ts",
@@ -85,12 +85,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-draw",
+      "id": "package:@w-sue/board-draw",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "draw",
       "directory": "packages/engine/draw",
-      "packages": ["@sue/board-draw"],
+      "packages": ["@w-sue/board-draw"],
       "runner": "vitest",
       "tests": [
         "packages/engine/draw/src/__tests__/cards.spec.ts",
@@ -102,12 +102,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-layouts",
+      "id": "package:@w-sue/board-layouts",
       "layer": "foundation",
       "responsibility": "unit-and-integration",
       "feature": "layouts",
       "directory": "packages/engine/layouts",
-      "packages": ["@sue/board-layouts"],
+      "packages": ["@w-sue/board-layouts"],
       "runner": "vitest",
       "tests": [
         "packages/engine/layouts/src/layouts/dag-layout.spec.ts",
@@ -115,12 +115,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-mind",
+      "id": "package:@w-sue/board-mind",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "mind",
       "directory": "packages/engine/mind",
-      "packages": ["@sue/board-mind"],
+      "packages": ["@w-sue/board-mind"],
       "runner": "vitest",
       "tests": [
         "packages/engine/mind/src/cell-branch-routing.spec.ts",
@@ -133,22 +133,22 @@
       ]
     },
     {
-      "id": "package:@sue/board-uml",
+      "id": "package:@w-sue/board-uml",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "uml",
       "directory": "packages/engine/uml",
-      "packages": ["@sue/board-uml"],
+      "packages": ["@w-sue/board-uml"],
       "runner": "vitest",
       "tests": ["packages/engine/uml/src/uml.spec.ts"]
     },
     {
-      "id": "package:@sue/board-workflow",
+      "id": "package:@w-sue/board-workflow",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "workflow",
       "directory": "packages/engine/workflow",
-      "packages": ["@sue/board-workflow"],
+      "packages": ["@w-sue/board-workflow"],
       "runner": "vitest",
       "tests": [
         "packages/engine/workflow/src/cell-arrangement.spec.ts",
@@ -156,22 +156,22 @@
       ]
     },
     {
-      "id": "package:@sue/board-react-actions",
+      "id": "package:@w-sue/board-react-actions",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "actions",
       "directory": "packages/react/actions",
-      "packages": ["@sue/board-react-actions"],
+      "packages": ["@w-sue/board-react-actions"],
       "runner": "vitest",
       "tests": ["packages/react/actions/src/scope.spec.tsx"]
     },
     {
-      "id": "package:@sue/board-react-architecture",
+      "id": "package:@w-sue/board-react-architecture",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "architecture",
       "directory": "packages/react/architecture",
-      "packages": ["@sue/board-react-architecture"],
+      "packages": ["@w-sue/board-react-architecture"],
       "runner": "vitest",
       "tests": [
         "packages/react/architecture/src/frame-extension.spec.ts",
@@ -179,12 +179,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-react",
+      "id": "package:@w-sue/board-react",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "board",
       "directory": "packages/react/board",
-      "packages": ["@sue/board-react"],
+      "packages": ["@w-sue/board-react"],
       "runner": "vitest",
       "tests": [
         "packages/react/board/src/frame-activation.spec.tsx",
@@ -239,22 +239,22 @@
       ]
     },
     {
-      "id": "package:@sue/board-react-draw",
+      "id": "package:@w-sue/board-react-draw",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "draw",
       "directory": "packages/react/draw",
-      "packages": ["@sue/board-react-draw"],
+      "packages": ["@w-sue/board-react-draw"],
       "runner": "vitest",
       "tests": ["packages/react/draw/src/frame-draw-theme.spec.tsx"]
     },
     {
-      "id": "package:@sue/board-react-mind",
+      "id": "package:@w-sue/board-react-mind",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "mind",
       "directory": "packages/react/mind",
-      "packages": ["@sue/board-react-mind"],
+      "packages": ["@w-sue/board-react-mind"],
       "runner": "vitest",
       "tests": [
         "packages/react/mind/src/frame-extension.spec.tsx",
@@ -264,12 +264,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-react-text",
+      "id": "package:@w-sue/board-react-text",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "text",
       "directory": "packages/react/text",
-      "packages": ["@sue/board-react-text"],
+      "packages": ["@w-sue/board-react-text"],
       "runner": "vitest",
       "tests": [
         "packages/react/text/src/comment-anchors.spec.ts",
@@ -291,12 +291,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-react-uml",
+      "id": "package:@w-sue/board-react-uml",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "uml",
       "directory": "packages/react/uml",
-      "packages": ["@sue/board-react-uml"],
+      "packages": ["@w-sue/board-react-uml"],
       "runner": "vitest",
       "tests": [
         "packages/react/uml/src/frame-extension.spec.tsx",
@@ -304,12 +304,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-react-workflow",
+      "id": "package:@w-sue/board-react-workflow",
       "layer": "rendering",
       "responsibility": "unit-and-integration",
       "feature": "workflow",
       "directory": "packages/react/workflow",
-      "packages": ["@sue/board-react-workflow"],
+      "packages": ["@w-sue/board-react-workflow"],
       "runner": "vitest",
       "tests": [
         "packages/react/workflow/src/frame-extension.spec.ts",
@@ -317,12 +317,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-markdown-to-board",
+      "id": "package:@w-sue/board-markdown-to-board",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "markdown-to-board",
       "directory": "packages/converters/markdown-to-board",
-      "packages": ["@sue/board-markdown-to-board"],
+      "packages": ["@w-sue/board-markdown-to-board"],
       "runner": "vitest",
       "tests": [
         "packages/converters/markdown-to-board/src/index.spec.ts",
@@ -330,12 +330,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-markdown-to-text",
+      "id": "package:@w-sue/board-markdown-to-text",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "markdown-to-text",
       "directory": "packages/converters/markdown-to-text",
-      "packages": ["@sue/board-markdown-to-text"],
+      "packages": ["@w-sue/board-markdown-to-text"],
       "runner": "vitest",
       "tests": [
         "packages/converters/markdown-to-text/src/index.spec.ts",
@@ -343,12 +343,12 @@
       ]
     },
     {
-      "id": "package:@sue/board-mermaid-to-board",
+      "id": "package:@w-sue/board-mermaid-to-board",
       "layer": "domain",
       "responsibility": "unit-and-integration",
       "feature": "mermaid-to-board",
       "directory": "packages/converters/mermaid-to-board",
-      "packages": ["@sue/board-mermaid-to-board"],
+      "packages": ["@w-sue/board-mermaid-to-board"],
       "runner": "vitest",
       "tests": [
         "packages/converters/mermaid-to-board/src/documents.spec.ts",
@@ -359,12 +359,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-file-workspace",
+      "id": "package:@w-sue/verd-board-file-workspace",
       "layer": "services",
       "responsibility": "unit-and-integration",
       "feature": "file-workspace",
       "directory": "packages/workspace/file-workspace",
-      "packages": ["@sue/verd-board-file-workspace"],
+      "packages": ["@w-sue/verd-board-file-workspace"],
       "runner": "vitest",
       "tests": [
         "packages/workspace/file-workspace/src/edit-lease.spec.ts",
@@ -372,12 +372,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-workspace",
+      "id": "package:@w-sue/verd-board-workspace",
       "layer": "services",
       "responsibility": "unit-and-integration",
       "feature": "core",
       "directory": "packages/workspace/core",
-      "packages": ["@sue/verd-board-workspace"],
+      "packages": ["@w-sue/verd-board-workspace"],
       "runner": "vitest",
       "tests": [
         "packages/workspace/core/src/documents/document-files.spec.ts",
@@ -398,12 +398,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-agent-patterns",
+      "id": "package:@w-sue/verd-board-agent-patterns",
       "layer": "services",
       "responsibility": "unit-and-integration",
       "feature": "patterns",
       "directory": "packages/agent/patterns",
-      "packages": ["@sue/verd-board-agent-patterns"],
+      "packages": ["@w-sue/verd-board-agent-patterns"],
       "runner": "vitest",
       "tests": [
         "packages/agent/patterns/src/isolation.spec.ts",
@@ -411,12 +411,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-agent",
+      "id": "package:@w-sue/verd-board-agent",
       "layer": "services",
       "responsibility": "unit-and-integration",
       "feature": "runtime",
       "directory": "packages/agent/runtime",
-      "packages": ["@sue/verd-board-agent"],
+      "packages": ["@w-sue/verd-board-agent"],
       "inputs": [
         "scripts/test-agent-consumer.mjs",
         "tests/fixtures/local-codex.mjs",
@@ -442,12 +442,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-app",
+      "id": "package:@w-sue/verd-board-app",
       "layer": "product",
       "responsibility": "unit-and-integration",
       "feature": "app",
       "directory": "packages/product/app",
-      "packages": ["@sue/verd-board-app"],
+      "packages": ["@w-sue/verd-board-app"],
       "runner": "vitest",
       "tests": [
         "packages/product/app/src/app-echo.spec.tsx",
@@ -500,12 +500,12 @@
       ]
     },
     {
-      "id": "package:@sue/verd-board-ui",
+      "id": "package:@w-sue/verd-board-ui",
       "layer": "product",
       "responsibility": "unit-and-integration",
       "feature": "ui",
       "directory": "packages/product/ui",
-      "packages": ["@sue/verd-board-ui"],
+      "packages": ["@w-sue/verd-board-ui"],
       "runner": "vitest",
       "tests": [
         "packages/product/ui/src/canvas/dialogs/frame-image-export-dialog.spec.tsx",
@@ -612,14 +612,14 @@
       "directory": "tests/contracts",
       "packages": [
         "domain-contracts",
-        "@sue/board-core",
-        "@sue/board-common",
-        "@sue/board-draw",
-        "@sue/board-mind",
-        "@sue/board-workflow",
-        "@sue/board-architecture",
-        "@sue/board-uml",
-        "@sue/board-layouts"
+        "@w-sue/board-core",
+        "@w-sue/board-common",
+        "@w-sue/board-draw",
+        "@w-sue/board-mind",
+        "@w-sue/board-workflow",
+        "@w-sue/board-architecture",
+        "@w-sue/board-uml",
+        "@w-sue/board-layouts"
       ],
       "runner": "vitest",
       "tests": [
@@ -753,7 +753,7 @@
         "apps/desktop/electron-builder-hooks.cjs"
       ],
       "inputDirectories": ["workspace", "packages/agent/patterns"],
-      "packages": ["@sue/verd-board-agent"]
+      "packages": ["@w-sue/verd-board-agent"]
     },
     {
       "id": "script:gate-runner",
@@ -913,7 +913,7 @@
         "scripts/test-agent-resources.mjs"
       ],
       "inputDirectories": ["workspace", "packages/agent/patterns"],
-      "packages": ["@sue/verd-board-agent"]
+      "packages": ["@w-sue/verd-board-agent"]
     },
     {
       "id": "script:prepare-agent-resources",
@@ -953,7 +953,7 @@
         "packages/workspace/core/package.json"
       ],
       "inputDirectories": ["workspace", "packages/agent/patterns"],
-      "packages": ["@sue/verd-board-agent"]
+      "packages": ["@w-sue/verd-board-agent"]
     },
     {
       "id": "script:quality-gate",
@@ -1303,7 +1303,7 @@
         "packages/workspace/core/package.json"
       ],
       "inputDirectories": ["workspace", "packages/agent/patterns"],
-      "packages": ["@sue/verd-board-agent"]
+      "packages": ["@w-sue/verd-board-agent"]
     },
     {
       "id": "e2e:web:ai-canvas-examples",
@@ -1314,8 +1314,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1331,8 +1331,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1349,8 +1349,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1366,8 +1366,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1383,8 +1383,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1400,8 +1400,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1417,8 +1417,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1434,8 +1434,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1451,8 +1451,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1468,8 +1468,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1485,8 +1485,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1502,8 +1502,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1519,8 +1519,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1536,8 +1536,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1553,8 +1553,8 @@
       "host": "web",
       "runtime": "development",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1570,8 +1570,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1587,8 +1587,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1604,8 +1604,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1621,8 +1621,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1638,8 +1638,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1655,8 +1655,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1672,8 +1672,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1689,8 +1689,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1706,8 +1706,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1723,8 +1723,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1740,8 +1740,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1757,8 +1757,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1774,8 +1774,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1791,8 +1791,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1808,8 +1808,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1825,8 +1825,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1842,8 +1842,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1859,8 +1859,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1876,8 +1876,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1893,8 +1893,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1910,8 +1910,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1927,8 +1927,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1945,8 +1945,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1962,8 +1962,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1979,8 +1979,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -1996,8 +1996,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2013,8 +2013,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2030,8 +2030,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2053,8 +2053,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2070,8 +2070,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2087,8 +2087,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2104,8 +2104,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2121,8 +2121,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2138,8 +2138,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2155,8 +2155,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2172,8 +2172,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2189,8 +2189,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2206,8 +2206,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2223,8 +2223,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2240,8 +2240,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2257,8 +2257,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2274,8 +2274,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2291,8 +2291,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2308,8 +2308,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2325,8 +2325,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2342,8 +2342,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2359,8 +2359,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2376,8 +2376,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2392,7 +2392,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/agent-patterns.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2404,7 +2404,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/appearance.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2416,7 +2416,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/architecture-cards.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2428,7 +2428,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/builtin-workspace-update.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2441,7 +2441,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/command-palette.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2453,7 +2453,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/demo.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2466,7 +2466,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "development",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/dev-runtime.spec.ts"],
       "inputs": [
         "scripts/test-agent-resources.mjs",
@@ -2481,7 +2481,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/diagram-colors.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2493,7 +2493,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/diagram-readability.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2506,7 +2506,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/document-references.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2518,7 +2518,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/document-resources.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2530,7 +2530,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/document-table.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2542,7 +2542,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/file-failure-recovery.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2554,7 +2554,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/find-bar.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2566,7 +2566,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/frame-activation.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2578,7 +2578,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/geometry-layout.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2590,7 +2590,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/git-history.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2602,7 +2602,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/mind-summary.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2614,7 +2614,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/optimized-routing.spec.ts"],
       "inputs": [
         "scripts/test-agent-resources.mjs",
@@ -2629,7 +2629,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "packaged",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/packaged.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2642,7 +2642,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/port-interactions.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2654,7 +2654,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/presentation.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2666,7 +2666,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/product-closure.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2678,7 +2678,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/property-panel.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2690,7 +2690,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/reference-navigation.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2703,7 +2703,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/resource-migration.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2715,7 +2715,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/settings-center.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2727,7 +2727,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/sidebar-selection.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2739,7 +2739,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/startup-ui.spec.ts"],
       "currentBuild": true,
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2752,7 +2752,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/uml.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2764,7 +2764,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace-agent.spec.ts"],
       "inputs": [
         "scripts/test-agent-resources.mjs",
@@ -2782,7 +2782,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace-management.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2794,7 +2794,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace-skills.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2806,7 +2806,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace-switching.spec.ts"],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
@@ -2819,7 +2819,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace-tabs.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2831,7 +2831,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/workspace.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2859,7 +2859,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/external-files.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
@@ -2872,8 +2872,8 @@
       "host": "web",
       "runtime": "production",
       "packages": [
-        "@sue/verd-board-app",
-        "@sue/verd-board-ui",
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
         "service",
         "web"
       ],
@@ -2891,7 +2891,7 @@
       "runner": "playwright",
       "host": "desktop",
       "runtime": "production",
-      "packages": ["@sue/verd-board-app", "@sue/verd-board-ui", "desktop"],
+      "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
       "tests": ["tests/desktop-e2e/src/comments.spec.ts"],
       "inputs": [
         "scripts/test-agent-resources.mjs",

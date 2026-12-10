@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-markdown-to-text",
+  "name": "@w-sue/board-markdown-to-text",
   "version": "0.2.2",
   "description": "Markdown to VerdBoard text document converter",
   "main": "./dist/index.cjs",
@@ -20,7 +20,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-common": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
     "remark-gfm": "^4.0.0",
     "remark-math": "6.0.0",
     "remark-parse": "^11.0.0",
@@ -40,7 +40,7 @@
   ],
   "publishConfig": {
     "access": "public",
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "main": "./dist/index.cjs",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",
@@ -55,7 +55,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/converters/markdown-to-text"
   }
 }

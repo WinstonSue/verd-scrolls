@@ -7,13 +7,13 @@ import {
   createFsWorkspaceHost,
   type createLocalWorkspaceManager,
   withWorkspaceLock,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import {
   normalizeWorkspaceSessionState,
   normalizeTrashEntryId,
   normalizeWorkspacePath,
   partitionCellStore,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { migrateLegacyCellWorkspace } from '../../../packages/product/app/src/migration/cell-workspace';
 import {
   encodeServiceValue,

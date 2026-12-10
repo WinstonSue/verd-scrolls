@@ -1,7 +1,7 @@
 import { act, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FramePropertyGroup, FramePropertyPanel } from '@sue/board-react';
+import { FramePropertyGroup, FramePropertyPanel } from '@w-sue/board-react';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

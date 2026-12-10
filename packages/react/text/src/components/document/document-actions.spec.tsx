@@ -1,5 +1,5 @@
-import { createBlockText } from '@sue/board-common';
-import type { CommentThread } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
+import type { CommentThread } from '@w-sue/board-common';
 import type { Editor } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { captureTextCommentAnchor } from '../../comment-anchors';

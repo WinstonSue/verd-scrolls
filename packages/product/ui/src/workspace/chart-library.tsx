@@ -1,4 +1,4 @@
-import { useActionSource, type ActionSource } from '@sue/board-react-actions';
+import { useActionSource, type ActionSource } from '@w-sue/board-react-actions';
 import { bindWorkspaceAction } from './workspace-action-bindings';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Search, TriangleAlert } from 'lucide-react';

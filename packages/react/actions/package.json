@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-react-actions",
+  "name": "@w-sue/board-react-actions",
   "version": "0.2.1",
   "private": false,
   "type": "module",
@@ -13,7 +13,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-common": "workspace:*",
+    "@w-sue/board-common": "workspace:*",
     "lucide-react": "1.47.0"
   },
   "peerDependencies": {
@@ -57,12 +57,12 @@
       },
       "./style.css": "./dist/style.css"
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/react/actions"
   }
 }

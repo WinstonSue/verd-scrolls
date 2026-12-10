@@ -3,17 +3,17 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 
 export const schemaRuntimePackages = new Set([
-  '@sue/schema-settings-core',
-  '@sue/schema-settings-react',
-  '@sue/schema-core',
-  '@sue/schema-core-engine',
-  '@sue/schema-core-path',
-  '@sue/schema-core-reactive',
-  '@sue/schema-core-schema',
-  '@sue/schema-core-shared',
-  '@sue/schema-core-validator',
-  '@sue/schema-view-react',
-  '@sue/schema-view-grid',
+  '@w-sue/schema-settings-core',
+  '@w-sue/schema-settings-react',
+  '@w-sue/schema-core',
+  '@w-sue/schema-core-engine',
+  '@w-sue/schema-core-path',
+  '@w-sue/schema-core-reactive',
+  '@w-sue/schema-core-schema',
+  '@w-sue/schema-core-shared',
+  '@w-sue/schema-core-validator',
+  '@w-sue/schema-view-react',
+  '@w-sue/schema-view-grid',
 ]);
 
 /** Candidate packages are confined to disposable installs; committed manifests use registry versions. */

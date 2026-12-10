@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   validateNativeWorkspace,
   workspaceFileId,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { digest, readNativeSnapshotUnlocked } from './workspace-lock';
 
 export type BuiltinWorkspaceKind = 'project' | 'agent-patterns';

@@ -1,4 +1,4 @@
-import type { CellId } from '@sue/board-core';
+import type { CellId } from '@w-sue/board-core';
 import type { CommitRequest } from '../host/workspace-host';
 import type { SaveStatus } from './save-status';
 import type { WorkspaceFileEntry } from './workspace-session';

@@ -13,12 +13,12 @@ import {
 import {
   DocumentAssetContext,
   DocumentResourcesContext,
-} from '@sue/board-react-text';
+} from '@w-sue/board-react-text';
 import {
   createWorkspaceLink,
   parseWorkspaceLink,
   type WorkspaceFileTarget,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   DocumentPage,
   FrameAppMenu,
@@ -34,7 +34,7 @@ import {
   PreviewMountProvider,
   VmDialog,
   type DocumentEditorController,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   openWorkspaceSession,
   workspaceFileId,
@@ -49,7 +49,7 @@ import {
   type LocalAgentClient,
   type LocalAgentHandoff,
   type LocalOptimizationScope,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   createCanvasSession,
   type CanvasSession,
@@ -70,7 +70,7 @@ import {
   type OptimizationRun,
 } from './documents/workspace-agent-dialog';
 
-export type { ExternalFileBinding } from '@sue/verd-board-workspace';
+export type { ExternalFileBinding } from '@w-sue/verd-board-workspace';
 export interface ExternalFileActions {
   rename?(stem: string): Promise<string>;
   onRenamed?(listener: (name: string) => void): () => void;
@@ -203,14 +203,14 @@ function ExternalFileEditor({
   const busyOperation = useRef(false);
   const [restore, setRestore] = useState<{
     revision: number;
-    selection?: import('@sue/verd-board-ui').DocumentSelection;
+    selection?: import('@w-sue/verd-board-ui').DocumentSelection;
   }>();
   const canvasSession = useRef<CanvasSession | null>(null);
   const fileTitle = useRef<InlineFileTitleController>(null);
   const fileMenu = useRef<HTMLButtonElement>(null);
   const documentController = useRef<DocumentEditorController | null>(null);
   const canvasController = useRef<
-    import('@sue/verd-board-ui').FrameCanvasController | null
+    import('@w-sue/verd-board-ui').FrameCanvasController | null
   >(null);
   const dialogFocused = useRef(false);
   const inDialog = !!closeDialog;
@@ -428,7 +428,7 @@ function ExternalFileEditor({
           setRestore({
             revision: Date.now(),
             selection: result.restored
-              .selection as import('@sue/verd-board-ui').DocumentSelection,
+              .selection as import('@w-sue/verd-board-ui').DocumentSelection,
           });
       },
       redo: async () => {
@@ -438,7 +438,7 @@ function ExternalFileEditor({
           setRestore({
             revision: Date.now(),
             selection: result.restored
-              .selection as import('@sue/verd-board-ui').DocumentSelection,
+              .selection as import('@w-sue/verd-board-ui').DocumentSelection,
           });
       },
     }),

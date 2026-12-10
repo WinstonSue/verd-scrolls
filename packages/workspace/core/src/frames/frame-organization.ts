@@ -1,4 +1,4 @@
-import type { CellId } from '@sue/board-core';
+import type { CellId } from '@w-sue/board-core';
 import type { FrameFileV2 } from './frame-files';
 
 /** @deprecated Read compatibility only. All diagrams are independent files. */

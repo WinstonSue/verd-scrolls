@@ -7,11 +7,11 @@ import {
   independentFileIdentity,
   listQuickFiles,
   resolveQuickPath,
-} from '@sue/verd-board-app/node';
+} from '@w-sue/verd-board-app/node';
 import type {
   IndependentFileRef,
   WorkspaceFileOpenTarget,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';
 import { createRecentIndependentFiles } from './recent-independent-files';
 import {
   launchFiles,
@@ -22,20 +22,20 @@ import type {
   LocalAgentRequest,
   QuickFileKind,
   WorkspaceFile,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import {
   createLocalCodexRunner,
   createWorkspaceEditClientBindings,
   withWorkspaceLock,
   type NativeSnapshot,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import { realpath, stat } from 'node:fs/promises';
 import {
   normalizeWorkspacePath,
   isCanvasPath,
   quickDiagramKinds,
   workspaceFileDisplayName,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { createBuiltinWorkspaceUpdater } from './builtin-workspace-update';
 import {
   app,

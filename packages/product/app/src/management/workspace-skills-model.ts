@@ -2,12 +2,12 @@ import {
   patterns,
   loadBuiltinSkill,
   loadPatternGuides,
-} from '@sue/verd-board-agent-patterns/agent';
-import { parseMarkdownToTextDocument } from '@sue/board-markdown-to-text';
+} from '@w-sue/verd-board-agent-patterns/agent';
+import { parseMarkdownToTextDocument } from '@w-sue/board-markdown-to-text';
 import type { createWorkspaceActionRegistry } from '../session/workspace-actions';
-import type { WorkspaceSkillsSettingsProps } from '@sue/verd-board-ui';
+import type { WorkspaceSkillsSettingsProps } from '@w-sue/verd-board-ui';
 import { localizePatterns } from '../documents/pattern-labels';
-import type { WorkspaceSession } from '@sue/verd-board-workspace';
+import type { WorkspaceSession } from '@w-sue/verd-board-workspace';
 import {
   workspaceSkillDefinitions,
   workspaceSkillDefinition,
@@ -17,7 +17,7 @@ import {
   parseSkillDocument,
   serializeWorkspaceSkill,
   type WorkspaceSkillCommit,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export function createWorkspaceSkillsModel(
   session: WorkspaceSession,

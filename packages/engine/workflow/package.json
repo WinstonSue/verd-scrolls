@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-workflow",
+  "name": "@w-sue/board-workflow",
   "version": "0.2.2",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -17,8 +17,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-core": "workspace:*",
-    "@sue/board-layouts": "workspace:*"
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-layouts": "workspace:*"
   },
   "devDependencies": {
     "eslint": "^9.22.0",
@@ -46,12 +46,12 @@
         "default": "./dist/index.js"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/engine/workflow"
   }
 }

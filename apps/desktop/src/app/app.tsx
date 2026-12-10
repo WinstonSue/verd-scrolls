@@ -9,7 +9,7 @@ import {
   createDesktopWorkspaceHost,
   migrateLegacyCellWorkspace,
   type StorageAdapter,
-} from '@sue/verd-board-app';
+} from '@w-sue/verd-board-app';
 import { storage } from '../storage';
 
 function fileHost(binding: ExternalFileBinding): WorkspaceHost {

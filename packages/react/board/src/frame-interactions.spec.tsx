@@ -8,7 +8,7 @@ import {
   type FrameSnapshot,
   type GroupCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -1472,7 +1472,7 @@ it('uses the same automatic preparation for accepted host transactions and delay
   document.body.append(container);
   const root = createRoot(container),
     controller = createRef<FrameCanvasController>();
-  const sent: import('@sue/board-core').CellTransaction[] = [];
+  const sent: import('@w-sue/board-core').CellTransaction[] = [];
   let echo!: () => void;
   function Hosted() {
     const [value, setValue] = useState(original);

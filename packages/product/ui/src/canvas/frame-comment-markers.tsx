@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type RefObject } from 'react';
-import type { CommentThread } from '@sue/board-common';
-import { cellArrangementBounds } from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+import type { CommentThread } from '@w-sue/board-common';
+import { cellArrangementBounds } from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import type { FrameViewStateStore } from './frame-view-state';
 
 export function FrameCommentMarkers({

@@ -6,7 +6,7 @@ import {
   resolveBoardTheme,
   resolveCellAppearance,
   resolveThemeFamily,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { parseMermaidToFrameSnapshot } from './index';
 
 describe('Mermaid authored color sources', () => {

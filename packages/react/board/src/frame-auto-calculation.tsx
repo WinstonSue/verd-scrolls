@@ -19,7 +19,7 @@ import {
   type CellRegistry,
   type CellSelection,
   type CellStore,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createContext,
   useContext,

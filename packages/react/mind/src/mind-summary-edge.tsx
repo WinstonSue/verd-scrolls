@@ -4,16 +4,16 @@ import {
   resolveBoardTheme,
   type EdgeCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   mindSummaryGeometry,
   setMindSummaryRange,
   type MindSummaryData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   frameInteractiveColors,
   type FrameRenderContext,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { memo, useMemo, useRef, useState, type PointerEvent } from 'react';
 
 const VisibleBracket = memo(function VisibleBracket({

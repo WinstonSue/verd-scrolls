@@ -2,7 +2,7 @@ import {
   BoardTextController,
   BoardTextDocument,
   BoardTextMarks,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { FontSizes, MarkTypes } from './types';
 
 const markMap: Record<MarkTypes, keyof BoardTextMarks> = {

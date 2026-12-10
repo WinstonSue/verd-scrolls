@@ -15,7 +15,6 @@ jobs:
   main:
     runs-on: ubuntu-latest
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.ALIYUN_SUE_NPM_TOKEN }}
       YLIB_NPM_TOKEN: ${{ secrets.ALIYUN_YLIB_NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -28,8 +27,8 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
-          registry-url: 'https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/'
-          scope: '@sue'
+          registry-url: 'https://registry.npmjs.org/'
+          scope: '@w-sue'
 
       - name: Configure @ylib authentication
         run: |

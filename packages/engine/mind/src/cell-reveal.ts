@@ -4,7 +4,7 @@ import {
   isNodeCell,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 /** Collapsed ancestors needed to show one topic, relation, summary or group. */
 export function prepareMindReveal(

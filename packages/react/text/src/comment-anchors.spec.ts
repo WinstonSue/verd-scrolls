@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardTextNode, CommentThread } from '@sue/board-common';
+import type { BoardTextNode, CommentThread } from '@w-sue/board-common';
 import {
   captureTextCommentAnchor,
   reconcileTextComments,

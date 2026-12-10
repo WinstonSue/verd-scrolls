@@ -25,7 +25,7 @@ const DEFAULT_EXTERNALS: (string | RegExp)[] = [
   'react/jsx-runtime',
   // Runtime packages stay external; their public styles must be included in
   // the consumer's stylesheet rather than disappearing as external imports.
-  /^@sue\/(?!.*\.(?:css|scss)$)/,
+  /^@w-sue\/(?!.*\.(?:css|scss)$)/,
 ];
 
 export function createLibViteConfig(options: LibViteOptions): UserConfig {

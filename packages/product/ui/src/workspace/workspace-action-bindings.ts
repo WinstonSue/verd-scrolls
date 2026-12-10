@@ -4,8 +4,8 @@ import {
   type ActionResult,
   type ActionState,
   type BoundAction,
-} from '@sue/board-common';
-import type { ActionSource } from '@sue/board-react-actions';
+} from '@w-sue/board-common';
+import type { ActionSource } from '@w-sue/board-react-actions';
 
 /** Captures the workspace identity and the explicit menu target before focus moves. */
 export interface WorkspaceActionBinding {

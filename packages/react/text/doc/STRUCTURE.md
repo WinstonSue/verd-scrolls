@@ -1,4 +1,4 @@
-# @sue/board-react-text 结构
+# @w-sue/board-react-text 结构
 
 ```
 src/

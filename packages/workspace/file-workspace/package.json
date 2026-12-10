@@ -1,5 +1,5 @@
 {
-  "name": "@sue/verd-board-file-workspace",
+  "name": "@w-sue/verd-board-file-workspace",
   "version": "0.2.1",
   "private": false,
   "type": "module",
@@ -37,12 +37,12 @@
         "require": "./dist/index.cjs"
       }
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/WinstonSue/verd-board.git",
+    "url": "https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/workspace/file-workspace"
   }
 }

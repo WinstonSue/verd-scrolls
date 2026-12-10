@@ -21,7 +21,7 @@ import {
   formatActionShortcut,
   useActionSource,
   type ActionSource,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import { usePortalRoot } from '../../shared/components/portal-root';
 import { useI18n } from '../../i18n';
 

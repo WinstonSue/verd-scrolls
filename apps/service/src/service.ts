@@ -8,11 +8,11 @@ import {
   createLocalWorkspaceManager,
   createBuiltinWorkspaceUpdater,
   createLocalCodexRunner,
-} from '@sue/verd-board-agent/node';
+} from '@w-sue/verd-board-agent/node';
 import {
   normalizeWorkspacePath,
   type WorkspaceHandle,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { type ServiceHostApi } from '../../../packages/product/app/src/host/service-protocol';
 import { importBrowserBackup } from './migration';
 

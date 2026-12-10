@@ -1,11 +1,11 @@
-import { createArchitectureFrameSnapshot } from '@sue/board-architecture';
-import { createMindFrameSnapshot } from '@sue/board-mind';
-import { createFrameDrawingTool as createDrawingTool } from '@sue/board-react-draw';
+import { createArchitectureFrameSnapshot } from '@w-sue/board-architecture';
+import { createMindFrameSnapshot } from '@w-sue/board-mind';
+import { createFrameDrawingTool as createDrawingTool } from '@w-sue/board-react-draw';
 import {
   createUmlClassFrameSnapshot,
   createUmlSequenceFrameSnapshot,
-} from '@sue/board-uml';
-import { createWorkflowFrameSnapshot } from '@sue/board-workflow';
+} from '@w-sue/board-uml';
+import { createWorkflowFrameSnapshot } from '@w-sue/board-workflow';
 export const createFrameDrawingTool = (
   options: Parameters<typeof createDrawingTool>[0],
 ) =>

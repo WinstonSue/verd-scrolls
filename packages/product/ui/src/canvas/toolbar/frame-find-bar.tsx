@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { findFrameCells, type CellStore } from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+import { findFrameCells, type CellStore } from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import { useI18n } from '../../i18n';
 import { FindBar } from '../../shared/find-bar';
 

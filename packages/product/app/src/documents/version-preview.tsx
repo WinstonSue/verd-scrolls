@@ -4,30 +4,30 @@ import {
   DocumentPreview,
   WorkspaceButton,
   WorkspaceEmptyState,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   DocumentAssetContext,
   DocumentResourcesContext,
   type DocumentAttachment,
-} from '@sue/board-react-text';
-import { parseAssetLink, parseWorkspaceLink } from '@sue/board-common';
-import type { VersionFile } from '@sue/verd-board-workspace';
+} from '@w-sue/board-react-text';
+import { parseAssetLink, parseWorkspaceLink } from '@w-sue/board-common';
+import type { VersionFile } from '@w-sue/verd-board-workspace';
 import type {
   WorkspaceFileEntry,
   WorkspaceSession,
   WorkspaceSessionSnapshot,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   assembleWorkspaceStore,
   buildFrameReferenceGraph,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   isWorkspaceFile,
   workspaceFileId,
   type DocumentFileV1,
-} from '@sue/verd-board-workspace';
-import { buildWorkspaceReferenceGraph } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { buildWorkspaceReferenceGraph } from '@w-sue/verd-board-workspace';
 import { AttachmentCard, ResourceReader } from './resource-reader';
 import {
   WorkspaceCanvasReference,

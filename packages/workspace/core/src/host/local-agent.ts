@@ -1,4 +1,4 @@
-import { createWorkspaceLink } from '@sue/board-common';
+import { createWorkspaceLink } from '@w-sue/board-common';
 import type { WorkspaceFile } from '../documents/document-files';
 import type { AuthoringDiagnostic } from '../workspace-validation';
 import type { WorkspaceHandle } from './workspace-host';
@@ -11,7 +11,7 @@ export type LocalAgentTarget =
       text?: string;
       cellIds?: string[];
       commentIds?: string[];
-      comments?: import('@sue/board-common').CommentThread[];
+      comments?: import('@w-sue/board-common').CommentThread[];
     }
   | { kind: 'folder'; path: string; folderId?: string }
   | { kind: 'resource'; path: string };

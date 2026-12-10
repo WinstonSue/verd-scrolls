@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { RectangleClient } from '@sue/board-core';
+import type { RectangleClient } from '@w-sue/board-core';
 import type { FrameCameraStore } from './frame-camera-store';
 
 /** Camera updates affect only the mounted layer, leaving scene geometry cached. */

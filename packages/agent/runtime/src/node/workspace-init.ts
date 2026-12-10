@@ -1,11 +1,11 @@
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import { readWorkspaceProjectContext } from './workspace-project';
-import type { WorkspaceEditCredential } from '@sue/verd-board-workspace';
+import type { WorkspaceEditCredential } from '@w-sue/verd-board-workspace';
 import { checkedAuthoringLease } from './authoring-lease';
 import {
   withWorkspaceLock,
   assertWorkspaceEditAccessUnlocked,
-} from '@sue/verd-board-file-workspace';
+} from '@w-sue/verd-board-file-workspace';
 import { migrateWorkspaceMetadataUnlocked } from './workspace-metadata';
 
 /** Explicitly mutating counterpart of context/doctor; Desktop uses the same host open path. */

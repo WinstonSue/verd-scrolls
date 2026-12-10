@@ -17,7 +17,7 @@ import {
   type RectangleClient,
   type Terminal,
   type TerminalEnd,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 export const CONNECTION_SNAP_RADIUS = 10;
 export const CONNECTION_RELEASE_RADIUS = 14;

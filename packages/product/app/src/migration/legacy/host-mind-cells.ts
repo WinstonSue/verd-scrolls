@@ -4,8 +4,8 @@ import {
   type Cell,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
-import { MindKind } from '@sue/board-mind';
+} from '@w-sue/board-core';
+import { MindKind } from '@w-sue/board-mind';
 import {
   type LegacyMindHostNode,
   type MindDocument,

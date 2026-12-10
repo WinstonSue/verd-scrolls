@@ -12,7 +12,7 @@ import {
 } from '../elementSkeleton.js';
 
 import type { Diagram } from 'mermaid/dist/Diagram.js';
-import { StrokeStyle } from '@sue/board-common';
+import { StrokeStyle } from '@w-sue/board-common';
 
 type ARROW_KEYS = keyof typeof SEQUENCE_ARROW_TYPES;
 

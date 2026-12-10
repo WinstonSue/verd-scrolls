@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import type { CommentAnchor, CommentThread } from '@sue/board-common';
+import type { CommentAnchor, CommentThread } from '@w-sue/board-common';
 import { CommentsPanel } from './comments-panel';
 
 (

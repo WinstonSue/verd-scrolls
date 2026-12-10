@@ -40,7 +40,7 @@ Use the root `AGENTS.md` to choose validation scope. `tests/catalog.json` assign
 
 ## 包分层与第三方接入
 
-- `packages/workspace/core`：`@sue/verd-board-workspace`，统一文件模型、Host 契约、Session、条件提交、历史、资源和通用 Git。
+- `packages/workspace/core`：`@w-sue/verd-board-workspace`，统一文件模型、Host 契约、Session、条件提交、历史、资源和通用 Git。
 - `packages/agent/{runtime,patterns}`：独立 Agent API/CLI，以及默认 Skills、执行模板和独立用户推荐库。生产依赖不包含产品 app/ui。
 - `packages/engine`、`packages/react`、`packages/converters`：引擎、React 编辑器/领域插件与格式转换。
 - `packages/product/{app,ui}`：宿主、迁移、应用组合与产品界面；app 根入口和 `/headless` 保留共享核心转导出。
@@ -48,7 +48,7 @@ Use the root `AGENTS.md` to choose validation scope. `tests/catalog.json` assign
 
 当前源码基线为 `0.1.0`。包职责、插件组合和 Actions 接入见[包索引](workspace/文档/包/包索引.verd-doc.json)及[SDK 接入与契约](workspace/文档/包/SDK接入与契约.verd-doc.json)。
 
-项目在现有 Node 服务中挂载 `@sue/verd-board-agent/node` 的 `createProjectWorkspaceService({ projectRoot, workspacePath })`，将请求交给其 `handleRequest(req, res)`；未处理的请求继续交给项目自身路由，退出时调用 `close()`。目录须已存在；也可在项目根 `.verd.config.json` 声明 `{ "workspace": "docs" }`，省略 `workspacePath`。默认仅面向本机 HTTP 使用。
+项目在现有 Node 服务中挂载 `@w-sue/verd-board-agent/node` 的 `createProjectWorkspaceService({ projectRoot, workspacePath })`，将请求交给其 `handleRequest(req, res)`；未处理的请求继续交给项目自身路由，退出时调用 `close()`。目录须已存在；也可在项目根 `.verd.config.json` 声明 `{ "workspace": "docs" }`，省略 `workspacePath`。默认仅面向本机 HTTP 使用。
 
 前端继续使用同一 `WorkspaceApp`，服务握手声明固定工作区的能力。完整 Node 挂载示例、目录范围和保存契约见原生 React 接入文档。`createWebWorkspaceHost` 仍提供独立 IndexedDB 工作区，不代表磁盘上的项目目录。
 
@@ -56,9 +56,9 @@ Use the root `AGENTS.md` to choose validation scope. `tests/catalog.json` assign
 
 ```tsx
 import { useMemo } from 'react';
-import { WorkspaceApp, createServiceWorkspaceHost } from '@sue/verd-board-app';
-import '@sue/verd-board-ui/style.css';
-import '@sue/verd-board-app/style.css';
+import { WorkspaceApp, createServiceWorkspaceHost } from '@w-sue/verd-board-app';
+import '@w-sue/verd-board-ui/style.css';
+import '@w-sue/verd-board-app/style.css';
 export function App() {
   const host = useMemo(() => createServiceWorkspaceHost({ baseUrl: '/api/v1' }), []);
   return <WorkspaceApp host={host} />;

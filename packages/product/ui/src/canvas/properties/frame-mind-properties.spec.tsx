@@ -1,23 +1,23 @@
-import { createBlockText } from '@sue/board-common';
+import { createBlockText } from '@w-sue/board-common';
 import {
   createCellRuntime,
   isFrameCell,
   type CellOperation,
   type FrameCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   addMindChild,
   createMindChildCell,
   createMindFrameSnapshot,
   type MindNodeData,
   type MindRootData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../../tests/fixtures/plugins/registry';
-import { FrameMindProperties } from '@sue/board-react-mind';
+import { FrameMindProperties } from '@w-sue/board-react-mind';
 import { I18nProvider } from '../../i18n';
 
 (

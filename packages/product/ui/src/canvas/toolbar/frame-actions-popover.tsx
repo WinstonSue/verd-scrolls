@@ -6,11 +6,11 @@ import {
   actionLabel,
   deriveBoardTextPlainText,
   isBoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   formatActionShortcut,
   useActionSource,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import {
   frameScene,
   groupAncestors,
@@ -22,8 +22,8 @@ import {
   selectionAllows,
   type CellSelection,
   type CellStore,
-} from '@sue/board-core';
-import type { FrameCanvasController } from '@sue/board-react';
+} from '@w-sue/board-core';
+import type { FrameCanvasController } from '@w-sue/board-react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,

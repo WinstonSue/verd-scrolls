@@ -13,7 +13,7 @@ import {
   type FrameMount,
   type NodeCell,
   type NodeGeometry,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   ConnectingPosition,
   GlobalLayout,
@@ -22,7 +22,7 @@ import {
   isHorizontalLogicLayout,
   isIndentedLayout,
   type OriginNode,
-} from '@sue/board-layouts';
+} from '@w-sue/board-layouts';
 import { moveMindChild } from './cell-drag';
 import {
   mindCellMetrics,
@@ -58,14 +58,14 @@ export abstract class MindNodeUtil extends NodeUtil {
       resize: false,
     };
   }
-  override resize(): import('@sue/board-core').CellOperation[] {
+  override resize(): import('@w-sue/board-core').CellOperation[] {
     return [];
   }
   override rotate(
     _store: CellStore,
     cell: Cell,
     geometry: NodeGeometry,
-  ): import('@sue/board-core').CellOperation[] {
+  ): import('@w-sue/board-core').CellOperation[] {
     return isNodeCell(cell)
       ? [
           {
@@ -359,7 +359,7 @@ export const layoutMindCells = (
       rightNodeCount,
     };
   };
-  (frame as import('@sue/board-core').FrameCell).children.forEach((id) => {
+  (frame as import('@w-sue/board-core').FrameCell).children.forEach((id) => {
     const center = store.cells[id];
     if (!isNodeCell(center) || center.kind !== MindKind.mindRoot) return;
     effectiveOptions = {

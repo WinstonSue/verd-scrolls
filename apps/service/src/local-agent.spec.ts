@@ -8,7 +8,7 @@ import {
   encodeServiceValue,
   type ServiceValue,
   type WorkspaceHandle,
-} from '@sue/verd-board-app/headless';
+} from '@w-sue/verd-board-app/headless';
 import { createLocalService } from './service';
 
 it('requires a trusted origin and the caller workspace lease', async () => {

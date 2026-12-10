@@ -1,10 +1,10 @@
-import { createInlineText, reviseBoardText } from '@sue/board-common';
+import { createInlineText, reviseBoardText } from '@w-sue/board-common';
 import {
   createCellRuntime,
   ThemeColorMode,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../tests/fixtures/plugins/registry';
 import {

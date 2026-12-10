@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgePanel } from './knowledge-panel';
 import { createKnowledgeIndexer } from './knowledge-index';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
 import type { PreviewOptions } from './workspace-previews';
-vi.mock('@sue/verd-board-ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@sue/verd-board-ui')>()),
+vi.mock('@w-sue/verd-board-ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@w-sue/verd-board-ui')>()),
   DocumentPreview: () => <div data-testid="static-preview">只读正文</div>,
 }));
 vi.mock('./workspace-previews', () => ({

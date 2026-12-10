@@ -18,7 +18,7 @@ import {
   type NodeCell,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { ArchitectureEdgeData } from './types';
 import { planArchitectureDrop } from './containers';
 import { ArchitectureKind, type ArchitectureLayerData } from './public-api';

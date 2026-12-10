@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { getSchema } from '@tiptap/react';
 import { DOMSerializer } from '@tiptap/pm/model';
-import type { BoardTextDocument } from '@sue/board-common';
+import type { BoardTextDocument } from '@w-sue/board-common';
 import { createDocumentExtensions } from '../../constants/editor-config';
 import { createDocumentHeadingSlugger } from '../../utils/heading-slug';
 import type {

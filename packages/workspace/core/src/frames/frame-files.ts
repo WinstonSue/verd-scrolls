@@ -1,12 +1,12 @@
-import { remapSwimlaneMembers } from '@sue/board-draw';
+import { remapSwimlaneMembers } from '@w-sue/board-draw';
 import {
   isCommentThreads,
   remapCommentThreads,
   type CommentThread,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { isContentProperties } from '../documents/content-properties';
-import { type MindRootData } from '@sue/board-mind';
-import { remapUmlCell } from '@sue/board-uml';
+import { type MindRootData } from '@w-sue/board-mind';
+import { remapUmlCell } from '@w-sue/board-uml';
 import { createWorkspaceCellRegistry } from './plugins';
 
 import {
@@ -27,7 +27,7 @@ import {
   type FrameCell,
   type FrameReferenceCell,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type { WorkspaceFile } from '../documents/document-files';
 import type { FrameOrganization } from './frame-organization';
 

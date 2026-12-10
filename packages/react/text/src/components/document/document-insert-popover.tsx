@@ -42,7 +42,7 @@ import {
   Type,
   type LucideIcon,
 } from 'lucide-react';
-import type { BoundAction } from '@sue/board-common';
+import type { BoundAction } from '@w-sue/board-common';
 import type { DocumentReferenceChoice } from '../../types/document';
 import { useDocumentBubble } from './document-editor-bubble';
 import { documentInsertActions } from './document-insert-actions';

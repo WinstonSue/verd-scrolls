@@ -8,7 +8,7 @@ import {
   type ConfigPanelProps,
   type SettingsDefinition,
   type SettingsComponents,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 import {
   Children,
   createContext,
@@ -22,7 +22,7 @@ import { NumberEditor, type NumberProps } from './frame-property-number';
 import { useFrameI18n } from './frame-i18n';
 import { FramePropertyContext } from './frame-property-panel';
 
-export { defineSettings } from '@sue/schema-settings-react';
+export { defineSettings } from '@w-sue/schema-settings-react';
 export type {
   ConfigPanelProps,
   SettingsDefinition,
@@ -30,7 +30,7 @@ export type {
   FieldState,
   SettingEditorProps,
   SettingsRequest,
-} from '@sue/schema-settings-react';
+} from '@w-sue/schema-settings-react';
 
 type FrameSettingsComponents = Pick<SettingsComponents<ControlProps>, 'select'>;
 const SettingsComponentsContext = createContext<FrameSettingsComponents>({});

@@ -1,11 +1,11 @@
-import { ArchitectureKind } from '@sue/board-architecture';
+import { ArchitectureKind } from '@w-sue/board-architecture';
 import {
   createCellStore,
   createFrameCell,
   type Cell,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   type ArchitectureDocument,
   type ArchitectureNodeKind,

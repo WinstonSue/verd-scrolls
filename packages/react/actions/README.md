@@ -1,14 +1,14 @@
-# @sue/board-react-actions
+# @w-sue/board-react-actions
 
-Shared React action scopes, command palette and shortcut help. React 18 or later is required. The runtime depends only on React and `@sue/board-common`; it does not import the board renderer, text editor or product packages.
+Shared React action scopes, command palette and shortcut help. React 18 or later is required. The runtime depends only on React and `@w-sue/board-common`; it does not import the board renderer, text editor or product packages.
 
 <!-- consumer-example -->
 
 ```tsx
 import { useEffect, useMemo, useRef } from 'react';
-import { createActionRegistry } from '@sue/board-common';
-import { ActionScope } from '@sue/board-react-actions';
-import '@sue/board-react-actions/style.css';
+import { createActionRegistry } from '@w-sue/board-common';
+import { ActionScope } from '@w-sue/board-react-actions';
+import '@w-sue/board-react-actions/style.css';
 
 export function ActionsExample() {
   const registry = useMemo(() => {

@@ -8,8 +8,8 @@ import {
   type BoardStyleColor,
   type EdgeCell,
   type NodeCell,
-} from '@sue/board-core';
-import { createUmlClassCell } from '@sue/board-uml';
+} from '@w-sue/board-core';
+import { createUmlClassCell } from '@w-sue/board-uml';
 import {
   umlThemeAppearance,
   resolveUmlPartAppearance,

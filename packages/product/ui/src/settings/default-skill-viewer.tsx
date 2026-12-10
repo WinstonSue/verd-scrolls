@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import type { BoardTextDocument } from '@sue/board-common';
-import { DocumentEditor } from '@sue/board-react-text';
+import type { BoardTextDocument } from '@w-sue/board-common';
+import { DocumentEditor } from '@w-sue/board-react-text';
 import { WorkspaceButton } from '../shared/workspace-design';
 
 export interface DefaultSkillContent {

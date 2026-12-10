@@ -18,7 +18,7 @@ import {
   type LocalOptimizationTarget,
   type LocalAgentPreviewFile,
   type WorkspaceEditCredential,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { applyPreparedBatch } from '../apply';
 import { describeAuthoring, prepareAuthoringBatch } from '../authoring';
 import type { PreparedBatch } from '../types';

@@ -1,5 +1,5 @@
-import type { NodeCell, Point } from '@sue/board-core';
-import { flattenCurve } from '@sue/board-core';
+import type { NodeCell, Point } from '@w-sue/board-core';
+import { flattenCurve } from '@w-sue/board-core';
 import { describe, expect, it } from 'vitest';
 import {
   hitVectorLine,

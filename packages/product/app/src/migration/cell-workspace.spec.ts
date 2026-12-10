@@ -6,14 +6,14 @@ import {
   isNodeCell,
   resolveAnchor,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   pathNodePoints,
   tableGrid,
   validateTableData,
   type TableCellData,
   type VectorLineData,
-} from '@sue/board-draw';
+} from '@w-sue/board-draw';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createTestCellRegistry } from '../../../../../tests/fixtures/plugins/registry';
@@ -259,7 +259,7 @@ describe('legacy cell workspace migration', () => {
         ],
       },
     };
-    (store.cells.root as import('@sue/board-core').FrameCell).children = [
+    (store.cells.root as import('@w-sue/board-core').FrameCell).children = [
       'line',
     ];
     const snapshot = await migrateLegacyCellWorkspace(

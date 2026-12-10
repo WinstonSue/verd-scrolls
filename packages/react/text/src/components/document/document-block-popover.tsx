@@ -17,7 +17,7 @@ import {
   TextSelection,
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import type { BoundAction } from '@sue/board-common';
+import type { BoundAction } from '@w-sue/board-common';
 import type { DocumentEditorController } from '../../types/document';
 import {
   blockAtBoundary,

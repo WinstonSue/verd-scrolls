@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ActionResult } from '@sue/board-common';
+import type { ActionResult } from '@w-sue/board-common';
 import { enterDocumentPresentation } from './presentation-entry';
 
 it.each(['completed', 'rejected', 'stale', 'thrown'] as const)(

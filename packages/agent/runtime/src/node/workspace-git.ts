@@ -22,7 +22,7 @@ import {
   type GitVersionFile,
   type GitOperationPlan,
   type GitCleanupState,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   appPublishTempBase,
   assertGitDiskPath,
@@ -1981,7 +1981,7 @@ export function createNodeWorkspaceGit(root: string, options: GitOptions = {}) {
     state: WorkspaceGitStatus,
   ): Promise<WorkspaceGitResult> {
     const { planGitPurge, rewriteGitPurge } =
-      await import('@sue/verd-board-workspace');
+      await import('@w-sue/verd-board-workspace');
     if (request.type === 'purge-plan') {
       requireReady(state);
       if (state.cleanup && state.cleanup.phase !== 'acknowledged')

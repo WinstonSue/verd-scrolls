@@ -1,16 +1,16 @@
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import {
   createCellStore,
   createFrameCell,
   deleteCells,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import type {
   FrameCanvasController,
   FrameCanvasProps,
   FrameCanvasViewState,
   FrameRichTextField,
-} from '@sue/board-react';
+} from '@w-sue/board-react';
 import { act, forwardRef, type ComponentProps, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,8 +25,8 @@ vi.mock('@floating-ui/react', async (original) => ({
 const testCellRegistry = createFixtureRegistry();
 
 const renders = vi.hoisted(() => ({ canvas: vi.fn(), field: vi.fn() }));
-vi.mock('@sue/board-react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@sue/board-react')>();
+vi.mock('@w-sue/board-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@w-sue/board-react')>();
   return {
     ...actual,
     FrameCanvas: forwardRef<FrameCanvasController, FrameCanvasProps>(
@@ -225,7 +225,7 @@ describe('local canvas view subscriptions', () => {
     expect(
       (
         test.controller.current!.runtime.store.cells
-          .node as import('@sue/board-core').NodeCell
+          .node as import('@w-sue/board-core').NodeCell
       ).content?.label,
     ).toBe('Keep this editor');
     await act(async () =>
@@ -548,7 +548,7 @@ it('commits a geometry draft once, preserves concurrent fields and has one-step 
   const test = await mount({ autoCommit: true });
   const runtime = () => test.controller.current!.runtime;
   const node = () =>
-    runtime().store.cells.node as import('@sue/board-core').NodeCell;
+    runtime().store.cells.node as import('@w-sue/board-core').NodeCell;
   const input = await editNumber(test, 'x', '240');
   expect(node().geometry.x).toBe(100);
   await act(async () => {
@@ -586,7 +586,7 @@ it('cancels numeric drafts after locking, readonly, selection changes and deleti
   const test = await mount({ autoCommit: true });
   const node = () =>
     test.controller.current!.runtime.store.cells
-      .node as import('@sue/board-core').NodeCell;
+      .node as import('@w-sue/board-core').NodeCell;
   await editNumber(test, 'x', '333');
   await test.publish(view({ readonly: true }));
   await test.publish(view({ readonly: false }));
@@ -633,7 +633,7 @@ it('applies mixed appearance numbers in one transaction while preserving latest 
   const test = await mount({
     autoCommit: true,
     changeValue(value) {
-      const a = value.store.cells.node as import('@sue/board-core').NodeCell;
+      const a = value.store.cells.node as import('@w-sue/board-core').NodeCell;
       a.appearance = { strokeWidth: 2 };
       (
         value.store.cells.root as ReturnType<typeof createFrameCell>
@@ -656,7 +656,7 @@ it('applies mixed appearance numbers in one transaction while preserving latest 
   });
   const runtime = () => test.controller.current!.runtime;
   const cell = (id: string) =>
-    runtime().store.cells[id] as import('@sue/board-core').NodeCell;
+    runtime().store.cells[id] as import('@w-sue/board-core').NodeCell;
   const input = await editNumber(test, 'Stroke width', '3.5');
   await act(async () => {
     await test.controller.current!.dispatch({
@@ -692,7 +692,8 @@ it('shows the workspace Mind default and uses it when creating an explicit overr
     autoCommit: true,
     mindDefaultWidth: 336,
     changeValue(value) {
-      const node = value.store.cells.node as import('@sue/board-core').NodeCell;
+      const node = value.store.cells
+        .node as import('@w-sue/board-core').NodeCell;
       node.kind = 'mind-root';
       node.data = {};
     },

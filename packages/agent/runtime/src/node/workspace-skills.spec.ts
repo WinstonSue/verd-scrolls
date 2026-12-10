@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { serializeWorkspaceSkill } from '@sue/verd-board-workspace';
+import { serializeWorkspaceSkill } from '@w-sue/verd-board-workspace';
 import { initializeWorkspaceProject } from './test-workspace-init';
 import { readWorkspaceProjectContext } from './workspace-project';
 import { readNativeSnapshot } from './workspace-lock';

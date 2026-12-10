@@ -5,7 +5,7 @@ import {
   type Cell,
   type CellStore,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 const snapshots = new WeakMap<CellStore, Map<string, FrameSnapshot>>();
 

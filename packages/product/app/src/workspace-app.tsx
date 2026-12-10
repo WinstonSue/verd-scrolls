@@ -5,12 +5,12 @@ import {
   deriveBoardTextPlainText,
   type CommentAnchor,
   type CommentThread,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import type {
   CommentNavigation,
   CommentSurfaceProps,
-} from '@sue/verd-board-ui';
-import { resolveTextCommentAnchor } from '@sue/board-react-text/schema';
+} from '@w-sue/verd-board-ui';
+import { resolveTextCommentAnchor } from '@w-sue/board-react-text/schema';
 import {
   WorkspaceCommentTaskDialog,
   type CommentTaskRun,
@@ -26,12 +26,12 @@ import {
   type WorkspaceFileOpenTarget,
 } from './product-navigation';
 import { useQuickFileTabs } from './quick-file-tabs';
-import type { VersionScope } from '@sue/verd-board-workspace';
+import type { VersionScope } from '@w-sue/verd-board-workspace';
 import { enterDocumentPresentation } from './documents/presentation-entry';
-import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
+import { isWorkspaceContentPath } from '@w-sue/verd-board-workspace';
 import { captureTrashMove } from './session/workspace-trash-feedback';
 import { createWorkspaceSkillsModel } from './management/workspace-skills-model';
-import { findFoldersById } from '@sue/verd-board-workspace';
+import { findFoldersById } from '@w-sue/verd-board-workspace';
 import {
   WorkspaceManagementResize,
   WorkspaceManagementToggle,
@@ -44,14 +44,14 @@ import {
   OrdinaryResourceReader,
   ordinaryResourceMime,
 } from './documents/ordinary-resources';
-import { storeAttachment, inlineFileAssets } from '@sue/verd-board-workspace';
+import { storeAttachment, inlineFileAssets } from '@w-sue/verd-board-workspace';
 import { ContentTools } from './documents/content-tools';
 import {
   createWorkspacePackage,
   parseWorkspacePackage,
   WORKSPACE_PACKAGE_MAX_JSON_BYTES,
   type WorkspaceResource,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import { importMarkdownCollection } from './documents/portable-archive';
 import { createKnowledgeIndexer } from './documents/knowledge-index';
 import { KnowledgePanel } from './documents/knowledge-panel';
@@ -61,16 +61,16 @@ import {
   WorkspaceManagementMain,
   type WorkspaceSearchRequest,
 } from './management/workspace-management';
-import { readOrganization } from '@sue/verd-board-workspace';
+import { readOrganization } from '@w-sue/verd-board-workspace';
 import { searchRevision, type SearchHit } from './management/search';
 import {
   readDefaultAgent,
   useInteractionPreferences,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   FrameAutoCalculationProvider,
   createFrameAutoCalculationSession,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   WorkspaceContentBoundary,
   WorkspaceFileError,
@@ -103,7 +103,7 @@ import {
   ActionScope,
   useActionSource,
   type ActionScopeValue,
-} from '@sue/board-react-actions';
+} from '@w-sue/board-react-actions';
 import {
   createWorkspaceActionRegistry,
   type WorkspaceActionContext,
@@ -113,7 +113,7 @@ import {
   createWorkspaceSurfaceActions,
   workspaceActionArgument,
 } from './session/workspace-surface-actions';
-import type { WorkspaceCommand } from '@sue/verd-board-workspace';
+import type { WorkspaceCommand } from '@w-sue/verd-board-workspace';
 import {
   actionLabel,
   createWorkspaceLink,
@@ -121,17 +121,17 @@ import {
   parseExternalLink,
   type WorkspaceTarget,
   type ActionResult,
-} from '@sue/board-common';
-import type { FrameCanvasController } from '@sue/verd-board-ui';
-import type { DocumentEditorController } from '@sue/verd-board-ui';
+} from '@w-sue/board-common';
+import type { FrameCanvasController } from '@w-sue/verd-board-ui';
+import type { DocumentEditorController } from '@w-sue/verd-board-ui';
 import {
   resolveWorkspaceTarget,
   type NavigationOrigin,
   type WorkspaceNavigationRequest,
-} from '@sue/verd-board-workspace';
-import { createArchitecturePlugin } from '@sue/board-architecture';
-import { isNodeCell, isEdgeCell } from '@sue/board-core';
-import type { FrameSnapshot } from '@sue/board-core';
+} from '@w-sue/verd-board-workspace';
+import { createArchitecturePlugin } from '@w-sue/board-architecture';
+import { isNodeCell, isEdgeCell } from '@w-sue/board-core';
+import type { FrameSnapshot } from '@w-sue/board-core';
 import {
   createCellRegistry,
   createDocumentFrameCell,
@@ -147,16 +147,16 @@ import {
   type CellChange,
   type CellId,
   type CellRegistry,
-} from '@sue/board-core';
-import { createDrawPlugin } from '@sue/board-draw';
+} from '@w-sue/board-core';
+import { createDrawPlugin } from '@w-sue/board-draw';
 import {
   parseMarkdownToTextDocument,
   serializeTextDocumentToMarkdown,
-} from '@sue/board-markdown-to-text';
-import { createMindPlugin } from '@sue/board-mind';
-import { createUmlPlugin } from '@sue/board-uml';
-import { createWorkflowPlugin } from '@sue/board-workflow';
-import type { FrameInstanceHost, FrameOpenSource } from '@sue/verd-board-ui';
+} from '@w-sue/board-markdown-to-text';
+import { createMindPlugin } from '@w-sue/board-mind';
+import { createUmlPlugin } from '@w-sue/board-uml';
+import { createWorkflowPlugin } from '@w-sue/board-workflow';
+import type { FrameInstanceHost, FrameOpenSource } from '@w-sue/verd-board-ui';
 import {
   requestPresentationFullscreen,
   exitPresentationFullscreen,
@@ -186,7 +186,7 @@ import {
   type DocumentEditorChange,
   type DocumentSaveState,
   type DocumentSelection,
-} from '@sue/verd-board-ui';
+} from '@w-sue/verd-board-ui';
 import {
   LoaderCircle,
   TriangleAlert,
@@ -214,12 +214,12 @@ import {
   documentPathFor,
   isDocumentFileV1,
   type DocumentFileV1,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   createWorkspaceDocumentPreviewCache,
   type PreviewOptions,
 } from './documents/workspace-previews';
-import { remapWorkspaceFiles } from '@sue/verd-board-workspace';
+import { remapWorkspaceFiles } from '@w-sue/verd-board-workspace';
 import {
   assessReferencePlace,
   createFrameFile,
@@ -229,15 +229,15 @@ import {
   referenceSourcesOf,
   sameFrameContent,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import type { WorkspaceSnapshot } from './frames/workspace-storage';
-import { workspaceHostSupports } from '@sue/verd-board-workspace';
+import { workspaceHostSupports } from '@w-sue/verd-board-workspace';
 import type {
   OpenWorkspaceRequest,
   WorkspaceHandle,
   WorkspaceHost,
   WorkspaceHistoryEntry,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   buildReferenceLocations,
   referenceLocationKey,
@@ -252,7 +252,7 @@ import {
   workspaceFileDirectories,
   workspaceTabGroups,
   type TabCloseScope,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 import {
   canvasDisplayName,
   workspaceFileDisplayName,
@@ -269,7 +269,7 @@ import {
   type LocalOptimizationTarget,
   type WorkspaceFile,
   formatLocalAgentPrompt,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 export interface WorkspaceAppProps {
   host: WorkspaceHost;
@@ -501,8 +501,8 @@ function WorkspaceAppShell({
             invoke: (id, args) =>
               workspaceDialogs.current[id]?.(args) as
                 | void
-                | import('@sue/board-common').ActionResult
-                | Promise<void | import('@sue/board-common').ActionResult>,
+                | import('@w-sue/board-common').ActionResult
+                | Promise<void | import('@w-sue/board-common').ActionResult>,
           }).map((entry) =>
             REPLACEABLE_NAVIGATION_ACTIONS.has(entry.id)
               ? { ...entry, concurrency: 'queue' as const }
@@ -1046,7 +1046,7 @@ function WorkspaceAppShell({
     };
   }, [presenting]);
   const [builtinInfo, setBuiltinInfo] = useState<
-    import('@sue/verd-board-workspace').BuiltinWorkspaceUpdateInfo | null
+    import('@w-sue/verd-board-workspace').BuiltinWorkspaceUpdateInfo | null
   >(null);
   const [workspaceLocation, setWorkspaceLocation] = useState('');
   const handleKey = activeWorkspace.current?.handle.key;
@@ -1187,7 +1187,7 @@ function WorkspaceAppShell({
     new Map<string, { revision: number; selection?: DocumentSelection }>(),
   );
   const assetResolverRef = useRef<
-    import('@sue/board-react-text').DocumentAssetResolver
+    import('@w-sue/board-react-text').DocumentAssetResolver
   >((source) => Promise.resolve(source));
   const referenceScrollRef = useRef(
     new Map<string, { top: number; left: number }>(),
@@ -2104,7 +2104,7 @@ function WorkspaceAppShell({
   }, [snapshot, failedPath, openFile]);
 
   const referenceSnapshots = useMemo(
-    () => new WeakMap<object, import('@sue/board-core').FrameSnapshot>(),
+    () => new WeakMap<object, import('@w-sue/board-core').FrameSnapshot>(),
     [session],
   );
   const instanceHost = useMemo<FrameInstanceHost>(

@@ -1,12 +1,12 @@
-import { createFramePluginSet } from '@sue/board-react';
-import { createArchitectureUIPlugin } from '@sue/board-react-architecture';
-import { createDrawUIPlugin } from '@sue/board-react-draw';
+import { createFramePluginSet } from '@w-sue/board-react';
+import { createArchitectureUIPlugin } from '@w-sue/board-react-architecture';
+import { createDrawUIPlugin } from '@w-sue/board-react-draw';
 import {
   createMindUIPlugin,
   type MindUIPluginOptions,
-} from '@sue/board-react-mind';
-import { createUmlUIPlugin } from '@sue/board-react-uml';
-import { createWorkflowUIPlugin } from '@sue/board-react-workflow';
+} from '@w-sue/board-react-mind';
+import { createUmlUIPlugin } from '@w-sue/board-react-uml';
+import { createWorkflowUIPlugin } from '@w-sue/board-react-workflow';
 export const createVerdFramePlugins = (
   options: { mind?: MindUIPluginOptions } = {},
 ) => [

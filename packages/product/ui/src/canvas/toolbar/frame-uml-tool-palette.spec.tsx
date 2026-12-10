@@ -1,13 +1,13 @@
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ActionResult } from '@sue/board-common';
-import type { FrameCell } from '@sue/board-core';
+import type { ActionResult } from '@w-sue/board-common';
+import type { FrameCell } from '@w-sue/board-core';
 import {
   createUmlParticipantCell,
   createUmlSequenceFrameSnapshot,
   createUmlFragmentCell,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { FrameUmlToolPalette } from './frame-uml-tool-palette';
 
 // Test parameter drafts independently of layout; E2E covers the floating shell.

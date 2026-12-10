@@ -4,7 +4,7 @@ import type { EditorState } from '@tiptap/pm/state';
 import type { Node } from '@tiptap/pm/model';
 import type { Mapping } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import type { CommentThread } from '@sue/board-common';
+import type { CommentThread } from '@w-sue/board-common';
 import {
   captureTextCommentAnchorFromNode,
   resolveTextCommentAnchorFromNode,

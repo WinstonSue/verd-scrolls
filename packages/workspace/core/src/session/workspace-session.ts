@@ -1,5 +1,5 @@
 import { createGitVersionProvider } from '../git/version-provider';
-import { reconcileTextComments } from '@sue/board-react-text/schema';
+import { reconcileTextComments } from '@w-sue/board-react-text/schema';
 import type {
   VersionRequest,
   VersionResult,
@@ -29,14 +29,14 @@ import {
   remapOrganization,
   readOrganization,
 } from './organization';
-import type { CellId, CellRegistry, CellStore } from '@sue/board-core';
+import type { CellId, CellRegistry, CellStore } from '@w-sue/board-core';
 import {
   isDocumentCell,
   isFrameReferenceCell,
   type DocumentFrameCell,
   type DocumentReferenceCell,
   type FrameReferenceCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   documentPathFor,
   isDocumentFileV1,

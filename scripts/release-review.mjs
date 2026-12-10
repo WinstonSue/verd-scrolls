@@ -302,12 +302,12 @@ export async function plannedTargets(root = ROOT) {
     const targets = (plan.releases ?? [])
       .filter((item) => item.type !== 'none')
       .map((item) => ({ name: item.name, version: item.newVersion }));
-    const app = targets.find((item) => item.name === '@sue/verd-board-app');
+    const app = targets.find((item) => item.name === '@w-sue/verd-board-app');
     if (app)
       for (const name of [
         'desktop',
         'service',
-        '@sue/verd-board-agent-patterns',
+        '@w-sue/verd-board-agent-patterns',
       ]) {
         const existing = targets.find((item) => item.name === name);
         if (existing) existing.version = app.version;

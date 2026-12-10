@@ -1,9 +1,9 @@
-import { isEdgeCell, isNodeCell, type NodeCell } from '@sue/board-core';
+import { isEdgeCell, isNodeCell, type NodeCell } from '@w-sue/board-core';
 import {
   umlRoot,
   type UmlClassData,
   type UmlSequenceData,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { describe, expect, it } from 'vitest';
 import { parseMermaidToFrameSnapshot, serializeFrameToMermaid } from './index';
 const classes = `classDiagram

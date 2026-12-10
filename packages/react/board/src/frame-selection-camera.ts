@@ -15,7 +15,7 @@ import {
   type NodeGeometry,
   type Point,
   type RectangleClient,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 
 interface CameraLayout {
   store: CellStore;

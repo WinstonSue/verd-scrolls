@@ -2,7 +2,7 @@ import {
   createArchitectureLayerCell,
   createArchitectureModuleCell,
   createArchitecturePlugin,
-} from '@sue/board-architecture';
+} from '@w-sue/board-architecture';
 import {
   createCellRegistry,
   colorContrast,
@@ -13,8 +13,8 @@ import {
   ThemeColorMode,
   type CellStore,
   type EdgeCell,
-} from '@sue/board-core';
-import { resolveFrameCellAppearance } from '@sue/board-react';
+} from '@w-sue/board-core';
+import { resolveFrameCellAppearance } from '@w-sue/board-react';
 import { expect, it } from 'vitest';
 import { createArchitectureFrameExtensions } from './frame-extension';
 

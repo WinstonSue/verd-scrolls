@@ -19,9 +19,9 @@ verd apply --workspace /path/to/workspace --plan plan.json
 
 Preview uses bundled browser assets; install Chromium once with `verd preview --install-browser`. Other commands do not need a browser. All commands output JSON; failures use nonzero exit codes (validation 1, input/environment 2, stale workspace 3). Read-only `doctor` exits 0 when `ready` is true and 1 when the project is unready; it never initializes or repairs the project without `--repair`.
 
-The public API exports `AuthoringOperation`, `PreparedBatch`, `AuthoringDiagnostic`, `readNativeSnapshot`, `prepareAuthoringBatch`, and `applyPreparedBatch`. `@sue/verd-board-agent/node` exports the same filesystem host used by Desktop and the local Web service.
+The public API exports `AuthoringOperation`, `PreparedBatch`, `AuthoringDiagnostic`, `readNativeSnapshot`, `prepareAuthoringBatch`, and `applyPreparedBatch`. `@w-sue/verd-board-agent/node` exports the same filesystem host used by Desktop and the local Web service.
 
-Native rules and executable templates live in `@sue/verd-board-agent-patterns`. Local browsing copies preserve edits and never change the installed templates. No MCP server or publishing is involved.
+Native rules and executable templates live in `@w-sue/verd-board-agent-patterns`. Local browsing copies preserve edits and never change the installed templates. No MCP server or publishing is involved.
 
 Commands discover the nearest initialized ancestor, stopping at an uninitialized Git root. Explicit `--workspace` selects exactly that directory. `context` and `doctor` are read-only; `init` and `doctor --repair` share Desktop initialization and metadata migration. Root `AGENTS.md` retains user prose outside its managed block. `.verdscrolls/config.json` owns project identity/name plus `project.description` and `project.entryDocumentIds`; empty fields remain empty. The internal `.gitignore` keeps portable config and excludes machine links/runtime state. A missing resource bundle is reported as unready; open the folder in Desktop or supply `--shared` to repair it.
 
@@ -33,4 +33,4 @@ The `/node` entry also exports `createLocalWorkspaceManager`, `seedBuiltinWorksp
 
 ## Third-party SDK integration
 
-The Agent is independent of the product app/ui packages. Install `@sue/verd-board-agent` for Node authoring and the `verd` CLI; use `@sue/verd-board-workspace` directly for shared file models, host/session APIs and validation. The Agent's public entrypoints, operation schema, prepared plans and transaction receipts retain their existing contracts. Browser preview assets are bundled with the Agent and compose the React SDK plugins directly.
+The Agent is independent of the product app/ui packages. Install `@w-sue/verd-board-agent` for Node authoring and the `verd` CLI; use `@w-sue/verd-board-workspace` directly for shared file models, host/session APIs and validation. The Agent's public entrypoints, operation schema, prepared plans and transaction receipts retain their existing contracts. Browser preview assets are bundled with the Agent and compose the React SDK plugins directly.

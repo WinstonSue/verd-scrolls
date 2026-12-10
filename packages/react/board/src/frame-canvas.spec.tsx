@@ -8,7 +8,7 @@ import {
   type Cell,
   type CellStore,
   type FrameSnapshot,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -449,7 +449,7 @@ describe('FrameCanvas', () => {
         kind: 'custom-topic',
       };
       let release!: (result: { status: 'accepted' | 'rejected' }) => void;
-      let intent: import('@sue/board-core').CellTransaction | undefined;
+      let intent: import('@w-sue/board-core').CellTransaction | undefined;
       const adapter = { toFrameSnapshot: (value: FrameSnapshot) => value };
       const render = (value: FrameSnapshot) =>
         root.render(
@@ -773,7 +773,7 @@ describe('FrameCanvas', () => {
       const original = snapshot();
       let release!: (result: { status: 'accepted' | 'rejected' }) => void;
       let settled: { status: 'accepted' | 'rejected' } | undefined;
-      let intent: import('@sue/board-core').CellTransaction | undefined;
+      let intent: import('@w-sue/board-core').CellTransaction | undefined;
       const render = (value: FrameSnapshot) =>
         root.render(
           <FrameCanvas

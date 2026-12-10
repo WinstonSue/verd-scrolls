@@ -1,4 +1,4 @@
-import type { CellRegistry } from '@sue/board-core';
+import type { CellRegistry } from '@w-sue/board-core';
 import {
   documentFileDiagnostic,
   isWorkspaceFile,

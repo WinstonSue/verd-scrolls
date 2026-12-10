@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { EdgeCell, Point } from '@sue/board-core';
+import type { EdgeCell, Point } from '@w-sue/board-core';
 import {
   buildSelectedEndpointPlan,
   terminalKey,

@@ -1,5 +1,5 @@
 import { isWorkspaceContentPath } from '../workspace-skills';
-import type { CellId, CellRegistry } from '@sue/board-core';
+import type { CellId, CellRegistry } from '@w-sue/board-core';
 import {
   documentFileDiagnostic,
   workspaceFileId,

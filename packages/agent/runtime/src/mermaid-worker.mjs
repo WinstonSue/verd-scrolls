@@ -7,7 +7,7 @@ globalThis.document = dom.window.document;
 async function run() {
   try {
     const { parseMermaidToUmlFrame } =
-      await import('@sue/board-mermaid-to-board');
+      await import('@w-sue/board-mermaid-to-board');
     parentPort.postMessage({
       snapshot: await parseMermaidToUmlFrame(
         workerData.source,

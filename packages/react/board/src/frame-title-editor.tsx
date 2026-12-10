@@ -1,7 +1,7 @@
 import { useFrameTheme, frameThemeStyle } from './frame-theme';
 import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import { FrameTextEditor } from './frame-text-editor';
 import { FrameRichText } from './frame-rich-text';
 import { useFrameWheelPortal } from './frame-wheel';

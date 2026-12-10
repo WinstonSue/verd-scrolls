@@ -1,12 +1,12 @@
-# @sue/verd-board-app
+# @w-sue/verd-board-app
 
-Shared file models, `WorkspaceHost` contracts, `createMemoryWorkspaceHost`, `WorkspaceSession`, validation and common Git implementations live in `@sue/verd-board-workspace`. This package retains browser/service hosts, legacy storage migration and application composition. Both its root entry and `/headless` continue re-exporting the shared APIs for existing consumers; new headless integrations can depend directly on the workspace SDK without installing product app/ui.
+Shared file models, `WorkspaceHost` contracts, `createMemoryWorkspaceHost`, `WorkspaceSession`, validation and common Git implementations live in `@w-sue/verd-board-workspace`. This package retains browser/service hosts, legacy storage migration and application composition. Both its root entry and `/headless` continue re-exporting the shared APIs for existing consumers; new headless integrations can depend directly on the workspace SDK without installing product app/ui.
 
 Workspace navigation preserves an embedded document editing view through optional canvas adapter hooks. The workspace preview cache keeps canonical document identity, content revision, selection and scroll in opaque JSON; it waits for editor-ready before restoration, checks the revision before restoring a caret, and cancels on abort, source deletion or cache release. Returning through a different occurrence resolves the stable cell again. View restoration changes no file content or history.
 
 ## 项目文件夹接入
 
-工作区是实际内容目录，可独立使用，也可位于 `project/docs/`。项目通过 `@sue/verd-board-agent/node` 的 `createProjectWorkspaceService` 将现有 Node 文件宿主挂到自己的 HTTP 服务，前端通过下面的 `createServiceWorkspaceHost` 使用同一工作区界面。Node 服务配置项目根及工作区相对路径，也可读取项目根 `.verd.config.json` 的 `workspace` 字段；工作区目录须已存在。服务的 `handleRequest(req, res)` 返回是否处理请求，退出时调用 `close()`。
+工作区是实际内容目录，可独立使用，也可位于 `project/docs/`。项目通过 `@w-sue/verd-board-agent/node` 的 `createProjectWorkspaceService` 将现有 Node 文件宿主挂到自己的 HTTP 服务，前端通过下面的 `createServiceWorkspaceHost` 使用同一工作区界面。Node 服务配置项目根及工作区相对路径，也可读取项目根 `.verd.config.json` 的 `workspace` 字段；工作区目录须已存在。服务的 `handleRequest(req, res)` 返回是否处理请求，退出时调用 `close()`。
 
 服务端限制所有文件操作范围，并通过握手告知固定工作区能力；它不复制系统介绍或推荐库。Desktop 直接打开相同目录，原生图文、普通文件和外部编辑沿用现有行为。项目内工作区识别父仓库及 worktree，只提交、读取和恢复工作区内容；仓库配置、分支、推拉及历史清理由外部 Git 工具管理。独立仓库保留现有远端同步。普通回收站删除不改写 Git 历史。
 
@@ -21,14 +21,14 @@ Workspace navigation preserves an embedded document editing view through optiona
 在项目 `.npmrc` 配置两个 scope：
 
 ```ini
-@sue:registry=https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/
+@w-sue:registry=https://registry.npmjs.org/
 @ylib:registry=https://packages.aliyun.com/6141c43fdd62cdb60fbbdbda/npm/npm-registry/
 ```
 
-两个仓库都需要获得访问授权。令牌放在用户级 `.npmrc` 或 CI secret，通过仓库管理员获取；不要提交令牌。`@ylib/tabs` 是产品包的传递依赖，只有 `@sue` 配置不足以安装完整产品。
+Verd 包从 npm 官方 registry 安装。完整产品包含私有 `@ylib/tabs` 传递依赖，需向仓库管理员获取读取权限，将令牌保存在用户级 `.npmrc` 或 CI secret。
 
 ```bash
-pnpm add @sue/verd-board-app@0.1.0 @sue/verd-board-ui@0.1.0 react react-dom
+pnpm add @w-sue/verd-board-app@0.1.0 @w-sue/verd-board-ui@0.1.0 react react-dom
 ```
 
 React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundler 模块解析。ESM、CJS 与声明从 `dist` 加载，不导入 `src` 或未声明的深层路径。仓库开发的 Node/pnpm 要求不等同于浏览器运行时要求。
@@ -37,16 +37,16 @@ React 组件面向浏览器，支持 React 18/19；TypeScript 使用现代 Bundl
 
 ```tsx
 import { useMemo } from 'react';
-import { WorkspaceApp, createServiceWorkspaceHost } from '@sue/verd-board-app';
-import '@sue/verd-board-ui/style.css';
-import '@sue/verd-board-app/style.css';
+import { WorkspaceApp, createServiceWorkspaceHost } from '@w-sue/verd-board-app';
+import '@w-sue/verd-board-ui/style.css';
+import '@w-sue/verd-board-app/style.css';
 export function App() {
   const host = useMemo(() => createServiceWorkspaceHost({ baseUrl: '/api/v1' }), []);
   return <WorkspaceApp host={host} />;
 }
 ```
 
-画布容器必须有明确高度。独立文本/画布加载 `@sue/board-react-text/style.css`。`VerdFrame` 和 `WorkspaceApp` 加载 `@sue/verd-board-ui/style.css`（已包含文本样式）。`WorkspaceApp` 还需加载 `@sue/verd-board-app/style.css`。
+画布容器必须有明确高度。独立文本/画布加载 `@w-sue/board-react-text/style.css`。`VerdFrame` 和 `WorkspaceApp` 加载 `@w-sue/verd-board-ui/style.css`（已包含文本样式）。`WorkspaceApp` 还需加载 `@w-sue/verd-board-app/style.css`。
 
 ### 旧工作区数据迁移
 
@@ -60,7 +60,7 @@ export function App() {
 
 ## 稳定链接与可取消导航
 
-Import `WorkspaceTarget` and the link codecs from `@sue/board-common`; the application package no longer exports `DocumentLink`, `createDocumentLink` or `parseDocumentLink`. Cell links use a typed `cell:` fragment and the workspace-global Cell owner index, so a move preserves the existing target. The URL file ID is a creation-time hint and a missing-target fallback, not a persistent redirect.
+Import `WorkspaceTarget` and the link codecs from `@w-sue/board-common`; the application package no longer exports `DocumentLink`, `createDocumentLink` or `parseDocumentLink`. Cell links use a typed `cell:` fragment and the workspace-global Cell owner index, so a move preserves the existing target. The URL file ID is a creation-time hint and a missing-target fallback, not a persistent redirect.
 
 Workspace navigation captures its source, waits for `DocumentEditorController.flushEditing()` / canvas editing receipts, and sends an abortable request to the mounted target. Return context, selection, camera and temporary Mind reveals remain in memory. Single-file and mixed graph copies/imports rewrite links once with the final identity/owner mapping; ordinary navigation links do not enlarge embedded-reference export closures.
 

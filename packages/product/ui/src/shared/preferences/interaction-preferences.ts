@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { RichTextLinkActivation } from '@sue/board-react-text';
+import type { RichTextLinkActivation } from '@w-sue/board-react-text';
 
 export interface InteractionPreferences {
   smartGuides: boolean;

@@ -1,12 +1,12 @@
-import { createCellRegistry } from '@sue/board-core';
+import { createCellRegistry } from '@w-sue/board-core';
 import {
   createUmlPlugin,
   createUmlSequenceFrameSnapshot,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { expect, it, vi } from 'vitest';
-import { frameFileFor } from '@sue/verd-board-workspace';
-import { createMemoryWorkspaceHost } from '@sue/verd-board-workspace';
-import { openWorkspaceSession } from '@sue/verd-board-workspace';
+import { frameFileFor } from '@w-sue/verd-board-workspace';
+import { createMemoryWorkspaceHost } from '@w-sue/verd-board-workspace';
+import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 import { createCanvasSession } from './canvas-session';
 it('refuses a missing domain with diagnostics and zero writes, then opens the same native bytes after installation', async () => {
   const host = createMemoryWorkspaceHost(),

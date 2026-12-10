@@ -1,4 +1,4 @@
-import { CascadingMenuItem } from '@sue/board-react-text';
+import { CascadingMenuItem } from '@w-sue/board-react-text';
 import { ChevronDown, Plus } from 'lucide-react';
 import { usePortalRoot } from '../shared/components/portal-root';
 import { flushSync } from 'react-dom';

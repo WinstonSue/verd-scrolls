@@ -5,8 +5,8 @@ import path from 'node:path';
 import {
   createDocumentFile,
   openWorkspaceSession,
-} from '@sue/verd-board-workspace';
-import { readRevisions, restoreRevision } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { readRevisions, restoreRevision } from '@w-sue/verd-board-workspace';
 import { digest } from './workspace-lock';
 import { createFsWorkspaceHost } from './workspace-host-fs';
 import {

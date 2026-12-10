@@ -1,5 +1,5 @@
 {
-  "name": "@sue/board-react-uml",
+  "name": "@w-sue/board-react-uml",
   "version": "0.2.3",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -17,9 +17,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@sue/board-uml": "workspace:*",
-    "@sue/board-core": "workspace:*",
-    "@sue/board-react": "workspace:*",
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-core": "workspace:*",
+    "@w-sue/board-react": "workspace:*",
     "lucide-react": "1.47.0"
   },
   "peerDependencies": {
@@ -62,12 +62,12 @@
       },
       "./style.css": "./dist/style.css"
     },
-    "registry": "https://packages.aliyun.com/69f800449b7ce0afb00bda0e/npm/npm-registry/",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WinstonSue/verd-board.git",
+    "url": "git+https://github.com/WinstonSue/verd-scrolls.git",
     "directory": "packages/react/uml"
   }
 }

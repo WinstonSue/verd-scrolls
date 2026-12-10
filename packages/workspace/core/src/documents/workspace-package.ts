@@ -1,4 +1,4 @@
-import { parseAssetLink } from '@sue/board-common';
+import { parseAssetLink } from '@w-sue/board-common';
 import {
   isWorkspaceFile,
   workspaceFileId,

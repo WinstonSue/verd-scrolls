@@ -1,5 +1,5 @@
 import { memo, useId, type ReactNode } from 'react';
-import type { RectangleClient } from '@sue/board-core';
+import type { RectangleClient } from '@w-sue/board-core';
 
 const shadows = {
   sm: { dy: 2, blur: 6, opacity: 0.1 },

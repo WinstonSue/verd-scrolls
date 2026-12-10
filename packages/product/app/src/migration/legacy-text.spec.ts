@@ -1,4 +1,4 @@
-import { createInlineText } from '@sue/board-common';
+import { createInlineText } from '@w-sue/board-common';
 import { migrateLegacyTextDocument } from './legacy/text-document';
 import legacyRawBlocks from '../../../../../tests/fixtures/legacy/text-raw-blocks.json';
 import legacyChildren from '../../../../../tests/fixtures/legacy/text-slate-children.json';

@@ -6,7 +6,7 @@ import {
   type EdgeCell,
   type NodeGeometry,
   type Point,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import { mindChildIds } from './cell-utils';
 import { type MindSummaryData } from './public-api';
 

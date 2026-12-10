@@ -9,7 +9,7 @@ import type {
   BoardTextSelection,
   CommentThread,
   TextCommentAnchor,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 
 export type DocumentSelection = BoardTextSelection;
 export type DocumentChangeReceipt =
@@ -88,7 +88,7 @@ export interface DocumentEditorProps {
   captureInsertionScope?(): () => boolean;
   onInsertionError?(message: string): void;
   /** Opens the host's canvas picker with a command bound to this insertion point. */
-  onPickFrame?(insert: import('@sue/board-common').BoundAction): void;
+  onPickFrame?(insert: import('@w-sue/board-common').BoundAction): void;
   folding?: import('../components/document/folding-store').DocumentFoldingAdapter;
   foldingKey?: string;
   onAttachmentFile?: import('../components/document/document-resources').DocumentResourceHost['store'];

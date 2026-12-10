@@ -1,17 +1,17 @@
-import { FrameSettingsControl } from '@sue/board-react';
+import { FrameSettingsControl } from '@w-sue/board-react';
 import type {
   CellOperation,
   CellStore,
   FrameCell,
   NodeCell,
-} from '@sue/board-core';
-import { MindLayoutType } from '@sue/board-layouts';
+} from '@w-sue/board-core';
+import { MindLayoutType } from '@w-sue/board-layouts';
 import {
   type MindChildData,
   type MindColorScheme,
   type MindNodeData,
   type MindRootData,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import {
@@ -23,7 +23,7 @@ import {
   textWithDefaultAlignment,
   textWithoutDefaultAlignment,
   type BoardTextFormatPatch,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   MAX_MIND_MAX_WIDTH,
   MIN_MIND_MAX_WIDTH,
@@ -38,7 +38,7 @@ import {
   setMindTreeLayout,
   setMindTreeRightNodeCount,
   validMindMaxWidth,
-} from '@sue/board-mind';
+} from '@w-sue/board-mind';
 import {
   useFrameAppearance,
   useFrameTheme,
@@ -46,8 +46,8 @@ import {
   BoardTextFormatControls,
   FramePropertyNumber,
   useFrameI18n as useI18n,
-} from '@sue/board-react';
-import { ParagraphText } from '@sue/board-react-text';
+} from '@w-sue/board-react';
+import { ParagraphText } from '@w-sue/board-react-text';
 import { useMindMaxWidth } from './settings';
 
 const englishLabels: Record<string, string> = {

@@ -8,17 +8,17 @@ import {
   type CellStore,
   type CellTransaction,
   type FrameReferenceCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   isRegularCanvas,
   sameFrameContent,
   type FrameFileV2,
-} from '@sue/verd-board-workspace';
-import { createWorkspaceCellRegistry } from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
+import { createWorkspaceCellRegistry } from '@w-sue/verd-board-workspace';
 import type {
   CommandResult,
   WorkspaceSession,
-} from '@sue/verd-board-workspace';
+} from '@w-sue/verd-board-workspace';
 
 /**
  * An occurrence is one editing context over a canvas file: a top-level file

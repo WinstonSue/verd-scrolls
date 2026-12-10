@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SettingsDraftInput, SettingsDraftProvider } from './settings-draft';
-import { validMindMaxWidth } from '@sue/board-mind';
+import { validMindMaxWidth } from '@w-sue/board-mind';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

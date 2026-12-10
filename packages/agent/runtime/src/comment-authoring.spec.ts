@@ -2,8 +2,8 @@ import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { captureTextCommentAnchor } from '@sue/board-react-text/schema';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { captureTextCommentAnchor } from '@w-sue/board-react-text/schema';
 import { runOperations } from './operations';
 import {
   checkedCommentOperations,

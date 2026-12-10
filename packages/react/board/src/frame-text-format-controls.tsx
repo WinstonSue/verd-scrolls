@@ -5,7 +5,7 @@ import {
   type BoardTextDocument,
   type BoardTextFormatDefaults,
   type BoardTextFormatPatch,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import { Bold, Italic, Strikethrough, Underline } from 'lucide-react';
 import { useMemo } from 'react';
 import { useFrameI18n } from './frame-i18n';

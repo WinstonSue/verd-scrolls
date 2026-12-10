@@ -3,7 +3,7 @@ import {
   createWorkspaceLink,
   parseWorkspaceLink,
   type BoardTextDocument,
-} from '@sue/board-common';
+} from '@w-sue/board-common';
 import {
   applyCellOperations,
   copyCellFragment,
@@ -13,23 +13,23 @@ import {
   planCellPaste,
   type Cell,
   type NodeCell,
-} from '@sue/board-core';
+} from '@w-sue/board-core';
 import {
   createGeometryCell,
   createTableCell,
   type TableCellData,
-} from '@sue/board-draw';
-import { createMindRootCell } from '@sue/board-mind';
+} from '@w-sue/board-draw';
+import { createMindRootCell } from '@w-sue/board-mind';
 import {
   addUmlCell,
   createUmlClassCell,
   createUmlClassFrameSnapshot,
-} from '@sue/board-uml';
+} from '@w-sue/board-uml';
 import { describe, expect, it } from 'vitest';
-import { createFrameFile } from '@sue/verd-board-workspace';
-import { createWorkspaceCellRegistry } from '@sue/verd-board-workspace';
-import { createDocumentFile } from '@sue/verd-board-workspace';
-import { remapWorkspaceFiles } from '@sue/verd-board-workspace';
+import { createFrameFile } from '@w-sue/verd-board-workspace';
+import { createWorkspaceCellRegistry } from '@w-sue/verd-board-workspace';
+import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { remapWorkspaceFiles } from '@w-sue/verd-board-workspace';
 
 const link = (fileId: string, cellId: string) =>
   createWorkspaceLink({ kind: 'cell', fileId, cellId });
