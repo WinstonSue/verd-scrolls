@@ -1,5 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {
+  installerDirectory,
+  manifestPackageChannel,
+} from './package-channel.mjs';
 
 const read = (directory, name) =>
   fs
@@ -71,15 +75,16 @@ export async function summarizeResults(directory) {
   const quality = await read(directory, 'source/.quality/' + mode + '.json');
   const packaging = await read(directory, 'source/.quality/package.json');
   const gui = await read(directory, 'source/.quality/gui-session.json');
-  const checksumManifest =
-    manifest.task === 'package'
-      ? await readInstallerChecksums(
-          path.join(directory, 'source/apps/desktop/release'),
-        ).then(
-          (checksums) => ({ checksums: checksums ?? {}, error: null }),
-          (error) => ({ checksums: {}, error: error.message }),
-        )
-      : { checksums: {}, error: null };
+  const packageChannel =
+    manifest.task === 'package' ? manifestPackageChannel(manifest) : null;
+  const checksumManifest = packageChannel
+    ? await readInstallerChecksums(
+        path.join(directory, 'source', installerDirectory(packageChannel)),
+      ).then(
+        (checksums) => ({ checksums: checksums ?? {}, error: null }),
+        (error) => ({ checksums: {}, error: error.message }),
+      )
+    : { checksums: {}, error: null };
   const units = quality?.verification?.units ?? [];
   return {
     format: 'verd-remote-summary',
@@ -87,6 +92,7 @@ export async function summarizeResults(directory) {
     taskId: manifest.id,
     validatedInputDigest: manifest.proof?.releaseInputDigest ?? null,
     task: manifest.task,
+    ...(packageChannel ? { packageChannel } : {}),
     executionTarget: state.executionTarget,
     routing: state.routing ?? manifest.routing,
     status: state.state,

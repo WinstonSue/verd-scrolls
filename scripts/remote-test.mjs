@@ -25,6 +25,12 @@ import {
 } from './release-proof.mjs';
 import { hash } from './release-review.mjs';
 import { replaceReleaseDirectory } from './package-output.mjs';
+import {
+  installerDirectory,
+  installerHistoryDirectory,
+  manifestPackageChannel,
+  parsePackageFlags,
+} from './package-channel.mjs';
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export function developmentProfile(plan, id) {
@@ -52,11 +58,7 @@ export function parseCli(input) {
         throw new Error('CI/release do not accept individual test filters');
       if (action === 'dev') parseSelection(options.selectors);
     }
-    if (
-      action === 'package' &&
-      args.some((arg) => !['--with-zip', '--full'].includes(arg))
-    )
-      throw new Error('Use package [--with-zip] [--full]');
+    if (action === 'package') parsePackageFlags(args);
     if (
       action === 'scripts' &&
       (!args.length ||
@@ -96,7 +98,7 @@ export function parseCli(input) {
       return [action, id, ...args];
   }
   throw new Error(
-    'Use pnpm test:remote [ci|dev <selectors>|release|package [--with-zip]|scripts <test-files>|benchmark|doctor|wait/resume <ID> [--timeout <seconds>]|status/logs/artifacts/fetch/cancel <ID> [--raw]]',
+    'Use pnpm test:remote [ci|dev <selectors>|release|package [--with-zip] [--full] [--channel=test]|scripts <test-files>|benchmark|doctor|wait/resume <ID> [--timeout <seconds>]|status/logs/artifacts/fetch/cancel <ID> [--raw]]',
   );
 }
 export async function captureProof(root = ROOT) {
@@ -136,7 +138,7 @@ export async function verifyProof(
     );
     await verifyPackageRecord(
       record,
-      path.join(root, 'apps/desktop/release'),
+      path.join(root, installerDirectory(manifestPackageChannel(manifest))),
       manifest,
     );
     if (hash(record.release) !== hash(quality))
@@ -148,12 +150,21 @@ export async function verifyProof(
 
 export async function verifyPackageRecord(record, directory, manifest) {
   assertFullRelease(record.release);
+  const channel = manifestPackageChannel(manifest);
   const expected =
     record.release.identity.platform === 'darwin' ? 'passed' : 'not-applicable';
+  if (
+    channel === 'test' &&
+    (expected !== 'passed' ||
+      record.release.verification.full !== true ||
+      record.release.verification.units.some((unit) => unit.action !== 'run'))
+  )
+    throw new Error('Test package evidence requires a full macOS release gate');
   if (
     record.format !== 'verd-desktop-package' ||
     record.version !== 1 ||
     record.status !== 'passed' ||
+    (record.channel ?? 'release') !== channel ||
     ['application', 'installer', 'e2e'].some(
       (key) => record.validations?.[key] !== expected,
     ) ||
@@ -256,7 +267,8 @@ export function deriveConfiguration(configuration, root, env = process.env) {
     ...new Set([
       ...(project.records ?? []),
       '.quality',
-      'apps/desktop/release',
+      installerDirectory('release'),
+      installerDirectory('test'),
     ]),
   ];
   project.proof = {
@@ -329,7 +341,8 @@ export async function promotePackage(results, root = ROOT) {
     throw new Error(
       'Only complete, current, passed package results can be promoted',
     );
-  const source = path.join(results, 'source/apps/desktop/release');
+  const channel = manifestPackageChannel(manifest);
+  const source = path.join(results, 'source', installerDirectory(channel));
   const record = JSON.parse(
     await fs.readFile(
       path.join(results, 'source/.quality/package.json'),
@@ -352,7 +365,7 @@ export async function promotePackage(results, root = ROOT) {
     throw new Error(
       'Package and release proofs belong to different gate results',
     );
-  const output = path.join(root, 'apps/desktop/release');
+  const output = path.join(root, installerDirectory(channel));
   const alreadyDelivered = await verifyPackageRecord(
     record,
     output,
@@ -367,7 +380,7 @@ export async function promotePackage(results, root = ROOT) {
     output,
     path.join(
       root,
-      'apps/desktop/release-history',
+      installerHistoryDirectory(channel),
       'remote-' + manifest.id + '-' + Date.now(),
     ),
     (directory) => verifyPackageRecord(record, directory, manifest),

@@ -23,14 +23,42 @@ import { assertReleaseContext, artifactFiles } from './release-proof.mjs';
 import { writeRecord } from './gate-runner.mjs';
 import { replaceReleaseDirectory } from './package-output.mjs';
 import { hash } from './release-review.mjs';
+import {
+  installerDirectory,
+  installerHistoryDirectory,
+  packageChannel,
+  parsePackageFlags,
+} from './package-channel.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const desktop = path.join(root, 'apps/desktop');
-const output = path.join(desktop, 'release');
-export function parseFlags(flags) {
-  if (flags.some((flag) => !['--with-zip', '--full'].includes(flag)))
-    throw new Error('Usage: pnpm package:desktop [--with-zip] [--full]');
-  return [...new Set(flags)];
+
+export function desktopPackageConfiguration(source, channel) {
+  if (channel === 'release') return source;
+  const productName = 'VerdBoard Test';
+  const icon = 'build/icon-test.icns';
+  return {
+    ...source,
+    productName,
+    build: {
+      ...source.build,
+      appId: 'com.verdboard.desktop.test',
+      productName,
+      artifactName: 'VerdBoard-Test-${version}-${arch}.${ext}',
+      extraMetadata: {
+        ...source.build.extraMetadata,
+        productName,
+        verdboardPackageChannel: channel,
+      },
+      files: [...source.build.files, 'build/icon-test.png'],
+      mac: { ...source.build.mac, icon },
+      dmg: { ...source.build.dmg, icon },
+      fileAssociations: source.build.fileAssociations.map((association) => ({
+        ...association,
+        rank: 'Alternate',
+      })),
+    },
+  };
 }
 
 function run(program, args, options = {}) {
@@ -59,7 +87,7 @@ async function unregisterMacApps(directory) {
   }
 }
 
-async function cleanupPackageStaging(staging) {
+async function cleanupPackageStaging(staging, productName) {
   await unregisterMacApps(staging);
   await rm(staging, {
     recursive: true,
@@ -69,7 +97,7 @@ async function cleanupPackageStaging(staging) {
   });
   // Restore the canonical installation after unregistering temporary copies.
   if (process.platform === 'darwin') {
-    const installed = '/Applications/VerdBoard.app';
+    const installed = path.join('/Applications', `${productName}.app`);
     if (
       await access(installed).then(
         () => true,
@@ -126,7 +154,7 @@ async function validateMacApp(app, config) {
     throw new Error('Packaged application is missing its brand icon');
   if (
     !(await readFile(path.join(resources, icon))).equals(
-      await readFile(path.join(desktop, 'build/icon.icns')),
+      await readFile(path.join(desktop, config.build.mac.icon)),
     )
   )
     throw new Error('Packaged application icon differs from source');
@@ -135,13 +163,23 @@ async function validateMacApp(app, config) {
   const asar = createRequire(builderRequire.resolve('app-builder-lib'))(
     '@electron/asar',
   );
-  const metadata = JSON.parse(
-    asar
-      .extractFile(path.join(resources, 'app.asar'), 'package.json')
-      .toString(),
-  );
-  if (metadata.productName !== config.productName)
-    throw new Error('Missing runtime productName');
+  const archive = path.join(resources, 'app.asar');
+  const metadata = JSON.parse(asar.extractFile(archive, 'package.json'));
+  if (
+    metadata.productName !== config.productName ||
+    metadata.verdboardPackageChannel !==
+      config.build.extraMetadata?.verdboardPackageChannel
+  )
+    throw new Error('Packaged runtime identity does not match the build');
+  if (metadata.verdboardPackageChannel === 'test') {
+    const windowIcon = 'build/icon-test.png';
+    if (
+      !asar
+        .extractFile(archive, windowIcon)
+        .equals(await readFile(path.join(desktop, windowIcon)))
+    )
+      throw new Error('Packaged Test window icon differs from source');
+  }
   const source = path.join(root, 'workspace');
   const bundled = path.join(resources, 'workspace');
   const expected = await nativeFiles(source);
@@ -160,7 +198,7 @@ async function validateMacApp(app, config) {
   );
 }
 
-async function validateMacDmg(file, config, staging) {
+async function validateMacDmg(file, config, staging, e2eApplication) {
   const mount = path.join(staging, 'verify-volume');
   await mkdir(mount);
   execFileSync(
@@ -169,13 +207,18 @@ async function validateMacDmg(file, config, staging) {
     { stdio: 'pipe' },
   );
   try {
-    await validateMacApp(path.join(mount, 'VerdBoard.app'), config);
+    const app = path.join(mount, `${config.productName}.app`);
+    await validateMacApp(app, config);
     if (
       !(await readFile(path.join(mount, '.VolumeIcon.icns'))).equals(
-        await readFile(path.join(desktop, 'build/icon.icns')),
+        await readFile(path.join(desktop, config.build.dmg.icon)),
       )
     )
       throw new Error('Installer volume is missing its brand icon');
+    if (e2eApplication) {
+      await mkdir(path.dirname(e2eApplication));
+      execFileSync('ditto', [app, e2eApplication], { stdio: 'pipe' });
+    }
   } finally {
     await unregisterMacApps(mount);
     execFileSync('hdiutil', ['detach', mount], { stdio: 'pipe' });
@@ -183,11 +226,14 @@ async function validateMacDmg(file, config, staging) {
 }
 
 export async function packageDesktop(input = []) {
-  const flags = parseFlags(input);
+  const flags = parsePackageFlags(input);
+  const channel = packageChannel(flags);
   if (!localTestExecutionAllowed()) {
     const { main } = await import('./remote-test.mjs');
     return main(['package', ...flags]);
   }
+  if (channel === 'test' && process.platform !== 'darwin')
+    throw new Error('The Test package requires a macOS runner');
   return runGate('release', flags.includes('--full') ? ['--full'] : [], {
     consume: async ({ context, contextFile }) => {
       const previousContext = process.env.VERD_RELEASE_CONTEXT;
@@ -197,12 +243,13 @@ export async function packageDesktop(input = []) {
       const evidence = {
         format: 'verd-desktop-package',
         version: 1,
+        channel,
         status: 'failed',
         release: context.proof,
       };
       try {
         await assertReleaseContext(context);
-        await buildPackage(flags, context, evidence);
+        await buildPackage(flags, channel, context, evidence);
         evidence.status = 'passed';
       } catch (error) {
         evidence.error = error.message;
@@ -220,14 +267,16 @@ export async function packageDesktop(input = []) {
   });
 }
 
-async function buildPackage(flags, context, evidence) {
+async function buildPackage(flags, channel, context, evidence) {
+  const source = JSON.parse(
+    await readFile(path.join(desktop, 'package.json'), 'utf8'),
+  );
+  const config = desktopPackageConfiguration(source, channel);
+  const output = path.join(root, installerDirectory(channel));
   const staging = await mkdtemp(path.join(tmpdir(), 'verd-desktop-package-'));
   try {
     const require = createRequire(import.meta.url);
     const { build, Platform } = require('electron-builder');
-    const config = JSON.parse(
-      await readFile(path.join(desktop, 'package.json'), 'utf8'),
-    );
     const platform =
       process.platform === 'darwin'
         ? Platform.MAC
@@ -238,24 +287,42 @@ async function buildPackage(flags, context, evidence) {
       process.platform === 'darwin'
         ? ['dmg', ...(flags.includes('--with-zip') ? ['zip'] : [])]
         : undefined;
+    const stagingConfig = {
+      beforePack: path.resolve(desktop, config.build.beforePack),
+      directories: { ...config.build.directories, output: staging },
+    };
+    let builderConfig = stagingConfig;
+    if (channel === 'test') {
+      // An on-disk config replaces the manifest's association list. Builder
+      // merges arrays supplied as programmatic overrides into that list.
+      builderConfig = path.join(staging, 'test.builder.json');
+      await writeFile(
+        builderConfig,
+        JSON.stringify({ ...config.build, ...stagingConfig }),
+      );
+    }
     const artifacts = await build({
       projectDir: desktop,
       targets: platform.createTarget(targets),
       publish: 'never',
-      config: {
-        beforePack: path.resolve(desktop, config.build.beforePack),
-        directories: { output: staging },
-      },
+      config: builderConfig,
     });
     if (process.platform === 'darwin') {
       const app = path.join(
         staging,
         process.arch === 'arm64' ? 'mac-arm64' : 'mac',
-        'VerdBoard.app',
+        `${config.productName}.app`,
       );
       await validateMacApp(app, config);
-      for (const file of artifacts.filter((file) => file.endsWith('.dmg')))
-        await validateMacDmg(file, config, staging);
+      const dmgs = artifacts.filter((file) => file.endsWith('.dmg'));
+      if (channel === 'test' && dmgs.length !== 1)
+        throw new Error('The Test package requires exactly one DMG');
+      const e2eApplication =
+        channel === 'test'
+          ? path.join(staging, 'verify-installed', `${config.productName}.app`)
+          : null;
+      for (const file of dmgs)
+        await validateMacDmg(file, config, staging, e2eApplication);
       const previousDiagnostics = new Set(
         (await gateDiagnostics()).map((report) => report.index),
       );
@@ -272,7 +339,11 @@ async function buildPackage(flags, context, evidence) {
           'packaged.spec.ts',
         ],
         {
-          env: { ...process.env, VERDBOARD_PACKAGED_APP: app },
+          env: {
+            ...process.env,
+            VERDBOARD_PACKAGED_APP: e2eApplication ?? app,
+            VERDBOARD_PACKAGED_CHANNEL: channel,
+          },
         },
       );
       if (process.env.REMOTE_TEST_JOB_DIR) {
@@ -314,7 +385,7 @@ async function buildPackage(flags, context, evidence) {
     await replaceReleaseDirectory(
       prepared,
       output,
-      path.join(desktop, 'release-history', String(Date.now())),
+      path.join(root, installerHistoryDirectory(channel), String(Date.now())),
       async (directory) => {
         if (hash(await artifactFiles(directory)) !== hash(evidence.files))
           throw new Error('Installer bytes changed while staging');
@@ -322,12 +393,17 @@ async function buildPackage(flags, context, evidence) {
     );
     console.log(`Installers: ${output}`);
   } catch (cause) {
-    await cleanupPackageStaging(staging).catch((cleanupError) => {
-      console.error('Unable to clean temporary desktop package', cleanupError);
-    });
+    await cleanupPackageStaging(staging, config.productName).catch(
+      (cleanupError) => {
+        console.error(
+          'Unable to clean temporary desktop package',
+          cleanupError,
+        );
+      },
+    );
     throw cause;
   }
-  await cleanupPackageStaging(staging);
+  await cleanupPackageStaging(staging, config.productName);
 }
 
 if (

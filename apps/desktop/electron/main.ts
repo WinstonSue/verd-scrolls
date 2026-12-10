@@ -72,7 +72,20 @@ import {
 } from './workspace-host-fs';
 import { createDesktopWorkspaceManager } from './workspace-startup';
 
-const { legacyUserDataRoot } = configureApplicationIdentity(app);
+const packageRoot = app.isPackaged
+  ? app.getAppPath()
+  : path.resolve(__dirname, '..');
+const packageMetadata = JSON.parse(
+  readFileSync(path.join(packageRoot, 'package.json'), 'utf8'),
+) as { version: string; verdboardPackageChannel?: string };
+const testPackage =
+  app.isPackaged && packageMetadata.verdboardPackageChannel === 'test';
+const canSetDefaultApplications = app.isPackaged && !testPackage;
+const { legacyUserDataRoot } = configureApplicationIdentity(
+  app,
+  process.env,
+  testPackage,
+);
 const interactiveDev =
   !app.isPackaged && process.env['VERDBOARD_INTERACTIVE_DEV'] === '1';
 if (interactiveDev || app.isPackaged) {
@@ -87,10 +100,12 @@ if (interactiveDev || app.isPackaged) {
   if (interactiveDev && process.connected)
     process.once('disconnect', () => app.quit());
 }
-const applicationIcon = path.join(
-  __dirname,
-  app.isPackaged ? '../build/icon.png' : '../build/icon-dev.png',
-);
+const iconName = !app.isPackaged
+  ? 'icon-dev.png'
+  : testPackage
+    ? 'icon-test.png'
+    : 'icon.png';
+const applicationIcon = path.join(__dirname, '../build', iconName);
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | undefined;
@@ -266,9 +281,7 @@ const contentSource = (kind: 'project' | 'agent-patterns') =>
             ? '../../../workspace'
             : '../../../packages/agent/patterns/workspace',
         );
-const productVersion = JSON.parse(
-  readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'),
-).version as string;
+const productVersion = packageMetadata.version;
 const separateBuiltinProjectRoot = () =>
   path.join(app.getPath('userData'), 'workspaces', 'system-introduction');
 let builtinProjectLocation: Promise<string> | undefined;
@@ -357,9 +370,7 @@ const workspaceManager = createDesktopWorkspaceManager({
         : path.resolve(__dirname, '../../../workspace'),
   legacyStorage: () => storagePath,
   legacyUserDataRoot,
-  appVersion: () =>
-    JSON.parse(readFileSync(path.resolve(__dirname, '../package.json'), 'utf8'))
-      .version,
+  appVersion: () => productVersion,
   explicitRoot: process.env['VERDBOARD_WORKSPACE_PATH'],
   pickDirectory: (purpose) =>
     pickWorkspaceDirectory(purpose === 'create' ? '选择父目录' : '导入工作区'),
@@ -415,7 +426,7 @@ const handleTrusted: typeof ipcMain.handle = (channel, listener) =>
 const workspaceSubscriptions = new Map<number, Map<string, () => void>>();
 
 async function configureDefaultApplications() {
-  if (!app.isPackaged)
+  if (!canSetDefaultApplications)
     throw new Error('请在已安装的正式应用中设置默认打开方式');
   await setDefaultFileApplications({
     platform: process.platform,
@@ -427,7 +438,7 @@ async function configureDefaultApplications() {
 }
 
 async function promptDefaultApplications() {
-  if (!app.isPackaged) return;
+  if (!canSetDefaultApplications) return;
   const marker = path.join(app.getPath('userData'), 'file-associations.json');
   try {
     await fs.mkdir(app.getPath('userData'), { recursive: true });

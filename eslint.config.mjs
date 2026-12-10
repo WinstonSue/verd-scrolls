@@ -21,6 +21,7 @@ export default defineConfig([
     '**/coverage/**',
     '**/node_modules/**',
     '**/release/**',
+    'apps/desktop/release-test/**',
     '**/out-tsc/**',
     '**/dist-e2e*/**',
     '**/release-history/**',

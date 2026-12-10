@@ -6,6 +6,8 @@ import {
   type ElectronApplication,
 } from '@playwright/test';
 import {
+  access,
+  cp,
   mkdtemp,
   mkdir,
   readFile,
@@ -16,7 +18,6 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { access } from 'node:fs/promises';
 import type { WorkspaceHistoryEntry } from '../../../packages/workspace/core/src/host/workspace-host';
 import {
   openProductHome,
@@ -25,14 +26,16 @@ import {
 import { activeTabTitle } from '../../web-e2e/src/tab-actions';
 
 const appBundle = process.env.VERDBOARD_PACKAGED_APP;
+const testPackage = process.env.VERDBOARD_PACKAGED_CHANNEL === 'test';
+const productName = testPackage ? 'VerdBoard Test' : 'VerdBoard';
 const root = path.resolve(__dirname, '../../..');
 test.skip(
   !appBundle || process.platform !== 'darwin',
   'Requires a freshly packaged macOS .app',
 );
 
-test('the current package declares Markdown and native canvas file associations', async () => {
-  const plist = JSON.parse(
+function packagedInfo() {
+  return JSON.parse(
     execFileSync(
       'plutil',
       [
@@ -44,10 +47,42 @@ test('the current package declares Markdown and native canvas file associations'
       ],
       { encoding: 'utf8' },
     ),
+  ) as {
+    CFBundleDisplayName: string;
+    CFBundleExecutable: string;
+    CFBundleIdentifier: string;
+    CFBundleDocumentTypes: {
+      CFBundleTypeExtensions?: string[];
+      LSHandlerRank: string;
+    }[];
+    UTExportedTypeDeclarations: { UTTypeIdentifier: string }[];
+  };
+}
+
+function packagedExecutable() {
+  return path.join(
+    appBundle!,
+    'Contents/MacOS',
+    packagedInfo().CFBundleExecutable,
   );
-  const extensions = plist.CFBundleDocumentTypes.flatMap(
-    (type: { CFBundleTypeExtensions?: string[] }) =>
-      type.CFBundleTypeExtensions ?? [],
+}
+
+test('the current package declares its identity and native file associations', async () => {
+  const plist = packagedInfo();
+  expect(plist.CFBundleDisplayName).toBe(productName);
+  expect(plist.CFBundleIdentifier).toBe(
+    testPackage ? 'com.verdboard.desktop.test' : 'com.verdboard.desktop',
+  );
+  const associations = plist.CFBundleDocumentTypes;
+  if (testPackage) {
+    expect(associations.map(({ LSHandlerRank }) => LSHandlerRank)).toEqual([
+      'Alternate',
+      'Alternate',
+      'Alternate',
+    ]);
+  }
+  const extensions = associations.flatMap(
+    ({ CFBundleTypeExtensions }) => CFBundleTypeExtensions ?? [],
   );
   expect(extensions).toEqual(
     expect.arrayContaining(['md', 'markdown', 'verd']),
@@ -83,15 +118,20 @@ test('real installed identity opens read-only architecture, restores navigation 
 }, info) => {
   test.setTimeout(120_000);
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-packaged-e2e-'));
-  const userData = path.join(directory, 'VerdBoard');
+  const userData = path.join(directory, productName);
   const workspace = path.join(userData, 'workspaces/default');
   await mkdir(userData, { recursive: true });
-  // This recovery scenario uses a profile that already declined the system-default prompt.
-  await writeFile(
-    path.join(userData, 'file-associations.json'),
-    JSON.stringify({ prompted: true }),
-  );
-  const oldDefault = path.join(directory, 'desktop/workspaces/default');
+  if (!testPackage) {
+    // The release profile has already declined the system-default prompt.
+    await writeFile(
+      path.join(userData, 'file-associations.json'),
+      JSON.stringify({ prompted: true }),
+    );
+  }
+  const productionLegacy = path.join(directory, 'desktop/workspaces/default');
+  const oldDefault = testPackage
+    ? path.join(userData, 'legacy-desktop/workspaces/default')
+    : productionLegacy;
   const oldContent = JSON.stringify({
     format: 'verd-frame',
     version: 2,
@@ -113,6 +153,15 @@ test('real installed identity opens read-only architecture, restores navigation 
     }),
   );
   await writeFile(path.join(oldDefault, '旧画布.verd'), oldContent);
+  if (testPackage) {
+    await mkdir(productionLegacy, { recursive: true });
+    await cp(
+      path.join(oldDefault, '.verdscrolls'),
+      path.join(productionLegacy, '.verdscrolls'),
+      { recursive: true },
+    );
+    await writeFile(path.join(productionLegacy, '正式版.verd'), oldContent);
+  }
   let desktop: ElectronApplication | undefined;
   const env = { ...process.env, VERDBOARD_USER_DATA_PATH: userData };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -121,7 +170,7 @@ test('real installed identity opens read-only architecture, restores navigation 
   delete env.VERDBOARD_BUILTIN_WORKSPACE_PATH;
   const launch = async () => {
     desktop = await electron.launch({
-      executablePath: path.join(appBundle!, 'Contents/MacOS/VerdBoard'),
+      executablePath: packagedExecutable(),
       env,
     });
     const page = await desktop.firstWindow();
@@ -134,7 +183,7 @@ test('real installed identity opens read-only architecture, restores navigation 
         name: app.getName(),
         userData: app.getPath('userData'),
       })),
-    ).toEqual({ packaged: true, name: 'VerdBoard', userData });
+    ).toEqual({ packaged: true, name: productName, userData });
     return page;
   };
   const close = async () => {
@@ -226,6 +275,15 @@ test('real installed identity opens read-only architecture, restores navigation 
       oldContent,
     );
     expect(await nativeFiles(workspace)).toEqual(expected);
+    if (testPackage) {
+      await expect(
+        access(path.join(userData, 'file-associations.json')),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await nativeFiles(productionLegacy)).toEqual(['正式版.verd']);
+      expect(
+        await readFile(path.join(productionLegacy, '正式版.verd'), 'utf8'),
+      ).toBe(oldContent);
+    }
   } finally {
     await desktop?.close();
     await rm(directory, { recursive: true, force: true });
@@ -236,14 +294,15 @@ test('real packaged app preserves an intentionally empty personal workspace at t
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-packaged-empty-'));
   let desktop: ElectronApplication | undefined;
   try {
-    const userData = path.join(directory, 'VerdBoard');
+    const userData = path.join(directory, productName);
     const workspace = path.join(userData, 'workspaces/default');
     await mkdir(userData, { recursive: true });
-    // This recovery scenario uses a profile that already declined the system-default prompt.
-    await writeFile(
-      path.join(userData, 'file-associations.json'),
-      JSON.stringify({ prompted: true }),
-    );
+    if (!testPackage) {
+      await writeFile(
+        path.join(userData, 'file-associations.json'),
+        JSON.stringify({ prompted: true }),
+      );
+    }
     await mkdir(path.join(workspace, '.verdscrolls'), { recursive: true });
     await writeFile(
       path.join(workspace, '.verdscrolls/config.json'),
@@ -260,7 +319,7 @@ test('real packaged app preserves an intentionally empty personal workspace at t
     delete env.VITE_DEV_SERVER_URL;
     delete env.VERDBOARD_WORKSPACE_PATH;
     desktop = await electron.launch({
-      executablePath: path.join(appBundle!, 'Contents/MacOS/VerdBoard'),
+      executablePath: packagedExecutable(),
       env,
     });
     const page = await desktop.firstWindow();

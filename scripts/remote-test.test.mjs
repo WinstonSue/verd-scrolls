@@ -14,7 +14,42 @@ import {
   verifyPackageRecord,
 } from './remote-test.mjs';
 import { artifactFiles, releaseInputs } from './release-proof.mjs';
+import { desktopPackageConfiguration } from './package-desktop.mjs';
+import { digest } from './test-catalog.mjs';
 import { releaseProofFixture } from '../tests/fixtures/release-proof.mjs';
+
+function fullReleaseProof(release) {
+  const verification = {
+    ...release.verification,
+    full: true,
+    digest: undefined,
+  };
+  verification.digest = digest(verification);
+  return { ...release, verification, planDigest: verification.digest };
+}
+
+test('Test builder configuration preserves the formal manifest and uses alternate associations', async () => {
+  const file = new URL('../apps/desktop/package.json', import.meta.url);
+  const formal = JSON.parse(await fs.readFile(file, 'utf8'));
+  assert.equal(desktopPackageConfiguration(formal, 'release'), formal);
+  const testConfig = desktopPackageConfiguration(formal, 'test');
+  assert.deepEqual(testConfig.build.extraMetadata, {
+    productName: 'VerdBoard Test',
+    verdboardPackageChannel: 'test',
+  });
+  assert.equal(testConfig.build.appId, 'com.verdboard.desktop.test');
+  assert.equal(testConfig.build.mac.icon, 'build/icon-test.icns');
+  assert.equal(testConfig.build.dmg.icon, 'build/icon-test.icns');
+  assert.ok(testConfig.build.files.includes('build/icon-test.png'));
+  assert.deepEqual(
+    testConfig.build.fileAssociations,
+    formal.build.fileAssociations.map((item) => ({
+      ...item,
+      rank: 'Alternate',
+    })),
+  );
+  assert.deepEqual(formal, JSON.parse(await fs.readFile(file, 'utf8')));
+});
 
 test('pure package and consumer contracts need no GUI regardless of architecture layer', () => {
   const units = [
@@ -98,6 +133,8 @@ test('GUI tasks own their display assertion while headless profiles keep indepen
     'pnpm',
     'check:dev',
   ]);
+  assert.ok(project.records.includes('apps/desktop/release'));
+  assert.ok(project.records.includes('apps/desktop/release-test'));
   assert.deepEqual(original, before);
 });
 
@@ -149,6 +186,29 @@ test('package evidence rejects failed, partial or changed installers', async (t)
     files: await artifactFiles(directory),
   };
   await verifyPackageRecord(record, directory, manifest);
+  const testManifest = {
+    ...manifest,
+    command: ['pnpm', 'package:desktop', '--channel=test', '--full'],
+  };
+  const testRecord = { ...record, channel: 'test' };
+  await assert.rejects(
+    verifyPackageRecord(testRecord, directory, testManifest),
+    /requires a full macOS release gate/,
+  );
+  const full = fullReleaseProof(record.release);
+  await assert.rejects(
+    verifyPackageRecord({ ...record, release: full }, directory, testManifest),
+    /evidence/,
+  );
+  await verifyPackageRecord(
+    { ...testRecord, release: full },
+    directory,
+    testManifest,
+  );
+  await assert.rejects(
+    verifyPackageRecord({ ...testRecord, release: full }, directory, manifest),
+    /evidence/,
+  );
   await fs.rm(checksumFile);
   await assert.rejects(
     verifyPackageRecord(
@@ -372,6 +432,18 @@ test('derived release profiles are stable, preserve user configuration, and reco
     '--',
     '--with-zip',
   ]);
+  assert.deepEqual(parseCli(['package', '--channel=test', '--full']), [
+    'submit',
+    '--json',
+    'package',
+    '--',
+    '--channel=test',
+    '--full',
+  ]);
+  assert.throws(
+    () => parseCli(['package', '--channel=test']),
+    /requires --full/,
+  );
   assert.throws(() => parseCli(['package', '--skip-gate']));
   assert.throws(() =>
     parseCli(['release', '--unit', 'scripts/remote-test.test.mjs']),
@@ -385,7 +457,7 @@ test('paused submit and wait never fetch, then resume the same ID through packag
   execFileSync('git', ['init', '-q'], { cwd: root });
   await fs.writeFile(
     path.join(root, '.gitignore'),
-    '.quality/\ntest-results/\napps/desktop/release/\napps/desktop/release-history/\n',
+    '.quality/\ntest-results/\napps/desktop/release/\napps/desktop/release-test/\napps/desktop/release-history/\n',
   );
   const write = async (file, value) => {
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -397,7 +469,8 @@ test('paused submit and wait never fetch, then resume the same ID through packag
     projects: { fixture: { root, host: 'test' } },
   };
   let id,
-    phase = 'paused';
+    phase = 'paused',
+    channel = 'release';
   const commands = [];
   const execute = async (_binary, argv) => {
     const [action, taskId] = argv;
@@ -405,6 +478,7 @@ test('paused submit and wait never fetch, then resume the same ID through packag
     if (action === 'submit') {
       id = argv[argv.indexOf('--id') + 1];
       assert.ok(argv.includes('--full'));
+      assert.equal(argv.includes('--channel=test'), channel === 'test');
       return {
         code: 75,
         output: JSON.stringify({
@@ -451,11 +525,17 @@ test('paused submit and wait never fetch, then resume the same ID through packag
     const manifest = {
       id,
       task: 'package',
+      command: [
+        'pnpm',
+        'package:desktop',
+        ...(channel === 'test' ? ['--channel=test'] : []),
+        '--full',
+      ],
       transportDigest: 'snapshot',
       profileDigest: 'profile',
       proof: { releaseInputDigest, sourceDigest: 'business' },
     };
-    const release =
+    let release =
       phase === 'gate'
         ? { status: 'failed' }
         : releaseProofFixture(
@@ -476,24 +556,30 @@ test('paused submit and wait never fetch, then resume the same ID through packag
             },
             { sourceDigest: 'business' },
           );
+    if (phase !== 'gate' && channel === 'test')
+      release = fullReleaseProof(release);
     await write(path.join(results, 'manifest.json'), manifest);
     await write(path.join(results, 'status.json'), { state });
     await write(path.join(results, 'local-comparison.json'), { current: true });
     await write(path.join(results, 'artifacts.json'), { complete: true });
     await write(path.join(results, 'source/.quality/release.json'), release);
     if (phase !== 'gate') {
-      const installers = path.join(results, 'source/apps/desktop/release');
+      const output = channel === 'test' ? 'release-test' : 'release';
+      const installer =
+        channel === 'test' ? 'VerdBoard-Test.dmg' : 'VerdBoard.dmg';
+      const installers = path.join(results, 'source/apps/desktop', output);
       await fs.mkdir(installers, { recursive: true });
       const bytes = 'verified installer';
       const checksum = createHash('sha256').update(bytes).digest('hex');
-      await fs.writeFile(path.join(installers, 'VerdBoard.dmg'), bytes);
+      await fs.writeFile(path.join(installers, installer), bytes);
       await fs.writeFile(
         path.join(installers, 'SHA256SUMS'),
-        checksum + '  VerdBoard.dmg\n',
+        checksum + '  ' + installer + '\n',
       );
       await write(path.join(results, 'source/.quality/package.json'), {
         format: 'verd-desktop-package',
         version: 1,
+        channel,
         status: 'passed',
         release,
         validations: {
@@ -507,7 +593,7 @@ test('paused submit and wait never fetch, then resume the same ID through packag
         files: await artifactFiles(installers),
       });
       if (phase === 'tampered')
-        await fs.appendFile(path.join(installers, 'VerdBoard.dmg'), '!');
+        await fs.appendFile(path.join(installers, installer), '!');
     }
     return {
       code: state === 'failed' ? 1 : 0,
@@ -548,6 +634,24 @@ test('paused submit and wait never fetch, then resume the same ID through packag
         'utf8',
       ),
       'verified installer',
+    );
+    channel = 'test';
+    assert.equal(await run('package', '--full', '--channel=test'), 75);
+    assert.equal(await run('resume', id), 0);
+    const summary = JSON.parse(output.at(-1));
+    assert.equal(summary.packageChannel, 'test');
+    assert.equal(summary.deliveryStatus, 'delivered');
+    assert.deepEqual(Object.keys(summary.checksums), ['VerdBoard-Test.dmg']);
+    assert.equal(
+      await fs.readFile(
+        path.join(root, 'apps/desktop/release-test/VerdBoard-Test.dmg'),
+        'utf8',
+      ),
+      'verified installer',
+    );
+    assert.deepEqual(
+      (await fs.readdir(path.join(root, 'apps/desktop/release'))).sort(),
+      ['SHA256SUMS', 'VerdBoard.dmg'],
     );
   } finally {
     console.log = restore;

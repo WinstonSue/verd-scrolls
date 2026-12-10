@@ -1,0 +1,217 @@
+{
+  "format": "verd-release-review",
+  "version": 1,
+  "targets": [
+    {
+      "name": "@w-sue/board-architecture",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-common",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@w-sue/board-core",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-draw",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-layouts",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@w-sue/board-markdown-to-board",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-markdown-to-text",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-mermaid-to-board",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-mind",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-react",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-actions",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@w-sue/board-react-architecture",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-draw",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-mind",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-text",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-uml",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-react-workflow",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/board-text",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@w-sue/board-uml",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/board-workflow",
+      "version": "0.2.2"
+    },
+    {
+      "name": "@w-sue/verd-board-agent",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/verd-board-agent-patterns",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/verd-board-app",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/verd-board-file-workspace",
+      "version": "0.2.1"
+    },
+    {
+      "name": "@w-sue/verd-board-source",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@w-sue/verd-board-ui",
+      "version": "0.2.3"
+    },
+    {
+      "name": "@w-sue/verd-board-workspace",
+      "version": "0.2.3"
+    },
+    {
+      "name": "consumer-vite",
+      "version": "0.1.0"
+    },
+    {
+      "name": "desktop",
+      "version": "0.2.3"
+    },
+    {
+      "name": "service",
+      "version": "0.2.3"
+    },
+    {
+      "name": "web",
+      "version": "0.1.0"
+    },
+    {
+      "name": "web-e2e",
+      "version": "0.1.0"
+    }
+  ],
+  "previous": "33bc17a0a9fc0ef3e73357cf.json",
+  "previousDigest": "5333c352516a330df2145f05e42a77496e446a8b378cb68ec220ac2857118923",
+  "sourceDigest": "e888bd83d1fe182e490bc9331a2f01b18be59784e7256708af15f7cd064368a2",
+  "versions": {
+    "@w-sue/board-architecture": "0.2.2",
+    "@w-sue/board-common": "0.2.1",
+    "@w-sue/board-core": "0.2.2",
+    "@w-sue/board-draw": "0.2.2",
+    "@w-sue/board-layouts": "0.2.1",
+    "@w-sue/board-markdown-to-board": "0.2.2",
+    "@w-sue/board-markdown-to-text": "0.2.2",
+    "@w-sue/board-mermaid-to-board": "0.2.2",
+    "@w-sue/board-mind": "0.2.2",
+    "@w-sue/board-react": "0.2.3",
+    "@w-sue/board-react-actions": "0.2.1",
+    "@w-sue/board-react-architecture": "0.2.3",
+    "@w-sue/board-react-draw": "0.2.3",
+    "@w-sue/board-react-mind": "0.2.3",
+    "@w-sue/board-react-text": "0.2.3",
+    "@w-sue/board-react-uml": "0.2.3",
+    "@w-sue/board-react-workflow": "0.2.3",
+    "@w-sue/board-text": "0.2.1",
+    "@w-sue/board-uml": "0.2.2",
+    "@w-sue/board-workflow": "0.2.2",
+    "@w-sue/verd-board-agent": "0.2.3",
+    "@w-sue/verd-board-agent-patterns": "0.2.3",
+    "@w-sue/verd-board-app": "0.2.3",
+    "@w-sue/verd-board-file-workspace": "0.2.1",
+    "@w-sue/verd-board-source": "0.1.0",
+    "@w-sue/verd-board-ui": "0.2.3",
+    "@w-sue/verd-board-workspace": "0.2.3",
+    "consumer-vite": "0.1.0",
+    "desktop": "0.2.3",
+    "service": "0.2.3",
+    "web": "0.1.0",
+    "web-e2e": "0.1.0"
+  },
+  "introduction": {
+    "project-doc:architecture/ARCHITECTURE": "8ec086b3c8bf5fce42e51131eeeb8a782215f201fca700a1ebfc1fe10a7ab375",
+    "project-doc:development/README": "65fbdadf225359ad94d6c8b3318aa65731610eee65477976ce10547d711fd796",
+    "project-doc:DOCUMENTATION_GUIDE": "d9fa1b9dd57b16941dc191d3bf88de1fe3ccff80bb5b5df672e9947b314e97fb",
+    "project-doc:guides/ai-canvas-data-spec": "83ed2832e3aa021ee7d2d12ea82ad2c917a18fc37ab24650a8438eaa8599e3b6",
+    "project-doc:guides/SETUP": "6cb823f4140c392f54398030aea02cef0a83283efc264ae0beda74892fd729f1",
+    "project-doc:guides/体验回归验收": "4eb8e5c5eb9b3d90e4386436af9e7fa97640e7c4c6cd97e9c79ea2a6b5b6f4f2",
+    "project-doc:guides/配置与源码索引": "a167a6f32faf2ccc1db4f2ff7f8716ad4073be044e6e08db0c539022700c703a",
+    "project-doc:packages/board/arrangement": "c2cf271f6e5d2123ff24ffac63f233fe0bf46b845a315298c07b2c6e36e9d1f5",
+    "project-doc:packages/board/canvas-modes": "2b90df9bb015a2f5a83396ec867961054b604c2739e34919e391330354764451",
+    "project-doc:packages/board/CHANGELOG": "667de424eceb440d44771974283be20a554c345b7126a758fa9e34eed18d70e5",
+    "project-doc:packages/board/frame-converters": "dfe30d7ccac288bbb3ddb8a255f381c72d740c04989f601b094d6853555874f6",
+    "project-doc:packages/board/mind-features": "459c1c62a752387ff8264079048ef90b36dc47a69523f7974931965c8df80cfb",
+    "project-doc:packages/board/NODE_WIDTH_SPECIFICATION": "a2ad80a9948531eac2ac4e57d4b03c18e15022e76136253f5ea011497da4674b",
+    "project-doc:packages/board/README": "c4e62392802045fb3fbac4e01d9c0514596a6b73d55625971806b19e30307a4a",
+    "project-doc:packages/board/README.zh-CN": "0d929ba58d5a3ae80c5f84bb73cc99053709acb7b8bf600c0e16d78aced24121",
+    "project-doc:packages/react/README": "80458948588e9676a4eb2faa6c12eeba0ae3981605244190cf28b2b1cfd81bf6",
+    "project-doc:packages/README": "46a4505aa62865035b0b293c29c0f104484b38f6484e8451308036e08b16995e",
+    "project-doc:packages/release-2": "281724540df969fcbc1912fbefeb984b0fb58abfc8e7cb3993340d15b617597f",
+    "project-doc:product/产品概览": "a9da68515043b4d009ee375ec5c5f01af86010c80e9885b1fe66291b042a189a",
+    "project-doc:README": "caf500c83d56b4366577acde02a8b5c3dbe8ee3d516d4be5b7815636fc3b318d",
+    "project-doc:README_en": "cd0c0e711b99fbe3399a912d235b425817b9420614ef2e2ddd4763037f353cdb"
+  },
+  "reviews": {
+    "agent": {
+      "status": "updated",
+      "reason": "同步了评论与待办的 Agent 创建、处理和重新关联契约及操作指引。",
+      "files": [
+        "packages/agent/runtime/src/schema.ts",
+        "packages/agent/patterns/agent/skills/verd-authoring/SKILL.md"
+      ]
+    },
+    "recommendations": {
+      "status": "reviewed",
+      "reason": "核对了公开的原生文档编写范式。本轮调整的是评论处理、SDK 包名和测试交付，现有范式的正文结构与示例仍适用。",
+      "files": ["packages/agent/patterns/workspace/AGENTS.md"]
+    },
+    "introduction": {
+      "status": "updated",
+      "reason": "更新了评论、待办和公开 SDK 的相关说明，补充了 macOS 测试包的身份与数据隔离以及候选验收入口。",
+      "files": [
+        "workspace/文档/产品/产品概览.verd-doc.json",
+        "workspace/文档/开发/开发指南.verd-doc.json"
+      ]
+    }
+  }
+}

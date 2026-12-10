@@ -1,6 +1,7 @@
 dist
 coverage
 release
+apps/desktop/release-test/
 out-tsc
 node_modules
 pnpm-lock.yaml

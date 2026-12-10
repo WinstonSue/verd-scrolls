@@ -24,6 +24,7 @@ describe('desktop application identity', () => {
     '/data/VerdBoard',
     '/data/desktop',
     '/data/VerdBoard Dev',
+    '/data/VerdBoard Test',
     '/data/Electron',
   ])(
     'keeps development out of current and legacy production data (%s)',
@@ -63,6 +64,23 @@ describe('desktop application identity', () => {
     ).toEqual({ legacyUserDataRoot: '/isolated/desktop' });
     expect(app.setPath).toHaveBeenCalledWith('userData', userData);
   });
+
+  it.each([undefined, '/isolated/VerdBoard Test'])(
+    'keeps the Test package profile and recovery under one root (%s)',
+    (override) => {
+      const app = setup(true, '/data/VerdBoard');
+      const userData = override ?? '/data/VerdBoard Test';
+      expect(
+        configureApplicationIdentity(
+          app,
+          { VERDBOARD_USER_DATA_PATH: override },
+          true,
+        ),
+      ).toEqual({ legacyUserDataRoot: path.join(userData, 'legacy-desktop') });
+      expect(app.setName).toHaveBeenCalledWith('VerdBoard Test');
+      expect(app.setPath).toHaveBeenCalledWith('userData', userData);
+    },
+  );
 
   it('honors an explicit development data path without importing old history', () => {
     const app = setup(false);

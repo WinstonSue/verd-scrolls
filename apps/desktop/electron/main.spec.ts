@@ -26,7 +26,11 @@ const mocks = vi.hoisted(() => {
   const loadIcon = vi.fn(() => trayIcon);
   const showOpenDialog =
     vi.fn<() => Promise<{ canceled: boolean; filePaths: string[] }>>();
-  const application = { isPackaged: false, dock };
+  const application = {
+    isPackaged: false,
+    packageRoot: undefined as string | undefined,
+    dock,
+  };
   const paths = {
     defaultRoot: () => '',
     globalConfigPath: () => '',
@@ -96,6 +100,8 @@ vi.mock('electron', () => ({
     whenReady: () => Promise.resolve(),
     on: vi.fn(),
     getPath: () => '/tmp/verd-main-test',
+    getAppPath: () =>
+      mocks.application.packageRoot ?? path.resolve(__dirname, '..'),
     setName: vi.fn(),
     setPath: vi.fn(),
     requestSingleInstanceLock: () => true,
@@ -175,6 +181,7 @@ beforeEach(() => {
   mocks.host.workspaces.clear();
   mocks.order.length = 0;
   mocks.application.isPackaged = false;
+  mocks.application.packageRoot = undefined;
   mocks.showOpenDialog
     .mockReset()
     .mockResolvedValue({ canceled: true, filePaths: [] });
@@ -396,6 +403,39 @@ describe('desktop startup and IPC registration', () => {
       expect(mocks.createTray).toHaveBeenCalledWith(mocks.trayIcon);
     },
   );
+
+  it('reads the Test package metadata and rejects default file association requests', async () => {
+    const directory = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'verd-test-package-'),
+    );
+    try {
+      mocks.application.isPackaged = true;
+      mocks.application.packageRoot = directory;
+      await fs.writeFile(
+        path.join(directory, 'package.json'),
+        JSON.stringify({ version: '1.0.0', verdboardPackageChannel: 'test' }),
+      );
+      await import('./main');
+      await vi.waitFor(() => expect(mocks.order).toContain('load'));
+      const { app } = await import('electron');
+      expect(app.setName).toHaveBeenCalledWith('VerdBoard Test');
+      expect(mocks.application.dock.setIcon).toHaveBeenCalledWith(
+        path.resolve(__dirname, '../build/icon-test.png'),
+      );
+      const setDefaults = mocks.handlers.get('files:defaults')!;
+      await expect(
+        setDefaults({
+          sender: mocks.window.webContents,
+          senderFrame: mocks.window.webContents.mainFrame,
+        }),
+      ).rejects.toThrow('请在已安装的正式应用中设置默认打开方式');
+      const { setDefaultFileApplications } =
+        await import('./file-associations');
+      expect(setDefaultFileApplications).not.toHaveBeenCalled();
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
 
   it('uses the resized app icon for the tray on other platforms', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });

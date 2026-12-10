@@ -13,6 +13,7 @@ playwright-report
 
 # Desktop installers and archived build outputs
 /apps/desktop/release/
+/apps/desktop/release-test/
 /apps/desktop/release-history/
 
 # dependencies
