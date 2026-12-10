@@ -862,13 +862,13 @@
                       "text": "main",
                       "marks": [
                         {
-                          "type": "bold"
+                          "type": "code"
                         }
                       ]
                     },
                     {
                       "type": "text",
-                      "text": ": 主分支，稳定版本"
+                      "text": " 是 GitHub 默认分支和正式版本分支。"
                     }
                   ]
                 }
@@ -882,16 +882,16 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "develop",
+                      "text": "test",
                       "marks": [
                         {
-                          "type": "bold"
+                          "type": "code"
                         }
                       ]
                     },
                     {
                       "type": "text",
-                      "text": ": 开发分支"
+                      "text": " 是唯一的集成测试分支。旧固定测试 worktree 仅作历史留档。"
                     }
                   ]
                 }
@@ -905,39 +905,33 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "feature/",
+                      "text": "每个新需求从最新 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
                       "marks": [
                         {
-                          "type": "bold"
+                          "type": "code"
                         }
                       ]
                     },
                     {
                       "type": "text",
-                      "text": "*: 功能分支"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "listItem",
-              "content": [
-                {
-                  "type": "paragraph",
-                  "content": [
+                      "text": " 创建独立 Git worktree，完成功能验收并经评审后合入 "
+                    },
                     {
                       "type": "text",
-                      "text": "hotfix/",
+                      "text": "test",
                       "marks": [
                         {
-                          "type": "bold"
+                          "type": "code"
                         }
                       ]
                     },
                     {
                       "type": "text",
-                      "text": "*: 热修复分支"
+                      "text": "。"
                     }
                   ]
                 }
@@ -1597,7 +1591,46 @@
           "content": [
             {
               "type": "text",
-              "text": "首次完成测试重整后显式 --full 建立新架构完整基线；旧格式记录不自动升级。以后 CI、release、package 按边界选择并区分本轮执行与引用证明。证明只免跑测试，不复用旧 dist；公共包、Agent/内置资源和生产应用使用本轮产物，Web 正式构建保持无探针。运行期间输入变化使计划失效。"
+              "text": "首次完成测试重整时用 "
+            },
+            {
+              "type": "text",
+              "text": "--full",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 建立全仓基线。"
+            },
+            {
+              "type": "text",
+              "text": "test",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 候选晋升 "
+            },
+            {
+              "type": "text",
+              "text": "main",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 前也执行全量验收。日常 CI、release、package 按边界选择并区分本轮执行与引用证明。旧格式记录不自动升级。证明只免跑测试，不复用旧 dist。公共包、Agent/内置资源和生产应用使用本轮产物，Web 正式构建保持无探针。运行期间输入变化使计划失效。"
             }
           ]
         },
@@ -1610,6 +1643,143 @@
             {
               "type": "text",
               "text": "pnpm test:remote doctor\npnpm test:plan --base <任务基线> --json\npnpm test:remote dev --base <任务基线>\n# 首次重整后建立基线，或用户明确要求全仓\npnpm test:remote ci --full\n# 完成本轮业务审阅并升版后，一次提交正式打包\npnpm release:review\npnpm release\npnpm package:desktop"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 4
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "test 候选的全量验收"
+            }
+          ]
+        },
+        {
+          "type": "orderedList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "在 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "test",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 集成待验收代码，冻结包含最新 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 的候选提交。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "先用 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "pnpm test:remote doctor",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 核对测试机。首轮候选验收前接入独立测试打包入口，使用独立应用身份和数据目录。通过该入口在同一次远程打包任务中用 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "--full",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 运行全量测试，生成 VerdBoard Test 安装包并执行安装包 E2E。"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "在真机安装同一产物，记录候选提交、安装包校验和、设备环境和验收结果。全部通过后，将 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 快进到该候选提交。候选提交或 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 在验收期间发生变化时，重新验收最终候选。"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -2504,7 +2674,59 @@
           "content": [
             {
               "type": "text",
-              "text": "CI 和 release 执行受影响架构边界内的完整计划：相关单元完整执行，未变化上游引用输入一致的证明；需要建立全仓基线或用户明确要求时使用 --full。正式包在同一任务接续安装包验收，不先独立跑 release 或 check:ci 再重复 package。日常修复仍由修复方按影响定向验证。"
+              "text": "CI 和 release 默认执行受影响架构边界内的完整计划。相关单元完整执行，未变化上游引用输入一致的证明。"
+            },
+            {
+              "type": "text",
+              "text": "test",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 候选晋升 "
+            },
+            {
+              "type": "text",
+              "text": "main",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 时使用 "
+            },
+            {
+              "type": "text",
+              "text": "--full",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "。正式包在同一任务接续安装包验收，日常修复仍按影响定向验证。正式发布标签从已进入 "
+            },
+            {
+              "type": "text",
+              "text": "main",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " 的提交创建。"
             }
           ]
         },
@@ -2828,7 +3050,20 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "创建功能分支"
+                      "text": "更新 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "，为需求创建独立 Git worktree。"
                     }
                   ]
                 }
@@ -2842,7 +3077,7 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "提交代码"
+                      "text": "在需求 worktree 内提交代码并按影响范围完成功能验收。"
                     }
                   ]
                 }
@@ -2856,7 +3091,20 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "发起评审"
+                      "text": "发起以 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "test",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 为目标的评审，通过后合入。"
                     }
                   ]
                 }
@@ -2870,7 +3118,20 @@
                   "content": [
                     {
                       "type": "text",
-                      "text": "合并代码"
+                      "text": "集成候选通过全量测试、测试包验证和真机验收后，将 "
+                    },
+                    {
+                      "type": "text",
+                      "text": "main",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " 快进到该候选提交。"
                     }
                   ]
                 }
@@ -2880,7 +3141,7 @@
         }
       ]
     },
-    "plainText": "开发指南\n日常开发在当前电脑编辑源码，验证范围由仓库根 AGENTS.md 确定。原生内容整理使用工作区专项，功能改动按影响选择定向验证；对应技术检查在测试机的固定快照上执行。下文解释开发、验收、Agent 资源与发布的工程机制。\nAgent 注释与租约命令\n外部 Agent 在修改原生文档、画布、注释、附件、工作区 Skills 或维护配置前，先执行 verd edit-lock acquire --owner <任务身份> --workspace <目录> --out <工作区之外的凭据文件> --json。acquire 先等待活跃界面保存草稿并完成事务恢复，再返回状态与凭据。初始化尚不存在的工作区也可按显式路径获取；正常 context、inspect、doctor 和预览不顺带初始化或修复。\n使用 verd edit-lock status 查看公开状态；持有者通过 verd edit-lock renew --lease <凭据文件> 显式续期，结束时执行 verd edit-lock release --lease <凭据文件>。默认有效期 300 秒；失效或人工接管后必须重新获取、读取最新内容并生成计划。凭据含写入能力，不放进正文、编写计划或产品日志。\nverd plan --input <操作文件> --lease <凭据文件> 生成新版计划；validate 和 preview 沿用原入口；verd apply --plan <计划文件> --lease <凭据文件> 条件提交。计划绑定 leaseId、fence 及 generation，但不保存 token。旧版或未绑定租约的计划只能查看、验证和预览，不执行新写入；已有成功事务仍可读取原回执。plan、preview 和凭据输出均写到工作区之外，禁止覆盖受管内容。\nverd init、doctor --repair、resource-import 和 patterns workspace --dest 同样显式传入 --lease。推荐库创建对目标目录获取租约。系统恢复只完成已开始发布的原事务，不能借恢复重启未发布的旧计划；导入资源、目录和 Git 变更也在 Host 最终写入边界核验持有权。\n注释操作以 verd describe 的当前 schema 为准：comment.create 创建 Agent 注释，comment.reply 追加真实处理说明，comment.setStatus 显式解决或重开。按选中注释修改时保留讨论和未解决状态，每条说明必须随实际内容修改进入同一批次；没有定位或没有处理成功时如实回复，不能自动制造完成记录。\n项目内工作区接入\n项目根可添加 .verd.config.json，例如 {\"workspace\":\"docs\"}。目录须已存在；Node 端 createProjectWorkspaceService({ projectRoot }) 读取配置，也接受 workspacePath 显式相对目录。将 handleRequest 挂到项目本机 HTTP 服务，未处理的请求继续交给业务路由，退出时 close；前端通过 createServiceWorkspaceHost 配置 WorkspaceApp。\n验收覆盖共享工作区、Agent、产品组合及相关宿主，验证父仓库范围提交、代码暂存区保留、历史恢复、worktree、外部修改和跨宿主会话隔离。普通回收站永久删除保留 Git 历史，独立仓库的高级历史清理分别验证。\n内容核对：2026-11-13。依据为当前仓库源码、包清单与锁文件；具体机制和源码入口见本篇及配置与源码索引。历史记录保留原日期与适用范围。\n打开画布 verd://file/detached%2F25%3Amind%2Fmind-mudf73s2-9hi9x8\n本文档介绍如何参与 VerdBoard 项目的开发。\n环境与日常开发\n环境要求\nNode.js: >= 22.12.0\npnpm: >= 11.18.0\nGit: >= 2.0.0\n快速开始\n1. 克隆项目\ngit clone https://github.com/WinstonSue/verd-board.git\ncd verd-board\n2. 安装依赖\npnpm install\n3. 启动开发环境\n# 启动桌面应用（根目录脚本）\npnpm dev:desktop\n\n# 启动 Web\npnpm dev:web\n\n# 构建某个包（示例）\npnpm --filter @sue/board-react-text build\n4. 构建项目\n# 构建公开包和 Web（不含 Desktop）\npnpm build\n\n# 构建特定包\npnpm --filter @sue/board-react-text build\n\n# 类型检查（Desktop、应用与原生 Cell 内核；consumer 另跑）\npnpm typecheck\n\n# Desktop 前端构建（tsc && vite build，不含 electron-builder）\npnpm build:desktop\n# 当前平台正式安装包；macOS 默认 DMG，--with-zip 可额外生成 ZIP\npnpm package:desktop\n项目结构\nverd-board/\n├── apps/              # 应用层（web / desktop）\n├── packages/          # 核心包\n├── tests/             # E2E 与 consumer 验收\n├── workspace/       # 原生项目文档与架构图\n└── scripts/          # 构建脚本\nElectron 桌面运行时\n当前桌面端锁定在 Electron 44.11.3（apps/desktop 与根依赖均为 electron@44.11.3）。支持 macOS 13+、Windows/Linux 64 位。原生格式、端口绑定和走线，以及 sandbox、contextIsolation 和默认 GPU 配置保持。\n2026-11-16 在 macOS 27.2.1 的真实跨屏拖窗中，纯 Electron 45.1.0 窗口出现系统实际位置与 getBounds 报告位置失同步，并触发全页面反复离开与重新进入，造成文件树、分隔条及画布 hover 闪烁。同机 Electron 44.11.3 对照的位置同步，测试行与分隔条分别 322、321 个目标内采样帧均保持 hover，用户确认不再闪烁，因此当前固定使用仍受支持的 44.11.3。该记录是隔离运行时对照，不能替代修改后产品源码的定向验收；此前 45.1.0 的光标与性能调查仍作为历史记录保留。后续升级须先验证真实跨屏几何同步及 hover 稳定。\n2026-11-06 用户使用本机鼠标实机确认，真实 PORT 在 Electron 45.1.0 下静止时光标正确，17 项隔离 Desktop 开发用例通过；归档系统追踪曾记录约 414ms 的箭头重置，当时 DOM 逻辑状态仍为 move，具体写入者尚未证明。2026-10-29 的候选性能评估仍作为历史记录保留，见体验回归验收。\n后续本机开关对照中，用户临时关闭 macOS“摇动鼠标指针以定位”后不再看到闪回，随后已恢复开启。2026-11-07 的原生窗口 A/B/A 对照依次使用系统默认、应用级停用和恢复默认，三个阶段均保持手形，没有形成可证明因果改善的失败基线。用户最终确认普通移动稳定，仅在系统摇动放大期间看到不同指针图案，完全缩回后恢复正常。应用级兼容桥原型因收益未经证实而未保留到产品，产品未改动全局偏好；原追踪中约 414ms 重置的具体写入者仍未证明，未宣称已完整追踪操作系统内部行为。\n运行时升级连带 Chromium 与 Node 大版本，桌面主进程、preload、sandbox 与打包配置都需要单独回归。\n后续主版本升级仍按独立运行时变更验收，覆盖主进程、preload、sandbox、打包和存储。\n现有桌面边界启用 sandbox: true，通过受控 preload/IPC 使用 WorkspaceHost、expectedVersion 条件写入和可恢复事务日志；旧 key/value 存储仅用于迁移。\n后续升级先在隔离环境验证，再运行 pnpm build:desktop、安装包专项与存储回归。日常开发与光标验证不替换已安装的正式应用。\n桌面开发调试与完整重启\n桌面开发默认不自动打开 DevTools，可从 Electron 的 View 菜单或用平台快捷键打开。Vite 等主进程和 preload 首次构建完成后只启动一个 DEV 实例，同一开发数据目录只允许一个实例。页面和样式支持热更新。主进程或 preload 重新构建后，终端提示退出 DEV 再重新运行开发命令（macOS 上用 ⌘Q）。退出 DEV 会结束本次开发命令。停止 Vite 时，DEV 会尝试保存并退出，保存失败时保留窗口。真实 dev 与生产构建分别运行 Desktop startup-ui.spec.ts 验证默认调试状态、窗口宽度、真实历史接口和标签页恢复，main.spec.ts 验证接口在页面加载前注册。\n日常开发与正式使用隔离\npnpm dev:desktop（pnpm dev / pnpm start 的同义入口）直接读取 workspace 包源码，支持 Vite 热更新，无需先构建公开包。pnpm test:e2e:desktop 自动启动独占端口 7310 的 Vite 和主进程/preload watcher，使用临时 userData 与工作区；不复用手动开发服务。手动开发使用端口 7300 和 dist-electron-dev，自动化使用 dist-electron-e2e，生产构建使用 dist-electron，缓存亦分开。日常验证不调用打包、安装或 LaunchServices 注册，不关闭或替换正式应用。\n开发应用名为 VerdBoard Dev，窗口带 [DEV]，userData 为 appData/VerdBoard Dev，默认工作区为其中的 workspaces/default。首次从仓库 workspace/ 复制原生图文，排除 .verdscrolls 等运行记录；后续保留修改，不自动覆盖或重置，也不继承旧 desktop 的目录选择。项目文档需要主动打开仓库 workspace/ 维护。VERDBOARD_USER_DATA_PATH 与 VERDBOARD_WORKSPACE_PATH 可显式指定隔离目录；开发旧存储也位于独立 userData，不再写 apps/desktop/。正式版继续使用 appData/VerdBoard，并保留原有旧目录恢复行为。\nWeb 与本地 service 开发\npnpm dev:web 使用 Vite 前端热更新及 Node service 编译监听，默认页面 localhost:7200、内部 API 127.0.0.1:7201。后端源码变更会等待已有请求完成后重启，浏览器重建会话并恢复工作区句柄。pnpm build:web 构建 Web、service 和内置内容，pnpm start:web 在 localhost:7200 托管生产页面与 API。首次缺少 Agent 资源时自动准备，已有资源沿用版本化校验与部署。\n默认数据目录为平台应用数据目录下 VerdBoard Web Dev 与 VerdBoard Web，与桌面端隔离。VERDBOARD_WEB_DATA_PATH 覆盖数据目录；VERDBOARD_WORKSPACE_PATH 指定启动工作区；VERDBOARD_WEB_PORT 和 VERDBOARD_SERVICE_PORT 覆盖开发页面及服务端口。仅绑定回环地址，不提供局域网或多用户托管。\npnpm test:e2e 使用真实 service、临时工作区和独立子进程；pnpm build:web:e2e 后运行 pnpm test:e2e:prod 验证带测试探针的生产资源。保存故障由 HTTP 提交层注入。IndexedDB 宿主继续供 SDK 和迁移测试使用，不作为产品故障时的备用工作区。\n工程规范与包开发\n开发规范\n代码规范\nTypeScript: 严格模式，所有函数都要有类型定义\nESLint: 使用项目配置，提交前自动检查\nPrettier: 统一代码格式\n文件命名: kebab-case for folders, PascalCase for components\nGit 提交规范\n使用 Conventional Commits 规范：\nfeat: 新功能\nfix: 修复 bug\ndocs: 文档更新\nstyle: 代码格式调整\nrefactor: 重构\ntest: 测试相关\nchore: 构建工具、依赖更新\n分支策略\nmain: 主分支，稳定版本\ndevelop: 开发分支\nfeature/*: 功能分支\nhotfix/*: 热修复分支\n包开发\n创建新包\n在 packages/ 目录下创建新包\n添加 package.json 配置\n更新 pnpm-workspace.yaml\n在 workspace/文档/包/ 中维护原生 .verd-doc.json 包说明，并更新包索引\n包依赖管理\nReact / React DOM 统一到 19.2.x：在根目录 pnpm-workspace.yaml 的 overrides 中锁定（pnpm 11 不再读取 package.json 的 pnpm 字段）。\n使用 workspace 协议管理内部依赖：\n{\n  \"dependencies\": {\n    \"@sue/board-common\": \"workspace:*\"\n  }\n}\nSchema SDK 双仓联调\nSchema 仓库使用自己的 pnpm 9 / TypeScript 5 工具链；corepack pnpm build:settings 构建 SDK 及最小依赖闭包，node scripts/pack-settings.cjs /absolute/artifacts 产出 tarball 和 manifest.json，corepack pnpm test:settings 运行 SDK 测试。消费者验证执行 node scripts/settings-consumer-check.cjs /absolute/artifacts/manifest.json，需要先安装对应 Playwright Chromium。\n在 Verd 执行 node scripts/prepare-schema-integration.mjs --schema-artifacts /absolute/artifacts/manifest.json，命令输出临时副本路径。在该副本执行 pnpm install --ignore-scripts 后运行 typecheck、test、build、build:desktop 等现有门禁；候选包只进入副本的 overrides 和锁文件。消费者脚本同样接受 --schema-artifacts；VERD_SCHEMA_ARTIFACTS 环境变量可向嵌套命令传递清单。\n发布顺序为 Schema runtime 与 Settings SDK 先发布，再将 Verd 的依赖及锁文件固定到实际发布版本，最后在无本地 overrides 的 registry 模式完成消费者验收。候选源码版本不是发布证明；本次不执行版本升级或发布。 SDK 尚未发布时，根仓正式依赖及锁文件的 registry 安装门禁尚不成立；应通过上述临时副本验收，不将候选 overrides 提交为正式依赖。\n界面图标规范\nWeb 与 Desktop 的界面操作图标统一使用 Lucide。React 使用 lucide-react，文档装饰与静态预览中的 DOM 控件使用 lucide；按名称导入，依赖版本与锁文件保持一致。常规图标 16px、画布主工具栏 18px、辅助图标 14px，描边 1.75，颜色跟随主题。相同操作复用同一图标与现有图标按钮组件，保留可访问名称、键盘焦点和命中区域。品牌标志、画布几何、形状预览、公式、正文符号与快捷键文字按内容语义渲染，不作为界面图标替换。\n包职责与构建资源\npackages/workspace/core 是产品与 Agent 共用的工作区 SDK，packages/agent/runtime 和 packages/agent/patterns 提供独立 Agent 与内容资源。产品 app/ui 只维护应用组合、产品宿主与界面。Agent 和共享核心的生产依赖闭包不得反向引入 product 包，check:plugins 同时校验这条边界。\nproduct/docs 构建包壳已删除，项目原生正文继续维护于根 workspace/。pnpm build:content 显式生成内置资源；Web/Service 构建与 Desktop 打包前脚本调用同一实现。新增或迁移包后运行 workspace:refresh，再执行 workspace:check 和消费者验收。\n远程验收与质量门禁\n测试\n架构分层与证明缓存\n基础层维护中性插件和内核不变量；领域层维护真实业务规则；React 层验证渲染接入；共享服务层覆盖 WorkspaceSession、Host、Agent 和资源；产品与宿主层验证组合与真实环境。层定义职责，包或功能为最小完整验收单元，影响依据真实依赖与测试输入，不以层号简单传播。core 的真实领域场景迁入 tests/contracts，保留原断言，基础测试不反向依赖业务。\n远程验证记录保存在主机项目缓存，日常摘要与本轮记录保留在 .quality。CI 仅恢复受信任主分支记录，PR 不写入可信基线。源码、测试、fixtures、helpers、工具链和实际解析依赖变化使相应单元证明失效；无效、缺失或旧版证明必须补跑。新增用例同步 tests/catalog.json。\n单元测试\n# 只读检查任务影响\npnpm test:plan --base <任务基线> --json\n# 远程执行受影响单元\npnpm test:remote dev --base <任务基线>\n# 纯内核专项，无需拼入无关 E2E\npnpm test:remote dev --unit packages/engine/core/src/cell/plugin.spec.ts\nE2E 测试\n项目使用 Playwright 进行 E2E 测试。\n# 共享业务由 Web 生产态完整验证，开发态运行开发运行时专项\n# 远程选择归属完整单元\npnpm test:remote dev --web-e2e tests/web-e2e/src/document-table.spec.ts\nDesktop 产品 E2E\n# Desktop 关键接入和宿主差异\npnpm test:remote dev --desktop-e2e tests/desktop-e2e/src/startup-ui.spec.ts\n# Desktop 开发身份、隔离和热更新\npnpm test:remote dev --desktop-e2e tests/desktop-e2e/src/dev-runtime.spec.ts\n测试位于 tests/desktop-e2e。开发态只运行开发身份、隔离与热更新专项；生产态覆盖关键用户链路和文件系统、IPC、窗口、下载、关闭与重启等宿主差异。共享业务的完整浏览器矩阵由 Web 生产态承担。安装包测试使用独立 playwright.packaged.config.ts，仅由显式打包流程调用。所有测试使用临时数据，不访问日常资料；生产验收使用本轮构建。\n插件与内置内容验收\npnpm check:plugins\npnpm test:plugin-consumers\npnpm workspace:check\n# 内置图文回归前重建 Desktop\npnpm build:desktop\npnpm test:e2e:desktop:prod -- src/demo.spec.ts src/diagram-readability.spec.ts\n插件消费者与 Schema 候选联调按当前依赖状态运行，不把本地候选写成 registry 发布证明。工作区检查覆盖结构、身份、引用、锚点与依赖漂移；正文语义和算法流程仍需对照源码与现有用例。专题渲染及保存重启验证使用临时副本，不编辑仓库内正在使用的内容。\n闭环修复与完整回归门槛\n原生包资源、宿主能力和 CLI 契约变更需覆盖失败恢复与重开，不以临时测试副本代替正式用例。全量单测与 E2E 不通过新增 skip、放宽断言或增加重试掩盖失败；布局断言遵循当前几何策略并保留作用范围与历史语义。\nWeb 开发态与生产态 E2E 默认使用 2 个 worker，文件内保持串行；VERD_WEB_E2E_WORKERS=1 可切回单 worker。每个开发态 worker 独立启动前端，固定源码快照关闭 React 热更新插桩与文件监听，WebSocket 连接复用各 worker 的前端端口；每个测试独立启动真实 service 和临时工作区，端口由系统分配；服务通过自身 IPC 就绪消息报告端口，重启沿用该测试原端口。显式设置 BASE_URL、VERDBOARD_WEB_PORT 或 VERDBOARD_SERVICE_PORT 时默认单 worker，同时显式要求多 worker 会报配置冲突；不复用手动服务。Desktop 开发态使用独立 7310 服务与临时用户数据；生产态分别先构建 Web 和 Desktop，再运行各自 production 配置。安装包测试仅属于显式发布安装流程。\n完整门禁限定在受影响架构边界内，由计划按依赖集中收集失败。独立检查继续，构建或资源前置失败只阻断依赖项。记录区分本轮执行通过、引用输入一致的证明、范围外、失败和受阻。修复方先定向修复，发布执行方对最终快照计算新计划，不在每修一项后自动重跑全仓。\nverd doctor 为只读诊断：ready 为 true 时退出 0，未就绪时退出 1；异常输入或环境错误沿用退出 2，陈旧工作区冲突沿用退出 3。验收同时检查真实 CLI 子进程的 JSON、退出码和目录未被修改。\nWeb 生产态先构建普通发布产物并检查无测试探针，再生成同一优化管线的 E2E 产物，保留故障恢复断言。共享业务只在该生产浏览器集合完整执行；Desktop 保留宿主差异与关键接入，开发态仅运行开发运行时专项。各宿主/运行态阶段依次执行，retries=0、max-failures=0；Web 可受控并行，Desktop 单 worker。桌面 Agent 用例注入本轮生成并验收的资源。\nGit 工作区验收\nDesktop 与本地 Web service 的 Git 功能依赖系统 Git，可在工作区设置 → 版本管理 → 存储与同步配置可执行文件路径、作者和远端；认证沿用系统配置。本次不打包 Git，不自动安装依赖或登录远端。独立 IndexedDB SDK 宿主的本地历史由 isomorphic-git 提供，清除浏览器站点数据会删除该本地仓库。\n验证需覆盖文件提交保留无关暂存、提交全部、重命名身份、同提交引用预览、单文件与整工作区恢复、并发状态过期、故障重启及历史清理。远端使用临时本地 bare 仓库验证可直接前进、分叉和拒绝更新；不得用真实用户仓库执行测试性提交、恢复或历史改写。\n文件、普通资源和目录菜单提供“版本历史”，使用“创建版本、版本说明、恢复版本”，不暴露底层存储术语。工作区设置 → 版本管理集中提供整个工作区的历史与存储配置。当前 Git 适配器实现中立版本接口，后续可替换。目录包括子目录和空目录，以稳定身份跟随改名移动并恢复到当前位置；旧目录从首次带身份的目录版本起保证连续，更早记录仍保留在工作区和文件历史中。创建计划只读，执行时才写入目录身份；恢复先确认范围，范围外同一身份或占位冲突会阻止恢复。\n开发与发布强制门禁\n验证范围与完成条件读取仓库根 AGENTS.md。功能开发执行全仓 ESLint、Prettier，按任务基线、真实依赖和测试输入选择完整验证单元。下游产品修改不重跑输入未变的基础层；上游变化向实际消费者传播。CLI、资源和内容分别选择专项，产品交互保留相关宿主覆盖。\ntests/catalog.json 登记所有现有用例的架构层、归属、职责、功能、宿主、运行态和额外输入。新增或迁移用例同步目录，未分类用例阻止计划生成。test:plan --base <Git引用> --json 只读展示变化与影响；test:remote dev --base <Git引用> 在测试机执行，选择覆盖提交后与未提交变化、新增、删除和重命名。手工 --unit/--web-e2e/--desktop-e2e 仍可选择归属完整单元，纯 core 或脚本不再强制拼入 E2E。\n全量 ESLint 覆盖源码、脚本、配置和测试，并保留 UI 样式检查；Prettier 使用 format:check 只读检查，需要修复时执行 format。生成目录和字节级契约夹具按明确规则排除，不能通过忽略业务源码或放宽断言绕过检查。\n发布前必须完成 Agent 工程、文档编写推荐库、系统介绍三项业务同步核对。Agent 工程与推荐库可注明对照业务后无需变更；系统介绍每个版本必须实际更新相关原生正文，仅修改版本号、日期、排版或 plainText 缓存不算更新。独立 SDK/npm 包发布同样适用。\npnpm release 校验本轮业务审阅并升版；pnpm pub 在发布计划通过后执行明确授权的 registry 发布。正式打包直接提交一次 package:desktop，在同一任务完成架构边界内完整验收、当前生产构建、资源、DMG/应用身份与真实安装包 E2E。技术验收不授予 npm 发布或正式应用安装权限。\n发布计划对每个相关单元要求本轮完整通过，或引用输入一致的完整通过证明；缺少证明的单元补跑。单元身份覆盖自身源码、测试、共享输入、解析依赖闭包、相关配置、平台和实际工具链。下游变化、纯版本升号不自动使纯逻辑证明失效，版本敏感接入仍验证当前版本。包单测、脚本和 Web 保持现有受控并发，Desktop 单 worker；零自动重试，不为获得重复通过记录反复运行。\n首次完成测试重整后显式 --full 建立新架构完整基线；旧格式记录不自动升级。以后 CI、release、package 按边界选择并区分本轮执行与引用证明。证明只免跑测试，不复用旧 dist；公共包、Agent/内置资源和生产应用使用本轮产物，Web 正式构建保持无探针。运行期间输入变化使计划失效。\npnpm test:remote doctor\npnpm test:plan --base <任务基线> --json\npnpm test:remote dev --base <任务基线>\n# 首次重整后建立基线，或用户明确要求全仓\npnpm test:remote ci --full\n# 完成本轮业务审阅并升版后，一次提交正式打包\npnpm release:review\npnpm release\npnpm package:desktop\nTailscale 远程开发验收\n技术门禁在测试机固定源码快照执行。先运行 test:remote doctor，日常按任务基线或明确测试归属选择单元；CI/release/package 根据有效单元证明计算边界完整的计划。只有显式 --full 才强制全部新架构单元。连接或执行能力缺失时报告具体阻塞，不转为当前 Mac 运行。\n两台 Mac 加入同一 Tailscale 网络。测试机在“系统设置 → 通用 → 共享”开启远程登录并允许测试账号，使用 SSH 密钥认证。先在终端通过普通 ssh 登录一次并确认首次主机密钥，再使用脚本；SSH 别名默认为 remote-test，也可填写 用户名@Tailscale-IP。密码、私钥和 npm 令牌继续由用户级配置维护，不放进项目配置和源码快照。\n通用执行器独立维护于 ~/personal/code/lab/remote-test，连接配置仍在用户目录。仓库仅临时派生任务与项目验证缓存配置，不修改用户连接和凭据。执行器独立推进任务，默认包装入口将过程日志写入文件，只输出任务 ID 与终态汇总；需要时显式使用 logs 或 --verbose。Agent 采用 doctor → 完成发布输入 → 单次 package → 工具等待 → 终态汇总，不逐条解读过程日志。\n{\n  \"version\": 1,\n  \"hosts\": {\n    \"remote-test\": {\n      \"ssh\": \"remote-test\",\n      \"cacheDir\": \"~/Library/Caches/verd-scrolls-tests\"\n    }\n  }\n}\n主机 cacheDir 接受绝对路径或 ~/ 路径，统一控制 runs、工具版本、独立运行时及 pnpm/npm、Playwright、Electron 下载缓存，可指定外置磁盘。青编迁移沿用现有缓存根；更改配置只影响新任务，不自动搬迁或删除旧目录。主机级锁和任务位置索引独立存放在 ~/Library/Application Support/remote-test，旧任务 ID 始终定位原目录，各项目共用同一主机单任务限制。项目命令、前置步骤、排除规则和运行时配置见独立工具 README。\n青编测试账号保持 macOS 图形桌面登录，项目 Node 固定 24.18.1、pnpm 固定 11.18.0，并具备 Git。工具自身执行器与项目运行时分离；按版本准备的项目工具链位于 cacheDir/runtimes。doctor 检查连接、缓存可写、运行时和桌面账号；私有源权限在安装阶段检查，之后准备 Chromium、Electron 并执行隔离数据目录的启动冒烟。Verd 包装脚本在 GUI 任务前检查锁屏状态，并在任务存续期间持有 caffeinate 显示与系统唤醒断言；任务结束后释放，不修改系统设置。锁屏时先报告环境受阻，解锁后再提交必要验收。纯单测、脚本及 Web 专项无需 GUI 会话。\npnpm test:remote doctor\npnpm test:remote dev --base <任务基线>\npnpm test:remote scripts scripts/remote-test.test.mjs\n# CI / 发布计算架构边界完整的计划\npnpm test:remote ci\npnpm package:desktop\n# 上传暂停时，从已确认字节续传冻结的源码；入队后等待原任务\npnpm test:remote resume <任务ID> --timeout 600\npnpm test:remote wait <任务ID> --timeout 600\npnpm test:remote summary <任务ID> --json\n# 需要时取日志或原始诊断\npnpm test:remote logs <任务ID>\npnpm test:remote artifacts <任务ID>\npnpm test:remote fetch <任务ID> --raw\npnpm test:remote cancel <任务ID>\n每轮从 Git 文件清单采集工作区当前字节，包含未提交修改、未忽略的新文件和删除结果，排除 node_modules、构建输出、测试结果、本机连接配置及原 .git。采集前后比较完整摘要，期间改码则中止并提示重试。快照保留文件可执行标记和树内相对软链，拒绝指向树外的软链。远端再次核对传输摘要，并初始化临时 Git 索引以满足现有 sourceInventory 的依赖；完整传输摘要另行覆盖门禁摘要有意忽略的版本等内容。\n通用快照默认尊重 Git 文件清单，项目自行声明输出排除规则；其他项目已跟踪的 dist/build 可作为正式输入。报告同时绑定源码字节与项目配置摘要，任何一者变化都会显示旧快照，不能认定为当前代码验收通过。\n远端每轮使用 runs/<任务ID>/source 独立目录，状态和 run.log 位于源码之外。CI=1 pnpm install --frozen-lockfile 跳过 Skills 自动同步，复用主机缓存；既有青编门禁重新构建并准备本轮 Agent 资源。主机同时只运行一轮任务，占用时显示项目及任务 ID，不自动排队。SSH 断开后已启动任务继续执行；远端工具按内容版本部署，之后通过小消息和复用连接查询状态与增量日志。\n取消先发送 SIGINT，最多等待 30 秒让框架写完附件和收尾；仍未结束则发送 SIGTERM 等待 5 秒，最后 SIGKILL。阶段进程保持身份锚点，最终按独立任务目录、进程出生时间和命令身份回收本轮服务。强制终止留下的原始诊断标为不完整；清理失败保留占用锁，不会报告通过。\n默认 fetch 只取状态、完整日志、机器环境、源码与配置摘要、正式失败/中断附件，以及成功时的 .quality 验收记录，写到 test-results/remote/<任务ID>/。Playwright reporter 按实际用例结果生成附件清单，成功用例主动附加的图片和临时目录不会默认回传；索引缺失、文件缺失或摘要不符时报告回收不完整。\n远程模式为全部用例记录过程 trace，并在用例完成时保存在任务诊断区；本机 CI/发布原 trace 策略不变。artifacts 查看类别、大小与完整性，fetch <任务ID> --raw 按需取回成功过程 trace 和原始残留。默认结果与 raw 资料使用独立清单，重复下载不会覆盖另一类证据。\n本机和远端按项目滚动保留最近三轮已完成任务，包含完整过程 trace。活动任务和正在取回的任务暂不清理，后续回收时再执行保留策略。旧版任务缺少附件索引时，默认只回收元数据和日志，原始资料通过 --raw 取回。\n发布证明分为绑定完整源码、版本、审阅和本轮产物的发布身份，以及按输入闭包验证的单元证明。未变化上游可以引用有效记录；当前发布的构建资源、应用和安装包仍绑定同一任务。摘要分别报告测试、打包、取回和交付状态，以及执行范围、证明引用、耗时、失败/受阻与诊断路径。仅在当前快照、产物字节和完整诊断核对通过后更新安装包输出。上传暂停时，摘要提供原任务 ID 和远端已确认的字节数。续传继续使用原快照，完成入队后等待、取回并核验产物。已入队任务使用 wait 观察。等待超时只结束本次观察，任务留在测试机继续排队或执行。\n测试进程优先使用账号显式配置的 HTTP_PROXY、HTTPS_PROXY（含小写变量）；缺省时沿用 macOS 已启用的 HTTP/HTTPS 系统代理。Node 启动时启用 NODE_USE_ENV_PROXY=1，NO_PROXY 保留已有条目并加入 localhost、127.0.0.1、::1，让青编本地服务继续直连。此设置仅作用于测试进程树，不修改系统代理或 shell 配置；显式设置 NODE_USE_ENV_PROXY=0 可关闭自动处理。PAC 与仅 SOCKS 的系统配置不自动转换。\nNode 官方代理配置说明\n开发机防打扰入口\n普通开发会话中的 pnpm check:dev、pnpm check:ci 自动委托远程入口，选择参数和退出状态继续传递。旧计划恢复后按仓库根 AGENTS.md 重新核对影响范围与测试选择。本机先连接测试机，连接失败时停止并报告具体错误。检查继续使用测试机的独立快照和原有工程命令。\n测试 worker 为子进程设置 VERD_TEST_EXECUTION=remote，GitHub Actions 自动作为 CI 执行，其他 CI 应显式配置 VERD_TEST_EXECUTION=ci。测试机和 CI 直接执行原门禁，避免递归 SSH。单独设置 CI=1 不会允许在开发机启动 Electron。直接调用 Desktop E2E 若无执行上下文，会在启动 Electron 前拒绝并提示远程命令。\n只有用户明确要求在当前机器预览或调试时，才使用 VERD_TEST_EXECUTION=local。自动验收不能自行设置该变量，也不能在被拒绝后改用 dev:desktop 或手写 Electron 启动脚本。真实 Desktop 用例仍保留窗口、焦点和重启行为；这些行为在测试机发生。\n# 旧开发验证命令也默认走远程\npnpm check:dev --unit apps/desktop/electron/desktop-launcher.spec.ts --desktop-e2e tests/desktop-e2e/src/dev-runtime.spec.ts\npnpm check:ci\n# 仅在用户明确要求当前机器调试时使用\nVERD_TEST_EXECUTION=local pnpm test:e2e:desktop -- tests/desktop-e2e/src/dev-runtime.spec.ts\n正式打包默认在测试机执行当前发布计划，worker 和 CI 直接执行避免递归委托。公共包与资源使用本轮构建；已验收 Agent 资源由 Web 构建和 Desktop 打包共同消费，beforePack 只校验并复制。历史验证记录不允许复用旧 dist。任何失败、受阻、证据缺失或输入变化均阻止交付。\nAgent 与内置内容开发\nAgent 工具开发与验证\nAgent 规范与执行模板源位于 packages/agent/patterns/agent/，目录和参数登记在同包 catalog.json。用户编写推荐库独立位于 workspace/，使用 recommendations.json。安装后的工作区是副本；试用不会弄脏源码。\n构建工具包会同时构建自包含浏览器预览资源。结构查询和校验无需浏览器；预览可按需安装 Chromium。使用实际 pnpm pack 产物在仓库外验证，不能依赖开发源码。\npnpm --filter @sue/verd-board-agent... build\npnpm --filter @sue/verd-board-agent test\nnode packages/agent/runtime/dist/cli.js describe --json\nnode packages/agent/runtime/dist/cli.js patterns workspace --dest /tmp/verd-patterns-new\nnode packages/agent/runtime/dist/cli.js preview --install-browser\n工作区自动接入 AI\nDesktop 创建或首次打开目录时初始化 .verdscrolls；旧 .verdboard 在共享工作区锁内整体迁移，保留身份、事务回执、staging 与回收内容。两边都有内容时停止写入，迁移后旧目录重新出现也阻断写入。无法解析的恢复日志保留并报告。config.json 是工作区身份与名称的唯一来源，project.description 和 project.entryDocumentIds 可在工作区设置中编辑，未填写返回空值。普通打开不更新 AGENTS.md；显式启用或修复 Agent 时仅更新当前工作区的专属受管块，其他正文及所属项目根规范保留；.verdscrolls/shared 链接到用户数据目录中的版本化 CLI、规范、范式和 Skill。链接不可创建时工作区仍可使用，设置页明确显示 AI 未就绪。\nAI 先读取 AGENTS.md 和共享 Skill，再从工作区根执行 .verdscrolls/shared/bin/verd context --json（Windows 使用 shared\\bin\\verd.cmd）。context 与 doctor 只读；init 和 doctor --repair 执行初始化、迁移和修复。命令从当前目录向上寻找最近工作区，也读取项目根 .verd.config.json 的 workspace 相对目录，遇到未配置的 Git 根停止；--workspace 显式选择优先。共享资源升级后重新生成未提交计划，已确认事务仍按原 ID 查询回执。AGENTS.md 与 .verdscrolls/config.json 可共享；本机链接、会话、事务与回收区由元数据目录内 .gitignore 排除。范式库浏览副本继续保留用户修改，AI 默认消费共享发布规范。\n工作区提示词与标准 Skill\n在「设置 → 提示词」维护工作区通用要求及各范式的补充要求。名称固定生成，用途描述和 Markdown 正文作为同一草稿保存；默认范式继续适用，原生格式和结构校验不变。切换编辑项或离开设置前完成保存，失败保留草稿；外部修改发生冲突时重新加载后再编辑。移除补充只回收对应 SKILL.md，引用资源保留。\n正文唯一存储于标准 Agent Skills 文档：通用为 .agents/skills/verd-workspace/SKILL.md，范式为 .agents/skills/verd-pattern-<patternId>/SKILL.md，包含 YAML name、description 及 Markdown 正文。可选元信息与资源引用保留。Desktop 与本机 Web service 使用真实文件，独立 IndexedDB SDK 宿主使用虚拟文件；产品内容树隐藏 .agents，资料包仍按文件引用闭包导出。\nverd context 的 workspaceSkills 列出路径、名称、描述和适用范围；Agent 先读取默认规范，再读取通用 Skill 和所选范式的补充 Skill。修改这些 Skill 后须重新生成未提交计划。普通打开、修复和共享资源升级保留文档；内置工作区全量更新保留 .agents/skills 及引用资源，保留失败中止更新。\n内置工作区的只读浏览与更新\n首次创建或手动全量更新后的工作区，在没有已保存会话时按 project.entryDocumentIds 的顺序打开第一个可用文件，并直接显示该文件。内置项目以“文档导航”为主入口，文档编写推荐库同样以导航文档为主入口；文档通过稳定链接进入项目导览和专题图。已有会话继续恢复，主动关闭全部标签后的空会话也会保留。\n系统介绍与文档编写推荐库随应用内置，两者均为只读。首次切换到只读模式时直接恢复随附内容，不创建备份。从首页进入对应工作区，在「工作区设置 → 数据与维护」查看可用更新并确认替换。更新默认不备份；勾选备份后选择父目录，完整副本保存到独立子目录并加入普通工作区列表。取消目录选择不更新。更新先保存当前会话，保留项目身份和终态事务回执，重新打开新版导航文档。\n目录更新由独立维护事务执行，使用工作区锁与 userData 级恢复日志；启动时先恢复再打开或首次复制。每次替换生成新的本机实例代次，旧窗口、旧文件宿主和未提交 Agent 计划必须重新打开或规划；已确认事务仍可查询原回执。日常文件编辑继续由 WorkspaceSession 统一提交。\nAgent 编写工具与范式库\n独立安装 @sue/verd-board-agent，使用 verd describe、rules、patterns 查询已安装规则与模板，通过 inspect、plan、validate、preview、apply 编辑任意原生工作区。\n范式模板和说明同仓维护在独立 @sue/verd-board-agent-patterns 包中。Desktop 与本机 Web 首页提供只读的文档编写推荐库。用 verd patterns workspace --dest 另建的普通工作区可编辑。\n内置内容仅使用应用附带资源，不读取 npm 凭证或访问内容包注册表。自选目录及备份工作区不参与内置更新；不备份时的临时回滚目录在提交成功后清理。\n内容包构建与检查\npnpm build:content 直接从仓库原生工作区准备系统内置资源；node --test scripts/builtin-package.test.mjs 检查文件摘要、便携资产和版本一致性。内容不独立发布。ESLint 启用未使用局部符号检查，忽略函数参数、catch 参数及 rest 同级解构。\n独立自定义 Skill 与默认 Skill 查看\n在「设置 → 自定义 Skills」维护独立命名的 Skill，可新建、编辑用途描述和 Markdown 正文、删除及从回收站恢复。标准文件位于 .agents/skills/<name>/SKILL.md，外部新增的 Skill 自动进入列表。创建后名称固定；已有 YAML 可选元信息和引用资源保留，删除只回收 SKILL.md。自定义 Skill 不绑定默认范式，Agent 根据名称和描述按需读取，不一次性注入所有正文。\n「设置 → 提示词」仍维护工作区通用与各范式的自定义补充要求；范围选择器旁的「查看默认 Skill」在首屏显示。只读查看器可阅读通用编写 Skill、所选范式 Skill 与关联规则说明，并查看完整 Markdown 源码。自定义 Skills 页面只提供通用编写 Skill 查看。\n默认 Skill 统一维护在 packages/agent/patterns/agent/skills/<name>/SKILL.md。范式使用 verd-<patternId> 名称，通过相对路径引用现有规则正文和模板，catalog.skillPath 登记入口。通用 verd-authoring 正文同样以内容包为唯一来源；verd skill 返回真实文档路径，运行时资源继续提供 .verdscrolls/shared/skills/verd-authoring/SKILL.md。内置白名单与发布摘要纳入这些入口，工作区内容导航隐藏已登记的默认资源目录。\n原生内容与工作区维护\n原生文档维护\n长期正文直接编辑 workspace/文档/ 的 .verd-doc.json，系统图直接编辑同一 workspace 的 .verd。文档身份保持稳定；内部链接使用 verd://file/ 加编码后的 ID 与标题 slug。详见 文档维护指南。AI 导入夹具位于 tests/fixtures/ai-canvas/，规范测试直接读取原生 codeBlock。\n资源链接\n项目架构\n包文档\n使用指南\n目录、资源与独立图表\n项目内部数据统一存放在 .verdscrolls/：配置、事务、回执、回收区沿用现有位置；个人会话存于 sessions/<宿主身份>.json，兼容读取旧 session.json；resources/assets/ 保存内容寻址附件原件，resources/history/ 保存长期版本，cache/ 保存可重建缓存。整个项目目录不进入内容解析或文件树。Git 默认跟踪配置与附件，版本、缓存、会话及本机链接默认忽略；完整目录备份包含历史，原生资料包按实际引用导出附件。\n首次打开旧工作区时，Desktop 与本地 Web service 先完成旧事务恢复，再在工作区锁内将 .verd-resources/ 整体迁至 .verdscrolls/resources/；IndexedDB SDK 宿主在同一个浏览器事务中迁移。旧附件 URI、版本索引与快照正文无需批量改写。迁移可重复执行，中断后继续；新旧资源区冲突时保留双方并报告，阻止资源写入。内置内容更新保留附件和历史，缓存可重建；资源与配置变化能够触发重新读取，事务和缓存变化不触发内容解析。\nWorkspaceHost.readResource 按 assets/<name>、history/<name> 逻辑键读取内部资源；快照 resources 独立于普通 entries，CommitRequest.resourceWrites 与正文共用一次 expectedVersion 条件提交，CommitReceipt.resourceVersions 与正文 versions 分离。普通文件读写、移动和回收不能访问项目目录。WorkspaceSession.readRawFile 保留旧 .verd-resources/ 逻辑地址兼容，commitResources 转入受控资源事务；永久删除继续原子清除版本索引及快照正文。\n构建、版本与发布\n构建和发布\n构建包\n# 构建公开包和 Web（排除 Desktop）\npnpm build\n\n# 构建特定包\npnpm --filter @sue/board-react-text build\n发布流程\n项目使用 Changesets 管理版本与 changelog。\n# 1. 记录本次变更\npnpm changeset\n\n# 2. 升版本并生成 changelog\npnpm release\n\n# 3. 构建并发布到 npm\npnpm pub\npnpm release 对应 changeset version\npnpm pub 会先 pnpm build，再 changeset publish\n预发布版本使用 0.4.0-beta.1 格式，正式版本使用 0.4.0\nCI 和 release 执行受影响架构边界内的完整计划：相关单元完整执行，未变化上游引用输入一致的证明；需要建立全仓基线或用户明确要求时使用 --full。正式包在同一任务接续安装包验收，不先独立跑 release 或 check:ci 再重复 package。日常修复仍由修复方按影响定向验证。\n注意事项\n发布前确保所有测试通过\n确保有 npm 发布权限\n不要使用 Nx release；本仓发布入口只有 Changesets\nnpm 发布与第三方接入\nSDK 接入与契约\n发布以两个阿里云 scope 为准，各公开包 publishConfig.registry 指向 @sue 仓库；pnpm release 生成版本，pnpm pub 构建并由 Changesets 发布。pack:dry 实际打包到临时目录后检查并清理；test:consumer 安装真实 tarball，逐一验证 React18/19。发布后使用 VERD_CONSUMER_SOURCE=registry pnpm test:consumer 验证两个仓库的安装。\n发布工作流的 ALIYUN_SUE_NPM_TOKEN 需具备 @sue 仓库读写权限；ALIYUN_YLIB_NPM_TOKEN 只需依赖仓库读权限。两者由 GitHub Actions secret 注入，不使用 npmjs.org 的 token。新发包在 pnpm minimumReleaseAge 限制下需要消费项目显式排除 @sue/*，不要全局关闭其他包的检查。\n调试与故障排查\n调试\nVS Code 调试\n仓库保留 .vscode/settings.json；需要调试主进程时，配置与当前 Electron/Vite 启动方式一致的调试会话。\n浏览器调试\n开发模式下支持热重载和 Source Map。\n常见问题\n依赖问题\n如果遇到依赖问题，尝试：\n# 检查并清理包缓存\npnpm store prune\n\n# 重新安装\npnpm install\n构建问题\n如果构建失败，检查：\nTypeScript 类型错误\n依赖版本冲突\n环境变量配置\n参与贡献\n贡献流程\n创建功能分支\n提交代码\n发起评审\n合并代码",
+    "plainText": "开发指南\n日常开发在当前电脑编辑源码，验证范围由仓库根 AGENTS.md 确定。原生内容整理使用工作区专项，功能改动按影响选择定向验证；对应技术检查在测试机的固定快照上执行。下文解释开发、验收、Agent 资源与发布的工程机制。\nAgent 注释与租约命令\n外部 Agent 在修改原生文档、画布、注释、附件、工作区 Skills 或维护配置前，先执行 verd edit-lock acquire --owner <任务身份> --workspace <目录> --out <工作区之外的凭据文件> --json。acquire 先等待活跃界面保存草稿并完成事务恢复，再返回状态与凭据。初始化尚不存在的工作区也可按显式路径获取；正常 context、inspect、doctor 和预览不顺带初始化或修复。\n使用 verd edit-lock status 查看公开状态；持有者通过 verd edit-lock renew --lease <凭据文件> 显式续期，结束时执行 verd edit-lock release --lease <凭据文件>。默认有效期 300 秒；失效或人工接管后必须重新获取、读取最新内容并生成计划。凭据含写入能力，不放进正文、编写计划或产品日志。\nverd plan --input <操作文件> --lease <凭据文件> 生成新版计划；validate 和 preview 沿用原入口；verd apply --plan <计划文件> --lease <凭据文件> 条件提交。计划绑定 leaseId、fence 及 generation，但不保存 token。旧版或未绑定租约的计划只能查看、验证和预览，不执行新写入；已有成功事务仍可读取原回执。plan、preview 和凭据输出均写到工作区之外，禁止覆盖受管内容。\nverd init、doctor --repair、resource-import 和 patterns workspace --dest 同样显式传入 --lease。推荐库创建对目标目录获取租约。系统恢复只完成已开始发布的原事务，不能借恢复重启未发布的旧计划；导入资源、目录和 Git 变更也在 Host 最终写入边界核验持有权。\n注释操作以 verd describe 的当前 schema 为准：comment.create 创建 Agent 注释，comment.reply 追加真实处理说明，comment.setStatus 显式解决或重开。按选中注释修改时保留讨论和未解决状态，每条说明必须随实际内容修改进入同一批次；没有定位或没有处理成功时如实回复，不能自动制造完成记录。\n项目内工作区接入\n项目根可添加 .verd.config.json，例如 {\"workspace\":\"docs\"}。目录须已存在；Node 端 createProjectWorkspaceService({ projectRoot }) 读取配置，也接受 workspacePath 显式相对目录。将 handleRequest 挂到项目本机 HTTP 服务，未处理的请求继续交给业务路由，退出时 close；前端通过 createServiceWorkspaceHost 配置 WorkspaceApp。\n验收覆盖共享工作区、Agent、产品组合及相关宿主，验证父仓库范围提交、代码暂存区保留、历史恢复、worktree、外部修改和跨宿主会话隔离。普通回收站永久删除保留 Git 历史，独立仓库的高级历史清理分别验证。\n内容核对：2026-11-13。依据为当前仓库源码、包清单与锁文件；具体机制和源码入口见本篇及配置与源码索引。历史记录保留原日期与适用范围。\n打开画布 verd://file/detached%2F25%3Amind%2Fmind-mudf73s2-9hi9x8\n本文档介绍如何参与 VerdBoard 项目的开发。\n环境与日常开发\n环境要求\nNode.js: >= 22.12.0\npnpm: >= 11.18.0\nGit: >= 2.0.0\n快速开始\n1. 克隆项目\ngit clone https://github.com/WinstonSue/verd-board.git\ncd verd-board\n2. 安装依赖\npnpm install\n3. 启动开发环境\n# 启动桌面应用（根目录脚本）\npnpm dev:desktop\n\n# 启动 Web\npnpm dev:web\n\n# 构建某个包（示例）\npnpm --filter @sue/board-react-text build\n4. 构建项目\n# 构建公开包和 Web（不含 Desktop）\npnpm build\n\n# 构建特定包\npnpm --filter @sue/board-react-text build\n\n# 类型检查（Desktop、应用与原生 Cell 内核；consumer 另跑）\npnpm typecheck\n\n# Desktop 前端构建（tsc && vite build，不含 electron-builder）\npnpm build:desktop\n# 当前平台正式安装包；macOS 默认 DMG，--with-zip 可额外生成 ZIP\npnpm package:desktop\n项目结构\nverd-board/\n├── apps/              # 应用层（web / desktop）\n├── packages/          # 核心包\n├── tests/             # E2E 与 consumer 验收\n├── workspace/       # 原生项目文档与架构图\n└── scripts/          # 构建脚本\nElectron 桌面运行时\n当前桌面端锁定在 Electron 44.11.3（apps/desktop 与根依赖均为 electron@44.11.3）。支持 macOS 13+、Windows/Linux 64 位。原生格式、端口绑定和走线，以及 sandbox、contextIsolation 和默认 GPU 配置保持。\n2026-11-16 在 macOS 27.2.1 的真实跨屏拖窗中，纯 Electron 45.1.0 窗口出现系统实际位置与 getBounds 报告位置失同步，并触发全页面反复离开与重新进入，造成文件树、分隔条及画布 hover 闪烁。同机 Electron 44.11.3 对照的位置同步，测试行与分隔条分别 322、321 个目标内采样帧均保持 hover，用户确认不再闪烁，因此当前固定使用仍受支持的 44.11.3。该记录是隔离运行时对照，不能替代修改后产品源码的定向验收；此前 45.1.0 的光标与性能调查仍作为历史记录保留。后续升级须先验证真实跨屏几何同步及 hover 稳定。\n2026-11-06 用户使用本机鼠标实机确认，真实 PORT 在 Electron 45.1.0 下静止时光标正确，17 项隔离 Desktop 开发用例通过；归档系统追踪曾记录约 414ms 的箭头重置，当时 DOM 逻辑状态仍为 move，具体写入者尚未证明。2026-10-29 的候选性能评估仍作为历史记录保留，见体验回归验收。\n后续本机开关对照中，用户临时关闭 macOS“摇动鼠标指针以定位”后不再看到闪回，随后已恢复开启。2026-11-07 的原生窗口 A/B/A 对照依次使用系统默认、应用级停用和恢复默认，三个阶段均保持手形，没有形成可证明因果改善的失败基线。用户最终确认普通移动稳定，仅在系统摇动放大期间看到不同指针图案，完全缩回后恢复正常。应用级兼容桥原型因收益未经证实而未保留到产品，产品未改动全局偏好；原追踪中约 414ms 重置的具体写入者仍未证明，未宣称已完整追踪操作系统内部行为。\n运行时升级连带 Chromium 与 Node 大版本，桌面主进程、preload、sandbox 与打包配置都需要单独回归。\n后续主版本升级仍按独立运行时变更验收，覆盖主进程、preload、sandbox、打包和存储。\n现有桌面边界启用 sandbox: true，通过受控 preload/IPC 使用 WorkspaceHost、expectedVersion 条件写入和可恢复事务日志；旧 key/value 存储仅用于迁移。\n后续升级先在隔离环境验证，再运行 pnpm build:desktop、安装包专项与存储回归。日常开发与光标验证不替换已安装的正式应用。\n桌面开发调试与完整重启\n桌面开发默认不自动打开 DevTools，可从 Electron 的 View 菜单或用平台快捷键打开。Vite 等主进程和 preload 首次构建完成后只启动一个 DEV 实例，同一开发数据目录只允许一个实例。页面和样式支持热更新。主进程或 preload 重新构建后，终端提示退出 DEV 再重新运行开发命令（macOS 上用 ⌘Q）。退出 DEV 会结束本次开发命令。停止 Vite 时，DEV 会尝试保存并退出，保存失败时保留窗口。真实 dev 与生产构建分别运行 Desktop startup-ui.spec.ts 验证默认调试状态、窗口宽度、真实历史接口和标签页恢复，main.spec.ts 验证接口在页面加载前注册。\n日常开发与正式使用隔离\npnpm dev:desktop（pnpm dev / pnpm start 的同义入口）直接读取 workspace 包源码，支持 Vite 热更新，无需先构建公开包。pnpm test:e2e:desktop 自动启动独占端口 7310 的 Vite 和主进程/preload watcher，使用临时 userData 与工作区；不复用手动开发服务。手动开发使用端口 7300 和 dist-electron-dev，自动化使用 dist-electron-e2e，生产构建使用 dist-electron，缓存亦分开。日常验证不调用打包、安装或 LaunchServices 注册，不关闭或替换正式应用。\n开发应用名为 VerdBoard Dev，窗口带 [DEV]，userData 为 appData/VerdBoard Dev，默认工作区为其中的 workspaces/default。首次从仓库 workspace/ 复制原生图文，排除 .verdscrolls 等运行记录；后续保留修改，不自动覆盖或重置，也不继承旧 desktop 的目录选择。项目文档需要主动打开仓库 workspace/ 维护。VERDBOARD_USER_DATA_PATH 与 VERDBOARD_WORKSPACE_PATH 可显式指定隔离目录；开发旧存储也位于独立 userData，不再写 apps/desktop/。正式版继续使用 appData/VerdBoard，并保留原有旧目录恢复行为。\nWeb 与本地 service 开发\npnpm dev:web 使用 Vite 前端热更新及 Node service 编译监听，默认页面 localhost:7200、内部 API 127.0.0.1:7201。后端源码变更会等待已有请求完成后重启，浏览器重建会话并恢复工作区句柄。pnpm build:web 构建 Web、service 和内置内容，pnpm start:web 在 localhost:7200 托管生产页面与 API。首次缺少 Agent 资源时自动准备，已有资源沿用版本化校验与部署。\n默认数据目录为平台应用数据目录下 VerdBoard Web Dev 与 VerdBoard Web，与桌面端隔离。VERDBOARD_WEB_DATA_PATH 覆盖数据目录；VERDBOARD_WORKSPACE_PATH 指定启动工作区；VERDBOARD_WEB_PORT 和 VERDBOARD_SERVICE_PORT 覆盖开发页面及服务端口。仅绑定回环地址，不提供局域网或多用户托管。\npnpm test:e2e 使用真实 service、临时工作区和独立子进程；pnpm build:web:e2e 后运行 pnpm test:e2e:prod 验证带测试探针的生产资源。保存故障由 HTTP 提交层注入。IndexedDB 宿主继续供 SDK 和迁移测试使用，不作为产品故障时的备用工作区。\n工程规范与包开发\n开发规范\n代码规范\nTypeScript: 严格模式，所有函数都要有类型定义\nESLint: 使用项目配置，提交前自动检查\nPrettier: 统一代码格式\n文件命名: kebab-case for folders, PascalCase for components\nGit 提交规范\n使用 Conventional Commits 规范：\nfeat: 新功能\nfix: 修复 bug\ndocs: 文档更新\nstyle: 代码格式调整\nrefactor: 重构\ntest: 测试相关\nchore: 构建工具、依赖更新\n分支策略\nmain 是 GitHub 默认分支和正式版本分支。\ntest 是唯一的集成测试分支。旧固定测试 worktree 仅作历史留档。\n每个新需求从最新 main 创建独立 Git worktree，完成功能验收并经评审后合入 test。\n包开发\n创建新包\n在 packages/ 目录下创建新包\n添加 package.json 配置\n更新 pnpm-workspace.yaml\n在 workspace/文档/包/ 中维护原生 .verd-doc.json 包说明，并更新包索引\n包依赖管理\nReact / React DOM 统一到 19.2.x：在根目录 pnpm-workspace.yaml 的 overrides 中锁定（pnpm 11 不再读取 package.json 的 pnpm 字段）。\n使用 workspace 协议管理内部依赖：\n{\n  \"dependencies\": {\n    \"@sue/board-common\": \"workspace:*\"\n  }\n}\nSchema SDK 双仓联调\nSchema 仓库使用自己的 pnpm 9 / TypeScript 5 工具链；corepack pnpm build:settings 构建 SDK 及最小依赖闭包，node scripts/pack-settings.cjs /absolute/artifacts 产出 tarball 和 manifest.json，corepack pnpm test:settings 运行 SDK 测试。消费者验证执行 node scripts/settings-consumer-check.cjs /absolute/artifacts/manifest.json，需要先安装对应 Playwright Chromium。\n在 Verd 执行 node scripts/prepare-schema-integration.mjs --schema-artifacts /absolute/artifacts/manifest.json，命令输出临时副本路径。在该副本执行 pnpm install --ignore-scripts 后运行 typecheck、test、build、build:desktop 等现有门禁；候选包只进入副本的 overrides 和锁文件。消费者脚本同样接受 --schema-artifacts；VERD_SCHEMA_ARTIFACTS 环境变量可向嵌套命令传递清单。\n发布顺序为 Schema runtime 与 Settings SDK 先发布，再将 Verd 的依赖及锁文件固定到实际发布版本，最后在无本地 overrides 的 registry 模式完成消费者验收。候选源码版本不是发布证明；本次不执行版本升级或发布。 SDK 尚未发布时，根仓正式依赖及锁文件的 registry 安装门禁尚不成立；应通过上述临时副本验收，不将候选 overrides 提交为正式依赖。\n界面图标规范\nWeb 与 Desktop 的界面操作图标统一使用 Lucide。React 使用 lucide-react，文档装饰与静态预览中的 DOM 控件使用 lucide；按名称导入，依赖版本与锁文件保持一致。常规图标 16px、画布主工具栏 18px、辅助图标 14px，描边 1.75，颜色跟随主题。相同操作复用同一图标与现有图标按钮组件，保留可访问名称、键盘焦点和命中区域。品牌标志、画布几何、形状预览、公式、正文符号与快捷键文字按内容语义渲染，不作为界面图标替换。\n包职责与构建资源\npackages/workspace/core 是产品与 Agent 共用的工作区 SDK，packages/agent/runtime 和 packages/agent/patterns 提供独立 Agent 与内容资源。产品 app/ui 只维护应用组合、产品宿主与界面。Agent 和共享核心的生产依赖闭包不得反向引入 product 包，check:plugins 同时校验这条边界。\nproduct/docs 构建包壳已删除，项目原生正文继续维护于根 workspace/。pnpm build:content 显式生成内置资源；Web/Service 构建与 Desktop 打包前脚本调用同一实现。新增或迁移包后运行 workspace:refresh，再执行 workspace:check 和消费者验收。\n远程验收与质量门禁\n测试\n架构分层与证明缓存\n基础层维护中性插件和内核不变量；领域层维护真实业务规则；React 层验证渲染接入；共享服务层覆盖 WorkspaceSession、Host、Agent 和资源；产品与宿主层验证组合与真实环境。层定义职责，包或功能为最小完整验收单元，影响依据真实依赖与测试输入，不以层号简单传播。core 的真实领域场景迁入 tests/contracts，保留原断言，基础测试不反向依赖业务。\n远程验证记录保存在主机项目缓存，日常摘要与本轮记录保留在 .quality。CI 仅恢复受信任主分支记录，PR 不写入可信基线。源码、测试、fixtures、helpers、工具链和实际解析依赖变化使相应单元证明失效；无效、缺失或旧版证明必须补跑。新增用例同步 tests/catalog.json。\n单元测试\n# 只读检查任务影响\npnpm test:plan --base <任务基线> --json\n# 远程执行受影响单元\npnpm test:remote dev --base <任务基线>\n# 纯内核专项，无需拼入无关 E2E\npnpm test:remote dev --unit packages/engine/core/src/cell/plugin.spec.ts\nE2E 测试\n项目使用 Playwright 进行 E2E 测试。\n# 共享业务由 Web 生产态完整验证，开发态运行开发运行时专项\n# 远程选择归属完整单元\npnpm test:remote dev --web-e2e tests/web-e2e/src/document-table.spec.ts\nDesktop 产品 E2E\n# Desktop 关键接入和宿主差异\npnpm test:remote dev --desktop-e2e tests/desktop-e2e/src/startup-ui.spec.ts\n# Desktop 开发身份、隔离和热更新\npnpm test:remote dev --desktop-e2e tests/desktop-e2e/src/dev-runtime.spec.ts\n测试位于 tests/desktop-e2e。开发态只运行开发身份、隔离与热更新专项；生产态覆盖关键用户链路和文件系统、IPC、窗口、下载、关闭与重启等宿主差异。共享业务的完整浏览器矩阵由 Web 生产态承担。安装包测试使用独立 playwright.packaged.config.ts，仅由显式打包流程调用。所有测试使用临时数据，不访问日常资料；生产验收使用本轮构建。\n插件与内置内容验收\npnpm check:plugins\npnpm test:plugin-consumers\npnpm workspace:check\n# 内置图文回归前重建 Desktop\npnpm build:desktop\npnpm test:e2e:desktop:prod -- src/demo.spec.ts src/diagram-readability.spec.ts\n插件消费者与 Schema 候选联调按当前依赖状态运行，不把本地候选写成 registry 发布证明。工作区检查覆盖结构、身份、引用、锚点与依赖漂移；正文语义和算法流程仍需对照源码与现有用例。专题渲染及保存重启验证使用临时副本，不编辑仓库内正在使用的内容。\n闭环修复与完整回归门槛\n原生包资源、宿主能力和 CLI 契约变更需覆盖失败恢复与重开，不以临时测试副本代替正式用例。全量单测与 E2E 不通过新增 skip、放宽断言或增加重试掩盖失败；布局断言遵循当前几何策略并保留作用范围与历史语义。\nWeb 开发态与生产态 E2E 默认使用 2 个 worker，文件内保持串行；VERD_WEB_E2E_WORKERS=1 可切回单 worker。每个开发态 worker 独立启动前端，固定源码快照关闭 React 热更新插桩与文件监听，WebSocket 连接复用各 worker 的前端端口；每个测试独立启动真实 service 和临时工作区，端口由系统分配；服务通过自身 IPC 就绪消息报告端口，重启沿用该测试原端口。显式设置 BASE_URL、VERDBOARD_WEB_PORT 或 VERDBOARD_SERVICE_PORT 时默认单 worker，同时显式要求多 worker 会报配置冲突；不复用手动服务。Desktop 开发态使用独立 7310 服务与临时用户数据；生产态分别先构建 Web 和 Desktop，再运行各自 production 配置。安装包测试仅属于显式发布安装流程。\n完整门禁限定在受影响架构边界内，由计划按依赖集中收集失败。独立检查继续，构建或资源前置失败只阻断依赖项。记录区分本轮执行通过、引用输入一致的证明、范围外、失败和受阻。修复方先定向修复，发布执行方对最终快照计算新计划，不在每修一项后自动重跑全仓。\nverd doctor 为只读诊断：ready 为 true 时退出 0，未就绪时退出 1；异常输入或环境错误沿用退出 2，陈旧工作区冲突沿用退出 3。验收同时检查真实 CLI 子进程的 JSON、退出码和目录未被修改。\nWeb 生产态先构建普通发布产物并检查无测试探针，再生成同一优化管线的 E2E 产物，保留故障恢复断言。共享业务只在该生产浏览器集合完整执行；Desktop 保留宿主差异与关键接入，开发态仅运行开发运行时专项。各宿主/运行态阶段依次执行，retries=0、max-failures=0；Web 可受控并行，Desktop 单 worker。桌面 Agent 用例注入本轮生成并验收的资源。\nGit 工作区验收\nDesktop 与本地 Web service 的 Git 功能依赖系统 Git，可在工作区设置 → 版本管理 → 存储与同步配置可执行文件路径、作者和远端；认证沿用系统配置。本次不打包 Git，不自动安装依赖或登录远端。独立 IndexedDB SDK 宿主的本地历史由 isomorphic-git 提供，清除浏览器站点数据会删除该本地仓库。\n验证需覆盖文件提交保留无关暂存、提交全部、重命名身份、同提交引用预览、单文件与整工作区恢复、并发状态过期、故障重启及历史清理。远端使用临时本地 bare 仓库验证可直接前进、分叉和拒绝更新；不得用真实用户仓库执行测试性提交、恢复或历史改写。\n文件、普通资源和目录菜单提供“版本历史”，使用“创建版本、版本说明、恢复版本”，不暴露底层存储术语。工作区设置 → 版本管理集中提供整个工作区的历史与存储配置。当前 Git 适配器实现中立版本接口，后续可替换。目录包括子目录和空目录，以稳定身份跟随改名移动并恢复到当前位置；旧目录从首次带身份的目录版本起保证连续，更早记录仍保留在工作区和文件历史中。创建计划只读，执行时才写入目录身份；恢复先确认范围，范围外同一身份或占位冲突会阻止恢复。\n开发与发布强制门禁\n验证范围与完成条件读取仓库根 AGENTS.md。功能开发执行全仓 ESLint、Prettier，按任务基线、真实依赖和测试输入选择完整验证单元。下游产品修改不重跑输入未变的基础层；上游变化向实际消费者传播。CLI、资源和内容分别选择专项，产品交互保留相关宿主覆盖。\ntests/catalog.json 登记所有现有用例的架构层、归属、职责、功能、宿主、运行态和额外输入。新增或迁移用例同步目录，未分类用例阻止计划生成。test:plan --base <Git引用> --json 只读展示变化与影响；test:remote dev --base <Git引用> 在测试机执行，选择覆盖提交后与未提交变化、新增、删除和重命名。手工 --unit/--web-e2e/--desktop-e2e 仍可选择归属完整单元，纯 core 或脚本不再强制拼入 E2E。\n全量 ESLint 覆盖源码、脚本、配置和测试，并保留 UI 样式检查；Prettier 使用 format:check 只读检查，需要修复时执行 format。生成目录和字节级契约夹具按明确规则排除，不能通过忽略业务源码或放宽断言绕过检查。\n发布前必须完成 Agent 工程、文档编写推荐库、系统介绍三项业务同步核对。Agent 工程与推荐库可注明对照业务后无需变更；系统介绍每个版本必须实际更新相关原生正文，仅修改版本号、日期、排版或 plainText 缓存不算更新。独立 SDK/npm 包发布同样适用。\npnpm release 校验本轮业务审阅并升版；pnpm pub 在发布计划通过后执行明确授权的 registry 发布。正式打包直接提交一次 package:desktop，在同一任务完成架构边界内完整验收、当前生产构建、资源、DMG/应用身份与真实安装包 E2E。技术验收不授予 npm 发布或正式应用安装权限。\n发布计划对每个相关单元要求本轮完整通过，或引用输入一致的完整通过证明；缺少证明的单元补跑。单元身份覆盖自身源码、测试、共享输入、解析依赖闭包、相关配置、平台和实际工具链。下游变化、纯版本升号不自动使纯逻辑证明失效，版本敏感接入仍验证当前版本。包单测、脚本和 Web 保持现有受控并发，Desktop 单 worker；零自动重试，不为获得重复通过记录反复运行。\n首次完成测试重整时用 --full 建立全仓基线。test 候选晋升 main 前也执行全量验收。日常 CI、release、package 按边界选择并区分本轮执行与引用证明。旧格式记录不自动升级。证明只免跑测试，不复用旧 dist。公共包、Agent/内置资源和生产应用使用本轮产物，Web 正式构建保持无探针。运行期间输入变化使计划失效。\npnpm test:remote doctor\npnpm test:plan --base <任务基线> --json\npnpm test:remote dev --base <任务基线>\n# 首次重整后建立基线，或用户明确要求全仓\npnpm test:remote ci --full\n# 完成本轮业务审阅并升版后，一次提交正式打包\npnpm release:review\npnpm release\npnpm package:desktop\ntest 候选的全量验收\n在 test 集成待验收代码，冻结包含最新 main 的候选提交。\n先用 pnpm test:remote doctor 核对测试机。首轮候选验收前接入独立测试打包入口，使用独立应用身份和数据目录。通过该入口在同一次远程打包任务中用 --full 运行全量测试，生成 VerdBoard Test 安装包并执行安装包 E2E。\n在真机安装同一产物，记录候选提交、安装包校验和、设备环境和验收结果。全部通过后，将 main 快进到该候选提交。候选提交或 main 在验收期间发生变化时，重新验收最终候选。\nTailscale 远程开发验收\n技术门禁在测试机固定源码快照执行。先运行 test:remote doctor，日常按任务基线或明确测试归属选择单元；CI/release/package 根据有效单元证明计算边界完整的计划。只有显式 --full 才强制全部新架构单元。连接或执行能力缺失时报告具体阻塞，不转为当前 Mac 运行。\n两台 Mac 加入同一 Tailscale 网络。测试机在“系统设置 → 通用 → 共享”开启远程登录并允许测试账号，使用 SSH 密钥认证。先在终端通过普通 ssh 登录一次并确认首次主机密钥，再使用脚本；SSH 别名默认为 remote-test，也可填写 用户名@Tailscale-IP。密码、私钥和 npm 令牌继续由用户级配置维护，不放进项目配置和源码快照。\n通用执行器独立维护于 ~/personal/code/lab/remote-test，连接配置仍在用户目录。仓库仅临时派生任务与项目验证缓存配置，不修改用户连接和凭据。执行器独立推进任务，默认包装入口将过程日志写入文件，只输出任务 ID 与终态汇总；需要时显式使用 logs 或 --verbose。Agent 采用 doctor → 完成发布输入 → 单次 package → 工具等待 → 终态汇总，不逐条解读过程日志。\n{\n  \"version\": 1,\n  \"hosts\": {\n    \"remote-test\": {\n      \"ssh\": \"remote-test\",\n      \"cacheDir\": \"~/Library/Caches/verd-scrolls-tests\"\n    }\n  }\n}\n主机 cacheDir 接受绝对路径或 ~/ 路径，统一控制 runs、工具版本、独立运行时及 pnpm/npm、Playwright、Electron 下载缓存，可指定外置磁盘。青编迁移沿用现有缓存根；更改配置只影响新任务，不自动搬迁或删除旧目录。主机级锁和任务位置索引独立存放在 ~/Library/Application Support/remote-test，旧任务 ID 始终定位原目录，各项目共用同一主机单任务限制。项目命令、前置步骤、排除规则和运行时配置见独立工具 README。\n青编测试账号保持 macOS 图形桌面登录，项目 Node 固定 24.18.1、pnpm 固定 11.18.0，并具备 Git。工具自身执行器与项目运行时分离；按版本准备的项目工具链位于 cacheDir/runtimes。doctor 检查连接、缓存可写、运行时和桌面账号；私有源权限在安装阶段检查，之后准备 Chromium、Electron 并执行隔离数据目录的启动冒烟。Verd 包装脚本在 GUI 任务前检查锁屏状态，并在任务存续期间持有 caffeinate 显示与系统唤醒断言；任务结束后释放，不修改系统设置。锁屏时先报告环境受阻，解锁后再提交必要验收。纯单测、脚本及 Web 专项无需 GUI 会话。\npnpm test:remote doctor\npnpm test:remote dev --base <任务基线>\npnpm test:remote scripts scripts/remote-test.test.mjs\n# CI / 发布计算架构边界完整的计划\npnpm test:remote ci\npnpm package:desktop\n# 上传暂停时，从已确认字节续传冻结的源码；入队后等待原任务\npnpm test:remote resume <任务ID> --timeout 600\npnpm test:remote wait <任务ID> --timeout 600\npnpm test:remote summary <任务ID> --json\n# 需要时取日志或原始诊断\npnpm test:remote logs <任务ID>\npnpm test:remote artifacts <任务ID>\npnpm test:remote fetch <任务ID> --raw\npnpm test:remote cancel <任务ID>\n每轮从 Git 文件清单采集工作区当前字节，包含未提交修改、未忽略的新文件和删除结果，排除 node_modules、构建输出、测试结果、本机连接配置及原 .git。采集前后比较完整摘要，期间改码则中止并提示重试。快照保留文件可执行标记和树内相对软链，拒绝指向树外的软链。远端再次核对传输摘要，并初始化临时 Git 索引以满足现有 sourceInventory 的依赖；完整传输摘要另行覆盖门禁摘要有意忽略的版本等内容。\n通用快照默认尊重 Git 文件清单，项目自行声明输出排除规则；其他项目已跟踪的 dist/build 可作为正式输入。报告同时绑定源码字节与项目配置摘要，任何一者变化都会显示旧快照，不能认定为当前代码验收通过。\n远端每轮使用 runs/<任务ID>/source 独立目录，状态和 run.log 位于源码之外。CI=1 pnpm install --frozen-lockfile 跳过 Skills 自动同步，复用主机缓存；既有青编门禁重新构建并准备本轮 Agent 资源。主机同时只运行一轮任务，占用时显示项目及任务 ID，不自动排队。SSH 断开后已启动任务继续执行；远端工具按内容版本部署，之后通过小消息和复用连接查询状态与增量日志。\n取消先发送 SIGINT，最多等待 30 秒让框架写完附件和收尾；仍未结束则发送 SIGTERM 等待 5 秒，最后 SIGKILL。阶段进程保持身份锚点，最终按独立任务目录、进程出生时间和命令身份回收本轮服务。强制终止留下的原始诊断标为不完整；清理失败保留占用锁，不会报告通过。\n默认 fetch 只取状态、完整日志、机器环境、源码与配置摘要、正式失败/中断附件，以及成功时的 .quality 验收记录，写到 test-results/remote/<任务ID>/。Playwright reporter 按实际用例结果生成附件清单，成功用例主动附加的图片和临时目录不会默认回传；索引缺失、文件缺失或摘要不符时报告回收不完整。\n远程模式为全部用例记录过程 trace，并在用例完成时保存在任务诊断区；本机 CI/发布原 trace 策略不变。artifacts 查看类别、大小与完整性，fetch <任务ID> --raw 按需取回成功过程 trace 和原始残留。默认结果与 raw 资料使用独立清单，重复下载不会覆盖另一类证据。\n本机和远端按项目滚动保留最近三轮已完成任务，包含完整过程 trace。活动任务和正在取回的任务暂不清理，后续回收时再执行保留策略。旧版任务缺少附件索引时，默认只回收元数据和日志，原始资料通过 --raw 取回。\n发布证明分为绑定完整源码、版本、审阅和本轮产物的发布身份，以及按输入闭包验证的单元证明。未变化上游可以引用有效记录；当前发布的构建资源、应用和安装包仍绑定同一任务。摘要分别报告测试、打包、取回和交付状态，以及执行范围、证明引用、耗时、失败/受阻与诊断路径。仅在当前快照、产物字节和完整诊断核对通过后更新安装包输出。上传暂停时，摘要提供原任务 ID 和远端已确认的字节数。续传继续使用原快照，完成入队后等待、取回并核验产物。已入队任务使用 wait 观察。等待超时只结束本次观察，任务留在测试机继续排队或执行。\n测试进程优先使用账号显式配置的 HTTP_PROXY、HTTPS_PROXY（含小写变量）；缺省时沿用 macOS 已启用的 HTTP/HTTPS 系统代理。Node 启动时启用 NODE_USE_ENV_PROXY=1，NO_PROXY 保留已有条目并加入 localhost、127.0.0.1、::1，让青编本地服务继续直连。此设置仅作用于测试进程树，不修改系统代理或 shell 配置；显式设置 NODE_USE_ENV_PROXY=0 可关闭自动处理。PAC 与仅 SOCKS 的系统配置不自动转换。\nNode 官方代理配置说明\n开发机防打扰入口\n普通开发会话中的 pnpm check:dev、pnpm check:ci 自动委托远程入口，选择参数和退出状态继续传递。旧计划恢复后按仓库根 AGENTS.md 重新核对影响范围与测试选择。本机先连接测试机，连接失败时停止并报告具体错误。检查继续使用测试机的独立快照和原有工程命令。\n测试 worker 为子进程设置 VERD_TEST_EXECUTION=remote，GitHub Actions 自动作为 CI 执行，其他 CI 应显式配置 VERD_TEST_EXECUTION=ci。测试机和 CI 直接执行原门禁，避免递归 SSH。单独设置 CI=1 不会允许在开发机启动 Electron。直接调用 Desktop E2E 若无执行上下文，会在启动 Electron 前拒绝并提示远程命令。\n只有用户明确要求在当前机器预览或调试时，才使用 VERD_TEST_EXECUTION=local。自动验收不能自行设置该变量，也不能在被拒绝后改用 dev:desktop 或手写 Electron 启动脚本。真实 Desktop 用例仍保留窗口、焦点和重启行为；这些行为在测试机发生。\n# 旧开发验证命令也默认走远程\npnpm check:dev --unit apps/desktop/electron/desktop-launcher.spec.ts --desktop-e2e tests/desktop-e2e/src/dev-runtime.spec.ts\npnpm check:ci\n# 仅在用户明确要求当前机器调试时使用\nVERD_TEST_EXECUTION=local pnpm test:e2e:desktop -- tests/desktop-e2e/src/dev-runtime.spec.ts\n正式打包默认在测试机执行当前发布计划，worker 和 CI 直接执行避免递归委托。公共包与资源使用本轮构建；已验收 Agent 资源由 Web 构建和 Desktop 打包共同消费，beforePack 只校验并复制。历史验证记录不允许复用旧 dist。任何失败、受阻、证据缺失或输入变化均阻止交付。\nAgent 与内置内容开发\nAgent 工具开发与验证\nAgent 规范与执行模板源位于 packages/agent/patterns/agent/，目录和参数登记在同包 catalog.json。用户编写推荐库独立位于 workspace/，使用 recommendations.json。安装后的工作区是副本；试用不会弄脏源码。\n构建工具包会同时构建自包含浏览器预览资源。结构查询和校验无需浏览器；预览可按需安装 Chromium。使用实际 pnpm pack 产物在仓库外验证，不能依赖开发源码。\npnpm --filter @sue/verd-board-agent... build\npnpm --filter @sue/verd-board-agent test\nnode packages/agent/runtime/dist/cli.js describe --json\nnode packages/agent/runtime/dist/cli.js patterns workspace --dest /tmp/verd-patterns-new\nnode packages/agent/runtime/dist/cli.js preview --install-browser\n工作区自动接入 AI\nDesktop 创建或首次打开目录时初始化 .verdscrolls；旧 .verdboard 在共享工作区锁内整体迁移，保留身份、事务回执、staging 与回收内容。两边都有内容时停止写入，迁移后旧目录重新出现也阻断写入。无法解析的恢复日志保留并报告。config.json 是工作区身份与名称的唯一来源，project.description 和 project.entryDocumentIds 可在工作区设置中编辑，未填写返回空值。普通打开不更新 AGENTS.md；显式启用或修复 Agent 时仅更新当前工作区的专属受管块，其他正文及所属项目根规范保留；.verdscrolls/shared 链接到用户数据目录中的版本化 CLI、规范、范式和 Skill。链接不可创建时工作区仍可使用，设置页明确显示 AI 未就绪。\nAI 先读取 AGENTS.md 和共享 Skill，再从工作区根执行 .verdscrolls/shared/bin/verd context --json（Windows 使用 shared\\bin\\verd.cmd）。context 与 doctor 只读；init 和 doctor --repair 执行初始化、迁移和修复。命令从当前目录向上寻找最近工作区，也读取项目根 .verd.config.json 的 workspace 相对目录，遇到未配置的 Git 根停止；--workspace 显式选择优先。共享资源升级后重新生成未提交计划，已确认事务仍按原 ID 查询回执。AGENTS.md 与 .verdscrolls/config.json 可共享；本机链接、会话、事务与回收区由元数据目录内 .gitignore 排除。范式库浏览副本继续保留用户修改，AI 默认消费共享发布规范。\n工作区提示词与标准 Skill\n在「设置 → 提示词」维护工作区通用要求及各范式的补充要求。名称固定生成，用途描述和 Markdown 正文作为同一草稿保存；默认范式继续适用，原生格式和结构校验不变。切换编辑项或离开设置前完成保存，失败保留草稿；外部修改发生冲突时重新加载后再编辑。移除补充只回收对应 SKILL.md，引用资源保留。\n正文唯一存储于标准 Agent Skills 文档：通用为 .agents/skills/verd-workspace/SKILL.md，范式为 .agents/skills/verd-pattern-<patternId>/SKILL.md，包含 YAML name、description 及 Markdown 正文。可选元信息与资源引用保留。Desktop 与本机 Web service 使用真实文件，独立 IndexedDB SDK 宿主使用虚拟文件；产品内容树隐藏 .agents，资料包仍按文件引用闭包导出。\nverd context 的 workspaceSkills 列出路径、名称、描述和适用范围；Agent 先读取默认规范，再读取通用 Skill 和所选范式的补充 Skill。修改这些 Skill 后须重新生成未提交计划。普通打开、修复和共享资源升级保留文档；内置工作区全量更新保留 .agents/skills 及引用资源，保留失败中止更新。\n内置工作区的只读浏览与更新\n首次创建或手动全量更新后的工作区，在没有已保存会话时按 project.entryDocumentIds 的顺序打开第一个可用文件，并直接显示该文件。内置项目以“文档导航”为主入口，文档编写推荐库同样以导航文档为主入口；文档通过稳定链接进入项目导览和专题图。已有会话继续恢复，主动关闭全部标签后的空会话也会保留。\n系统介绍与文档编写推荐库随应用内置，两者均为只读。首次切换到只读模式时直接恢复随附内容，不创建备份。从首页进入对应工作区，在「工作区设置 → 数据与维护」查看可用更新并确认替换。更新默认不备份；勾选备份后选择父目录，完整副本保存到独立子目录并加入普通工作区列表。取消目录选择不更新。更新先保存当前会话，保留项目身份和终态事务回执，重新打开新版导航文档。\n目录更新由独立维护事务执行，使用工作区锁与 userData 级恢复日志；启动时先恢复再打开或首次复制。每次替换生成新的本机实例代次，旧窗口、旧文件宿主和未提交 Agent 计划必须重新打开或规划；已确认事务仍可查询原回执。日常文件编辑继续由 WorkspaceSession 统一提交。\nAgent 编写工具与范式库\n独立安装 @sue/verd-board-agent，使用 verd describe、rules、patterns 查询已安装规则与模板，通过 inspect、plan、validate、preview、apply 编辑任意原生工作区。\n范式模板和说明同仓维护在独立 @sue/verd-board-agent-patterns 包中。Desktop 与本机 Web 首页提供只读的文档编写推荐库。用 verd patterns workspace --dest 另建的普通工作区可编辑。\n内置内容仅使用应用附带资源，不读取 npm 凭证或访问内容包注册表。自选目录及备份工作区不参与内置更新；不备份时的临时回滚目录在提交成功后清理。\n内容包构建与检查\npnpm build:content 直接从仓库原生工作区准备系统内置资源；node --test scripts/builtin-package.test.mjs 检查文件摘要、便携资产和版本一致性。内容不独立发布。ESLint 启用未使用局部符号检查，忽略函数参数、catch 参数及 rest 同级解构。\n独立自定义 Skill 与默认 Skill 查看\n在「设置 → 自定义 Skills」维护独立命名的 Skill，可新建、编辑用途描述和 Markdown 正文、删除及从回收站恢复。标准文件位于 .agents/skills/<name>/SKILL.md，外部新增的 Skill 自动进入列表。创建后名称固定；已有 YAML 可选元信息和引用资源保留，删除只回收 SKILL.md。自定义 Skill 不绑定默认范式，Agent 根据名称和描述按需读取，不一次性注入所有正文。\n「设置 → 提示词」仍维护工作区通用与各范式的自定义补充要求；范围选择器旁的「查看默认 Skill」在首屏显示。只读查看器可阅读通用编写 Skill、所选范式 Skill 与关联规则说明，并查看完整 Markdown 源码。自定义 Skills 页面只提供通用编写 Skill 查看。\n默认 Skill 统一维护在 packages/agent/patterns/agent/skills/<name>/SKILL.md。范式使用 verd-<patternId> 名称，通过相对路径引用现有规则正文和模板，catalog.skillPath 登记入口。通用 verd-authoring 正文同样以内容包为唯一来源；verd skill 返回真实文档路径，运行时资源继续提供 .verdscrolls/shared/skills/verd-authoring/SKILL.md。内置白名单与发布摘要纳入这些入口，工作区内容导航隐藏已登记的默认资源目录。\n原生内容与工作区维护\n原生文档维护\n长期正文直接编辑 workspace/文档/ 的 .verd-doc.json，系统图直接编辑同一 workspace 的 .verd。文档身份保持稳定；内部链接使用 verd://file/ 加编码后的 ID 与标题 slug。详见 文档维护指南。AI 导入夹具位于 tests/fixtures/ai-canvas/，规范测试直接读取原生 codeBlock。\n资源链接\n项目架构\n包文档\n使用指南\n目录、资源与独立图表\n项目内部数据统一存放在 .verdscrolls/：配置、事务、回执、回收区沿用现有位置；个人会话存于 sessions/<宿主身份>.json，兼容读取旧 session.json；resources/assets/ 保存内容寻址附件原件，resources/history/ 保存长期版本，cache/ 保存可重建缓存。整个项目目录不进入内容解析或文件树。Git 默认跟踪配置与附件，版本、缓存、会话及本机链接默认忽略；完整目录备份包含历史，原生资料包按实际引用导出附件。\n首次打开旧工作区时，Desktop 与本地 Web service 先完成旧事务恢复，再在工作区锁内将 .verd-resources/ 整体迁至 .verdscrolls/resources/；IndexedDB SDK 宿主在同一个浏览器事务中迁移。旧附件 URI、版本索引与快照正文无需批量改写。迁移可重复执行，中断后继续；新旧资源区冲突时保留双方并报告，阻止资源写入。内置内容更新保留附件和历史，缓存可重建；资源与配置变化能够触发重新读取，事务和缓存变化不触发内容解析。\nWorkspaceHost.readResource 按 assets/<name>、history/<name> 逻辑键读取内部资源；快照 resources 独立于普通 entries，CommitRequest.resourceWrites 与正文共用一次 expectedVersion 条件提交，CommitReceipt.resourceVersions 与正文 versions 分离。普通文件读写、移动和回收不能访问项目目录。WorkspaceSession.readRawFile 保留旧 .verd-resources/ 逻辑地址兼容，commitResources 转入受控资源事务；永久删除继续原子清除版本索引及快照正文。\n构建、版本与发布\n构建和发布\n构建包\n# 构建公开包和 Web（排除 Desktop）\npnpm build\n\n# 构建特定包\npnpm --filter @sue/board-react-text build\n发布流程\n项目使用 Changesets 管理版本与 changelog。\n# 1. 记录本次变更\npnpm changeset\n\n# 2. 升版本并生成 changelog\npnpm release\n\n# 3. 构建并发布到 npm\npnpm pub\npnpm release 对应 changeset version\npnpm pub 会先 pnpm build，再 changeset publish\n预发布版本使用 0.4.0-beta.1 格式，正式版本使用 0.4.0\nCI 和 release 默认执行受影响架构边界内的完整计划。相关单元完整执行，未变化上游引用输入一致的证明。test 候选晋升 main 时使用 --full。正式包在同一任务接续安装包验收，日常修复仍按影响定向验证。正式发布标签从已进入 main 的提交创建。\n注意事项\n发布前确保所有测试通过\n确保有 npm 发布权限\n不要使用 Nx release；本仓发布入口只有 Changesets\nnpm 发布与第三方接入\nSDK 接入与契约\n发布以两个阿里云 scope 为准，各公开包 publishConfig.registry 指向 @sue 仓库；pnpm release 生成版本，pnpm pub 构建并由 Changesets 发布。pack:dry 实际打包到临时目录后检查并清理；test:consumer 安装真实 tarball，逐一验证 React18/19。发布后使用 VERD_CONSUMER_SOURCE=registry pnpm test:consumer 验证两个仓库的安装。\n发布工作流的 ALIYUN_SUE_NPM_TOKEN 需具备 @sue 仓库读写权限；ALIYUN_YLIB_NPM_TOKEN 只需依赖仓库读权限。两者由 GitHub Actions secret 注入，不使用 npmjs.org 的 token。新发包在 pnpm minimumReleaseAge 限制下需要消费项目显式排除 @sue/*，不要全局关闭其他包的检查。\n调试与故障排查\n调试\nVS Code 调试\n仓库保留 .vscode/settings.json；需要调试主进程时，配置与当前 Electron/Vite 启动方式一致的调试会话。\n浏览器调试\n开发模式下支持热重载和 Source Map。\n常见问题\n依赖问题\n如果遇到依赖问题，尝试：\n# 检查并清理包缓存\npnpm store prune\n\n# 重新安装\npnpm install\n构建问题\n如果构建失败，检查：\nTypeScript 类型错误\n依赖版本冲突\n环境变量配置\n参与贡献\n贡献流程\n更新 main，为需求创建独立 Git worktree。\n在需求 worktree 内提交代码并按影响范围完成功能验收。\n发起以 test 为目标的评审，通过后合入。\n集成候选通过全量测试、测试包验证和真机验收后，将 main 快进到该候选提交。",
     "align": "left"
   }
 }
