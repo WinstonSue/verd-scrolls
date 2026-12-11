@@ -58,17 +58,56 @@ type OpenBlock = {
 };
 type DropTarget = { toIndex: number; left: number; top: number; width: number };
 
+function childBlockAtY(container: Element, y: number): Element | null {
+  if (container.matches('ul, ol')) {
+    let nearest: HTMLLIElement | null = null;
+    let bestDistance = Infinity;
+    for (const child of container.children) {
+      if (!(child instanceof HTMLLIElement)) continue;
+      const rect = child.getBoundingClientRect();
+      if (!rect.height) continue;
+      if (y >= rect.top && y <= rect.bottom)
+        return childBlockAtY(child, y) ?? child;
+      const distance = y < rect.top ? rect.top - y : y - rect.bottom;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        nearest = child;
+      }
+    }
+    return nearest ? (childBlockAtY(nearest, y) ?? nearest) : null;
+  }
+  if (container.matches('li')) {
+    for (const child of container.children) {
+      if (!child.matches('ul, ol')) continue;
+      const rect = child.getBoundingClientRect();
+      if (rect.height && y >= rect.top && y <= rect.bottom)
+        return childBlockAtY(child, y) ?? container;
+    }
+    return container;
+  }
+  if (container.matches('blockquote')) {
+    for (const child of container.children) {
+      if (!child.matches(blockSelector)) continue;
+      const rect = child.getBoundingClientRect();
+      if (rect.height && y >= rect.top && y <= rect.bottom)
+        return childBlockAtY(child, y) ?? child;
+    }
+  }
+  return null;
+}
+
 function pointerTarget(editor: Editor, event: MouseEvent) {
   if (!(event.target instanceof Element)) return null;
   const { view } = editor;
-  const element = event.target.closest(blockSelector);
+  const raw = event.target.closest(blockSelector);
   if (
-    !element ||
-    !view.dom.contains(element) ||
+    !raw ||
+    !view.dom.contains(raw) ||
     event.target.closest('.tiptap') !== view.dom ||
     event.target.closest('input, textarea, select, button, [data-math-editor]')
   )
     return null;
+  const element = childBlockAtY(raw, event.clientY) ?? raw;
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
   const pos = view.posAtDOM(element, 0);
   if (pos < 0) return null;
@@ -126,12 +165,16 @@ function dropTarget(
       : editor.view.nodeDOM(source.parentStart - 1);
   if (!(parentDom instanceof HTMLElement)) return null;
   const bounds = parentDom.getBoundingClientRect();
+  const minLeft = Math.min(
+    bounds.left,
+    documentBlockHandleLeft(source.element),
+  );
   const clip = scroll?.getBoundingClientRect();
   if (
-    x < bounds.left - 30 ||
+    x < minLeft - 30 ||
     x > bounds.right ||
-    y < Math.max(bounds.top, clip?.top ?? 0) ||
-    y > Math.min(bounds.bottom, clip?.bottom ?? window.innerHeight)
+    y < Math.max(bounds.top - 12, clip?.top ?? 0) ||
+    y > Math.min(bounds.bottom + 12, clip?.bottom ?? window.innerHeight)
   )
     return null;
   const siblings: { index: number; rect: DOMRect }[] = [];

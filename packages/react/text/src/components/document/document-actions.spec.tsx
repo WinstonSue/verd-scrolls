@@ -30,6 +30,63 @@ afterEach(() => {
   bubbleFixture.override = undefined;
 });
 
+const syncBubbleMenuPlugin: NonNullable<typeof bubbleFixture.override> = (
+  options,
+) =>
+  new Plugin({
+    key:
+      typeof options.pluginKey === 'string'
+        ? new PluginKey(options.pluginKey)
+        : options.pluginKey,
+    view(view) {
+      let shown = false;
+      const update = () => {
+        const { selection } = view.state;
+        const eligible =
+          options.shouldShow?.({
+            editor: options.editor,
+            element: options.element,
+            view,
+            state: view.state,
+            from: selection.from,
+            to: selection.to,
+          }) ?? true;
+        if (!eligible) {
+          if (shown) options.options?.onHide?.();
+          shown = false;
+          options.element.remove();
+          return;
+        }
+        if (!shown) {
+          const parent =
+            typeof options.appendTo === 'function'
+              ? options.appendTo()
+              : options.appendTo;
+          (parent ?? view.dom.parentElement ?? document.body).append(
+            options.element,
+          );
+          Object.assign(options.element.style, {
+            position: 'fixed',
+            visibility: 'visible',
+            left: '10px',
+            top: '10px',
+          });
+          shown = true;
+          options.options?.onShow?.();
+        }
+        options.options?.onUpdate?.();
+      };
+      update();
+      return {
+        update,
+        destroy() {
+          options.options?.onDestroy?.();
+          options.element.remove();
+        },
+      };
+    },
+  });
+
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,60 +113,7 @@ describe('document action host acknowledgements', () => {
     // layout rectangles; its positioning lifecycle has a separate test suite.
     // Keep the real editor/plugin registration and replace only this one
     // test's floating show/update/destroy implementation synchronously.
-    bubbleFixture.override = (options) =>
-      new Plugin({
-        key:
-          typeof options.pluginKey === 'string'
-            ? new PluginKey(options.pluginKey)
-            : options.pluginKey,
-        view(view) {
-          let shown = false;
-          const update = () => {
-            const { selection } = view.state;
-            const eligible =
-              options.shouldShow?.({
-                editor: options.editor,
-                element: options.element,
-                view,
-                state: view.state,
-                from: selection.from,
-                to: selection.to,
-              }) ?? true;
-            if (!eligible) {
-              if (shown) options.options?.onHide?.();
-              shown = false;
-              options.element.remove();
-              return;
-            }
-            if (!shown) {
-              const parent =
-                typeof options.appendTo === 'function'
-                  ? options.appendTo()
-                  : options.appendTo;
-              (parent ?? view.dom.parentElement ?? document.body).append(
-                options.element,
-              );
-              Object.assign(options.element.style, {
-                position: 'fixed',
-                visibility: 'visible',
-                left: '10px',
-                top: '10px',
-              });
-              shown = true;
-              options.options?.onShow?.();
-            }
-            options.options?.onUpdate?.();
-          };
-          update();
-          return {
-            update,
-            destroy() {
-              options.options?.onDestroy?.();
-              options.element.remove();
-            },
-          };
-        },
-      });
+    bubbleFixture.override = syncBubbleMenuPlugin;
     try {
       await act(async () =>
         root.render(
@@ -405,6 +409,207 @@ describe('document action host acknowledgements', () => {
       expect(onChange).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());
+    }
+  });
+
+  it('keeps the block drag handle on the hovered list item when crossing the list gutter', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const value = createBlockText('');
+    value.content = {
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'First' }],
+                },
+                {
+                  type: 'bulletList',
+                  content: [
+                    {
+                      type: 'listItem',
+                      content: [
+                        {
+                          type: 'paragraph',
+                          content: [{ type: 'text', text: 'Nested A' }],
+                        },
+                      ],
+                    },
+                    {
+                      type: 'listItem',
+                      content: [
+                        {
+                          type: 'paragraph',
+                          content: [{ type: 'text', text: 'Nested B' }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Second' }],
+                },
+              ],
+            },
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Third' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    bubbleFixture.override = syncBubbleMenuPlugin;
+    const descriptor = Object.getOwnPropertyDescriptor(
+      document,
+      'elementFromPoint',
+    );
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: () => null,
+    });
+    try {
+      await act(async () =>
+        root.render(
+          <DocumentEditor
+            {...{ autoFocus: false }}
+            value={value}
+            onChange={() => {}}
+          />,
+        ),
+      );
+      const tiptap = container.querySelector('.tiptap') as HTMLElement & {
+        editor: Editor;
+      };
+      const editor = tiptap.editor;
+      const lists = container.querySelectorAll('ul');
+      const outerList = lists[0];
+      const nestedList = lists[1];
+      const topItems = [...outerList.children].filter(
+        (child): child is HTMLLIElement => child.tagName === 'LI',
+      );
+      const nestedItems = [...nestedList.children].filter(
+        (child): child is HTMLLIElement => child.tagName === 'LI',
+      );
+      const mockRect = (
+        element: Element,
+        left: number,
+        top: number,
+        width: number,
+        height: number,
+      ) => {
+        vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(left, top, width, height),
+        );
+      };
+      mockRect(tiptap, 0, 0, 800, 600);
+      mockRect(outerList, 48, 20, 600, 220);
+      mockRect(topItems[0], 74, 20, 574, 120);
+      mockRect(topItems[0].querySelector(':scope > p')!, 74, 20, 574, 28);
+      mockRect(nestedList, 74, 52, 574, 88);
+      mockRect(nestedItems[0], 100, 52, 548, 40);
+      mockRect(nestedItems[0].querySelector(':scope > p')!, 100, 52, 548, 28);
+      mockRect(nestedItems[1], 100, 96, 548, 40);
+      mockRect(nestedItems[1].querySelector(':scope > p')!, 100, 96, 548, 28);
+      mockRect(topItems[1], 74, 144, 574, 40);
+      mockRect(topItems[1].querySelector(':scope > p')!, 74, 144, 574, 28);
+      mockRect(topItems[2], 74, 188, 574, 40);
+      mockRect(topItems[2].querySelector(':scope > p')!, 74, 188, 574, 28);
+      vi.spyOn(editor.view, 'posAtCoords').mockReturnValue(null);
+      vi.spyOn(editor.view, 'coordsAtPos').mockImplementation((pos) => {
+        const node = editor.view.domAtPos(pos).node;
+        const block =
+          (node instanceof Element ? node : node.parentElement)?.closest(
+            'p, li',
+          ) ?? outerList;
+        const rect = block.getBoundingClientRect();
+        return {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+        };
+      });
+      const thirdP = topItems[2].querySelector(':scope > p')!;
+      await act(async () => {
+        thirdP.dispatchEvent(
+          new MouseEvent('pointermove', {
+            bubbles: true,
+            clientX: 120,
+            clientY: 202,
+          }),
+        );
+      });
+      const grip = () =>
+        container.querySelector<HTMLButtonElement>('.document-block-handle')!;
+      expect(grip().style.top).toBe('202px');
+      await act(async () => {
+        outerList.dispatchEvent(
+          new MouseEvent('pointermove', {
+            bubbles: true,
+            clientX: 58,
+            clientY: 202,
+          }),
+        );
+      });
+      expect(grip().style.top).toBe('202px');
+      await act(async () => {
+        outerList.dispatchEvent(
+          new MouseEvent('pointermove', {
+            bubbles: true,
+            clientX: 58,
+            clientY: 110,
+          }),
+        );
+      });
+      expect(grip().style.top).toBe('110px');
+      await act(async () => {
+        outerList.dispatchEvent(
+          new MouseEvent('pointermove', {
+            bubbles: true,
+            clientX: 58,
+            clientY: 202,
+          }),
+        );
+      });
+      expect(grip().style.top).toBe('202px');
+      await act(async () => {
+        grip().click();
+      });
+      expect(
+        editor.state.doc.resolve(editor.state.selection.from).parent
+          .textContent,
+      ).toBe('Third');
+    } finally {
+      await act(async () => root.unmount());
+      bubbleFixture.override = undefined;
+      container.remove();
+      if (descriptor)
+        Object.defineProperty(document, 'elementFromPoint', descriptor);
+      else
+        Reflect.deleteProperty(
+          document as unknown as Record<string, unknown>,
+          'elementFromPoint',
+        );
+      vi.restoreAllMocks();
     }
   });
 });

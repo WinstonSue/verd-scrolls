@@ -416,3 +416,76 @@ test('outline toggles keep the block grip aligned and workspace chrome out of te
     ),
   ).toBe(7);
 });
+
+test('list item block drag handle stays on the hovered item across the list gutter and reorders it', async ({
+  page,
+}) => {
+  const listFile = {
+    format: 'verd-document',
+    version: 1,
+    id: 'list-drag-doc',
+    title: 'List drag document',
+    text: {
+      schemaVersion: 1,
+      id: 'list-drag-doc',
+      kind: 'block',
+      align: 'left',
+      plainText: 'Alpha\nBeta\nGamma',
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'bulletList',
+            content: ['Alpha', 'Beta', 'Gamma'].map((label) => ({
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: label }],
+                },
+              ],
+            })),
+          },
+        ],
+      },
+    },
+  };
+  await page.goto('/');
+  await page
+    .locator(
+      'input[accept=".json,.verd,.verd.json,.verd-doc.json,.md,.markdown"]',
+    )
+    .setInputFiles({
+      name: 'List drag document.verd-doc.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(listFile)),
+    });
+  await page
+    .locator('.file-tree-name')
+    .filter({ hasText: /^List drag document$/ })
+    .click();
+  const pane = page.locator('.workspace-pane.is-active');
+  const items = pane.locator('.tiptap ul > li');
+  await expect(items).toHaveCount(3);
+  const firstBox = (await items.nth(0).boundingBox())!;
+  const thirdBox = (await items.nth(2).boundingBox())!;
+  await items.nth(2).hover();
+  const grip = pane.getByRole('button', { name: '段落操作', exact: true });
+  await expect(grip).toBeVisible();
+  const gripBox = (await grip.boundingBox())!;
+  expect(gripBox.y + gripBox.height / 2).toBeGreaterThan(thirdBox.y);
+  await page.mouse.move(thirdBox.x + 24, thirdBox.y + thirdBox.height / 2);
+  await page.mouse.move(
+    gripBox.x + gripBox.width / 2,
+    gripBox.y + gripBox.height / 2,
+    { steps: 10 },
+  );
+  const afterCross = (await grip.boundingBox())!;
+  expect(Math.abs(afterCross.y - gripBox.y)).toBeLessThan(2);
+  await page.mouse.down();
+  await page.mouse.move(gripBox.x + gripBox.width / 2, firstBox.y + 4, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await expect(items).toHaveText(['Gamma', 'Alpha', 'Beta']);
+});
