@@ -24,7 +24,7 @@ import {
   selectCommentText,
 } from '../../web-e2e/src/comments-actions';
 
-test('Desktop saves document and element comments to native files and reopens their discussions after restart', async () => {
+test('Desktop persists comments across restart and deletes them from the workspace overview', async () => {
   test.setTimeout(120_000);
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-comments-'));
   let desktop: ElectronApplication | undefined;
@@ -127,6 +127,41 @@ test('Desktop saves document and element comments to native files and reopens th
         .getByTestId('canvas-comment-markers')
         .getByRole('button'),
     ).toHaveText('1');
+
+    await page.getByRole('button', { name: '工作区', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: '工作区视图' })
+      .getByRole('button', { name: '评论', exact: true })
+      .click();
+    const canvasThread = overview
+      .getByRole('article')
+      .filter({ hasText: 'Desktop 元素评论' });
+    await canvasThread
+      .getByRole('button', { name: '删除评论', exact: true })
+      .click();
+    await page
+      .getByRole('dialog', { name: '删除这条评论？' })
+      .getByRole('button', { name: '确认删除', exact: true })
+      .click();
+    await expect(canvasThread).toHaveCount(0);
+    await expect(overview.getByRole('article')).toHaveText(
+      /Desktop 已确认需要补充/,
+    );
+    await expect
+      .poll(
+        async () =>
+          JSON.parse(await readFile(canvasPath, 'utf8')).comments ?? [],
+      )
+      .toHaveLength(0);
+    expect(JSON.parse(await readFile(canvasPath, 'utf8')).cells).toEqual(
+      fixture.canvas.cells,
+    );
+    await openCommentsFile(page, commentCanvasTitle);
+    await expect(
+      activeCommentsPane(page)
+        .getByTestId('canvas-comment-markers')
+        .getByRole('button'),
+    ).toHaveCount(0);
   } finally {
     await desktop?.close();
     await rm(directory, { recursive: true, force: true });
@@ -241,6 +276,9 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     await expect(editor).toHaveAttribute('contenteditable', 'false');
     await expect(draft).toBeDisabled();
     await expect(replyDraft).toBeDisabled();
+    await expect(
+      thread.getByRole('button', { name: '删除评论', exact: true }),
+    ).toBeDisabled();
     await expect(draft).toHaveValue(unsentComment);
     await expect(replyDraft).toHaveValue(unsentReply);
     const firstLease = await leaseState();

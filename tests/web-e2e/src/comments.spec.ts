@@ -175,7 +175,7 @@ test('an outdated text-comment draft stays intact until the user explicitly asso
   for (let index = 0; index < 'Review'.length; index++)
     await editor.press('Shift+ArrowRight');
   await page.keyboard.insertText('Revised');
-  await panel.getByRole('button', { name: '发送评论', exact: true }).click();
+  await panel.getByRole('button', { name: '提交评论', exact: true }).click();
   await expect(panel.getByRole('alert')).toHaveText(
     '关联内容已变化或无法定位。请选择目标后重新关联。',
   );
@@ -189,7 +189,7 @@ test('an outdated text-comment draft stays intact until the user explicitly asso
     .getByRole('button', { name: '关联当前选区', exact: true })
     .click();
   await expect(draft).toHaveValue(body);
-  await panel.getByRole('button', { name: '发送评论', exact: true }).click();
+  await panel.getByRole('button', { name: '提交评论', exact: true }).click();
   const thread = panel.locator('article').filter({ hasText: body });
   await expect(thread.locator('blockquote')).toHaveText('Revised');
   await expect
@@ -206,7 +206,7 @@ test('an outdated text-comment draft stays intact until the user explicitly asso
   await expect(draft).toBeEmpty();
 });
 
-test('document comments keep exact text anchors, replies and status through edits and a service restart', async ({
+test('document comments preserve anchors, replies and status through restart and can be deleted', async ({
   page,
   localService,
 }) => {
@@ -226,7 +226,7 @@ test('document comments keep exact text anchors, replies and status through edit
   await expect(
     panel.getByRole('textbox', { name: '新评论', exact: true }),
   ).toHaveValue(commentInput);
-  await panel.getByRole('button', { name: '发送评论', exact: true }).click();
+  await panel.getByRole('button', { name: '提交评论', exact: true }).click();
   const thread = panel.locator('article').filter({ hasText: commentInput });
   await expect(thread.locator('blockquote')).toHaveText('Review');
   await expect(thread.locator('.comments-panel__message p')).toHaveText(
@@ -299,6 +299,28 @@ test('document comments keep exact text anchors, replies and status through edit
   await expect(panel).toContainText('补充一条可核对的来源');
   await expect(panel).toContainText('检查整份文档的结构');
   await expect(editor.locator('.document-comment-range')).toHaveText('Review');
+
+  const confirmation = page.getByRole('dialog', { name: '删除这条评论？' });
+  await thread.getByRole('button', { name: '删除评论', exact: true }).click();
+  await confirmation.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(thread).toContainText('补充一条可核对的来源');
+  await thread.getByRole('button', { name: '删除评论', exact: true }).click();
+  await confirmation
+    .getByRole('button', { name: '确认删除', exact: true })
+    .click();
+  await expect(thread).toHaveCount(0);
+  await expect(editor.locator('.document-comment-range')).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await persisted()).comments?.map(({ messages }) => messages[0].body),
+    )
+    .toEqual(['检查整份文档的结构']);
+  await page.reload();
+  await openCommentsFile(page, commentDocumentTitle);
+  await pane.getByTestId('document-comments-toggle').click();
+  await expect(panel).toContainText('检查整份文档的结构');
+  await expect(panel).not.toContainText('补充一条可核对的来源');
+  await expect(thread).toHaveCount(0);
 });
 
 test('canvas element comments show markers and retain their discussion after the element is deleted', async ({

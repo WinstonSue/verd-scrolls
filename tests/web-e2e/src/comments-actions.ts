@@ -165,7 +165,7 @@ export async function postComment(
     await expect(panel.getByTestId('comment-draft-target')).toHaveText(
       expectedTarget,
     );
-  await panel.getByRole('button', { name: '发送评论', exact: true }).click();
+  await panel.getByRole('button', { name: '提交评论', exact: true }).click();
   const thread = panel.locator('article').filter({ hasText: body });
   await expect(thread).toBeVisible();
   await expect(

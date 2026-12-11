@@ -6,6 +6,7 @@ export function WorkspaceActionConfirmation({
   confirm,
   cancel,
   busy,
+  confirmDisabled,
   error,
   onConfirm,
   onClose,
@@ -15,6 +16,7 @@ export function WorkspaceActionConfirmation({
   confirm: string;
   cancel: string;
   busy: boolean;
+  confirmDisabled?: boolean;
   error: string;
   onConfirm(): void;
   onClose(): void;
@@ -36,7 +38,7 @@ export function WorkspaceActionConfirmation({
             danger
             busy={busy}
             type="button"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             data-danger="true"
             onClick={onConfirm}
           >

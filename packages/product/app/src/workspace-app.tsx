@@ -4056,6 +4056,12 @@ function WorkspaceAppShell({
             ],
           };
         }),
+      onDelete: (threadId) =>
+        updateComments(fileId, (current) => {
+          if (!current.comments?.some(({ id }) => id === threadId))
+            throw new Error('TARGET_UNAVAILABLE');
+          return current.comments.filter(({ id }) => id !== threadId);
+        }),
       onStatus: (threadId, status) =>
         updateThread(threadId, (thread) => ({ ...thread, status })),
       onKind: (threadId, kind) =>

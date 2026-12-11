@@ -7,6 +7,7 @@ import {
   type CommentStatus,
   type CommentThread,
 } from '@w-sue/board-common';
+import { WorkspaceActionConfirmation } from '../workspace/workspace-action-confirmation';
 import { WorkspaceButton } from './workspace-design';
 
 export type CommentLocation = 'attached' | 'partial' | 'stale' | 'detached';
@@ -21,6 +22,7 @@ export interface CommentSurfaceProps {
   captureAnchor?(): CommentAnchor | null;
   onCreate(anchor: CommentAnchor, body: string): Promise<string>;
   onReply(threadId: string, body: string): Promise<void>;
+  onDelete?(threadId: string): Promise<void>;
   onStatus(threadId: string, status: CommentStatus): Promise<void>;
   onKind(threadId: string, kind: CommentKind): Promise<void>;
   onAnchor(threadId: string, anchor: CommentAnchor): Promise<void>;
@@ -96,6 +98,7 @@ export function CommentCard({
   hidden,
   onLocate,
   onReattach,
+  onDeleted,
   selection,
   fileLabel,
 }: {
@@ -107,6 +110,7 @@ export function CommentCard({
   hidden?: boolean;
   onLocate?: () => void;
   onReattach?: () => Promise<void>;
+  onDeleted?: () => void;
   selection?: { checked: boolean; onChange(value: boolean): void };
   fileLabel?: string;
 }) {
@@ -114,6 +118,8 @@ export function CommentCard({
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteThread = surface.onDelete;
   const todo = commentKind(thread) === 'todo';
   const closed = thread.status === 'resolved';
   const location = surface.location?.(thread) ?? 'attached';
@@ -275,8 +281,47 @@ export function CommentCard({
             {zh ? '交给 Agent 修改' : 'Ask Agent to edit'}
           </WorkspaceButton>
         )}
+        {deleteThread && (
+          <WorkspaceButton
+            danger
+            disabled={readonly || busy}
+            onClick={() => {
+              setError('');
+              setConfirmDelete(true);
+            }}
+          >
+            {zh ? '删除评论' : 'Delete comment'}
+          </WorkspaceButton>
+        )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {confirmDelete && deleteThread ? (
+        <WorkspaceActionConfirmation
+          title={zh ? '删除这条评论？' : 'Delete this comment?'}
+          message={
+            zh
+              ? '这条评论及其全部回复将被删除。'
+              : 'The comment and all its replies will be deleted.'
+          }
+          confirm={zh ? '确认删除' : 'Confirm deletion'}
+          cancel={zh ? '取消' : 'Cancel'}
+          busy={busy}
+          confirmDisabled={readonly}
+          error={error}
+          onConfirm={() =>
+            void perform(async () => {
+              await deleteThread(thread.id);
+              setConfirmDelete(false);
+              onDeleted?.();
+            })
+          }
+          onClose={() => {
+            setError('');
+            setConfirmDelete(false);
+          }}
+        />
+      ) : (
+        error && <p role="alert">{error}</p>
+      )}
     </article>
   );
 }
@@ -358,9 +403,12 @@ export function CommentsPanel({
     item?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId, open, filter, candidates]);
 
+  const hasCandidates =
+    candidates.length > 0 &&
+    surface.threads.some(({ id }) => candidates.includes(id));
   const visible = (thread: CommentThread) =>
     (filter === 'all' || thread.status === filter) &&
-    (!candidates.length || candidates.includes(thread.id));
+    (!hasCandidates || candidates.includes(thread.id));
   const explicitlySelected = surface.threads.filter(
     (thread) => selected.includes(thread.id) && visible(thread),
   );
@@ -458,7 +506,7 @@ export function CommentsPanel({
           disabled={readonly || busy || !draft.trim() || !draftAnchor}
           onClick={() => void submit()}
         >
-          {zh ? '发送评论' : 'Post comment'}
+          {zh ? '提交评论' : 'Submit comment'}
         </WorkspaceButton>
         {error && <p role="alert">{error}</p>}
       </div>
@@ -472,7 +520,7 @@ export function CommentsPanel({
         ).map(([status, cn, en]) => (
           <WorkspaceButton
             key={status}
-            aria-pressed={filter === status && !candidates.length}
+            aria-pressed={filter === status && !hasCandidates}
             onClick={() => {
               setFilter(status);
               setCandidates([]);
@@ -481,7 +529,7 @@ export function CommentsPanel({
             {zh ? cn : en}
           </WorkspaceButton>
         ))}
-        {candidates.length > 0 && (
+        {hasCandidates && (
           <small>{zh ? '此处的评论' : 'Comments at this location'}</small>
         )}
         {!readonly && surface.onAgent && explicitlySelected.length > 0 && (
@@ -510,6 +558,11 @@ export function CommentsPanel({
             onLocate={() => {
               onActivate(thread.id);
               surface.reveal?.(thread);
+            }}
+            onDeleted={() => {
+              if (activeId === thread.id) onActivate(undefined);
+              setCandidates((ids) => ids.filter((id) => id !== thread.id));
+              setSelected((ids) => ids.filter((id) => id !== thread.id));
             }}
             onReattach={
               surface.captureAnchor

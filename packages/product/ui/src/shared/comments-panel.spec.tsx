@@ -8,6 +8,13 @@ import { CommentsPanel } from './comments-panel';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+HTMLDialogElement.prototype.showModal ??= function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+};
+
 const thread = (id: string): CommentThread => ({
   id,
   anchor: { kind: 'file' },
@@ -72,7 +79,7 @@ it('preserves a failed draft and its original target until explicitly attached t
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await render(current);
-    await act(async () => button('发送评论').click());
+    await act(async () => button('提交评论').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       original,
       'Keep this unsent draft',
@@ -83,7 +90,7 @@ it('preserves a failed draft and its original target until explicitly attached t
     expect(input.value).toBe('Keep this unsent draft');
     await act(async () => button('关联当前选区').click());
     expect(input.value).toBe('Keep this unsent draft');
-    await act(async () => button('发送评论').click());
+    await act(async () => button('提交评论').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       current,
       'Keep this unsent draft',
@@ -155,6 +162,62 @@ it('hands off only explicit selections and can explicitly hand off an archived d
     await act(async () => button('交给 Agent 修改', a).click());
     expect(onAgent).toHaveBeenLastCalledWith(['a']);
     expect(onAgent).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
+it('keeps the deletion error visible when the workspace pauses edits during the save', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  let rejectSave!: (error: Error) => void;
+  const save = new Promise<void>((_, reject) => {
+    rejectSave = reject;
+  });
+  const onDelete = vi.fn(() => save);
+  const surface = {
+    threads: [thread('thread-to-delete')],
+    onDelete,
+    onCreate: async () => 'new',
+    onReply: async () => {},
+    onStatus: async () => {},
+    onKind: async () => {},
+    onAnchor: async () => {},
+  };
+  const render = (readonly: boolean) =>
+    act(async () =>
+      root.render(
+        <CommentsPanel
+          surface={surface}
+          readonly={readonly}
+          open
+          onActivate={() => {}}
+          onClose={() => {}}
+        />,
+      ),
+    );
+  const button = (label: string) =>
+    [...container.querySelectorAll('button')].find(
+      (element) => element.textContent === label,
+    )!;
+  try {
+    await render(false);
+    await act(async () => button('删除评论').click());
+    const dialog = container.querySelector('dialog');
+    expect(dialog?.open).toBe(true);
+    await act(async () => button('确认删除').click());
+    expect(onDelete).toHaveBeenCalledWith('thread-to-delete');
+    await render(true);
+    expect(container.querySelector('dialog')).toBe(dialog);
+    expect(button('取消').disabled).toBe(true);
+    await act(async () => rejectSave(new Error('Save unconfirmed')));
+    expect(dialog?.textContent).toContain('Save unconfirmed');
+    expect(button('确认删除').disabled).toBe(true);
+    await act(async () => button('取消').click());
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(container.textContent).toContain('Comment thread-to-delete');
   } finally {
     await act(async () => root.unmount());
     container.remove();
