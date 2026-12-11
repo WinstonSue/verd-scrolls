@@ -1229,14 +1229,14 @@ describe('workspace shell navigation', () => {
       reason: 'io-error',
     });
     await openWorkspaceMenu();
-    await act(async () => {
-      workspaceAction('workspace-open-folder').click();
-      await new Promise((resolve) => setTimeout(resolve, 15));
+    await act(async () => workspaceAction('workspace-open-folder').click());
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(
+        container.querySelector('.workspace-banners')?.textContent,
+      ).toContain('当前工作区未能保存');
     });
     expect(open).toHaveBeenCalledTimes(1);
-    expect(
-      container.querySelector('.workspace-banners')?.textContent,
-    ).toContain('当前工作区未能保存');
     expect(container.querySelector('[data-testid="verd-frame"]')).toBeTruthy();
   });
 
