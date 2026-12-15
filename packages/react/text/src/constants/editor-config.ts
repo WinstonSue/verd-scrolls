@@ -28,7 +28,14 @@ import { Placeholder } from '@tiptap/extension-placeholder';
 import { TextStyle, FontSize, FontFamily } from '@tiptap/extension-text-style';
 import { ThemeColor } from './theme-color';
 import { TextAlign } from '@tiptap/extension-text-align';
-import { Highlight, Superscript, Subscript, Image } from './content-extensions';
+import {
+  Highlight,
+  Superscript,
+  Subscript,
+  Image,
+  TaskList,
+  TaskItem,
+} from './content-extensions';
 import {
   DocumentFrameReference,
   DocumentExcerpt,
@@ -76,6 +83,8 @@ const blockContentExtensions = [
   BulletList,
   OrderedList,
   ListItem,
+  TaskList,
+  TaskItem,
   Table.configure({
     resizable: true,
     renderWrapper: true,

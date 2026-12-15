@@ -20,6 +20,7 @@ import {
 } from '@sue/board-core';
 import { WorkflowKind } from '@sue/board-workflow';
 import {
+  isTextDocumentFile,
   isWorkspaceFile,
   workspaceFileId,
   type WorkspaceFile,
@@ -133,7 +134,7 @@ export function validateNativeWorkspace(
           pointer,
         });
       try {
-        (file.format === 'verd-document' ? documentSchema : textSchema)
+        (isTextDocumentFile(file) ? documentSchema : textSchema)
           .nodeFromJSON(text.content)
           .check();
       } catch (error) {
@@ -145,7 +146,7 @@ export function validateNativeWorkspace(
         });
       }
     };
-    if (file.format === 'verd-document') {
+    if (isTextDocumentFile(file)) {
       if (file.text.id !== id)
         report(
           'document.identity',
@@ -156,7 +157,8 @@ export function validateNativeWorkspace(
             pointer: '/text/id',
           },
         );
-      if (strict) checkText(file.text, '/text');
+      if (strict && file.format === 'verd-document')
+        checkText(file.text, '/text');
     } else if (strict) {
       const visitText = (value: unknown, pointer: string, cellId: string) => {
         if (isBoardTextDocumentShape(value)) {
@@ -233,7 +235,7 @@ export function validateNativeWorkspace(
   const headings = new Map<string, Set<string>>();
   const owners = new Map<string, string>();
   for (const [id, file] of files) {
-    if (file.format === 'verd-document') {
+    if (isTextDocumentFile(file)) {
       const slug = createDocumentHeadingSlugger(),
         found = new Set<string>();
       walk(file.text.content, (n) => {
@@ -248,6 +250,7 @@ export function validateNativeWorkspace(
   for (const id of options.folderIds ?? [])
     folderCounts.set(id, (folderCounts.get(id) ?? 0) + 1);
   for (const [id, file] of files) {
+    if (file.format === 'verd-markdown') continue;
     const visitHref = (href: string) => {
       const link = parseWorkspaceLink(href, id);
       const extra = { fileId: id, path: paths.get(id) };

@@ -392,6 +392,7 @@
         "packages/workspace/core/src/session/workspace-git.spec.ts",
         "packages/workspace/core/src/session/workspace-navigation.spec.ts",
         "packages/workspace/core/src/session/workspace-session-documents.spec.ts",
+        "packages/workspace/core/src/session/workspace-session-markdown.spec.ts",
         "packages/workspace/core/src/session/workspace-session.spec.ts",
         "packages/workspace/core/src/session/workspace-snapshot-cache.spec.ts",
         "packages/workspace/core/src/workspace-skills.spec.ts"
@@ -1863,6 +1864,23 @@
         "web"
       ],
       "tests": ["tests/web-e2e/src/knowledge-links.spec.ts"],
+      "inputs": ["scripts/test-agent-resources.mjs"]
+    },
+    {
+      "id": "e2e:web:workspace-markdown",
+      "layer": "host",
+      "responsibility": "shared-product-browser",
+      "feature": "workspace-markdown",
+      "runner": "playwright",
+      "host": "web",
+      "runtime": "production",
+      "packages": [
+        "@sue/verd-board-app",
+        "@sue/verd-board-ui",
+        "service",
+        "web"
+      ],
+      "tests": ["tests/web-e2e/src/workspace-markdown.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
     {

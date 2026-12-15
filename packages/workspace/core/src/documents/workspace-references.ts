@@ -304,6 +304,24 @@ export function remapWorkspaceFiles(
         ...(comments ? { comments } : {}),
       };
     }
+    if (file.format === 'verd-markdown') {
+      const id = idMap.get(file.id) ?? file.id;
+      const content = remapText(file.text.content, idMap);
+      const text = mapBoardTextLinks({ ...file.text, id, content }, (href) =>
+        remapWorkspaceLink(href, {
+          idMap,
+          sourceFileId: file.id,
+          targetFileId: id,
+          targetOwnerOf,
+        }),
+      ) as BoardTextDocument;
+      text.plainText = deriveBoardTextPlainText(text.content);
+      return {
+        ...file,
+        id,
+        text,
+      };
+    }
     const next = remapFrameFileIds(file, idMap, { registry, targetOwnerOf });
     if (next.comments && copy)
       next.comments = remapCommentThreads(next.comments, new Map(), createId);

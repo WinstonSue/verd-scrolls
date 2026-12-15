@@ -450,3 +450,43 @@ it('renders a root containing only an ordinary file instead of an empty workspac
   expect(button('readme').getAttribute('title')).toBe('readme.md');
   expect(container.querySelector('.file-tree-empty')).toBeNull();
 });
+
+it('renders first-class workspace Markdown documents with an MD badge and create action', async () => {
+  const onCreateMarkdown = vi.fn();
+  await setup({
+    entries: [{ path: 'docs', kind: 'directory' }],
+    canvases: [],
+    documents: [
+      {
+        fileId: 'md:docs/readme.md',
+        path: 'docs/readme.md',
+        name: 'readme',
+        format: 'verd-markdown',
+      },
+      {
+        fileId: 'native-1',
+        path: 'docs/spec.verd-doc.json',
+        name: 'spec',
+        format: 'verd-document',
+      },
+    ],
+    onCreateMarkdown,
+  });
+  const badges = container.querySelectorAll(
+    '[data-testid="file-tree-md-badge"]',
+  );
+  expect(badges).toHaveLength(1);
+  expect(badges[0].textContent).toBe('MD');
+  const addBtn = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="新建"]',
+  );
+  if (addBtn) {
+    await click(addBtn);
+    const mdItem = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    ].find((el) => el.textContent?.includes('Markdown'));
+    expect(mdItem).toBeTruthy();
+    await click(mdItem!);
+    expect(onCreateMarkdown).toHaveBeenCalledWith('');
+  }
+});

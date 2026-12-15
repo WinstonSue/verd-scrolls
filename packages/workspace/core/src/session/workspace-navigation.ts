@@ -118,6 +118,44 @@ export function pruneWorkspaceTabs(
   return updateWorkspaceNavigation(state, { groups });
 }
 
+/** Remaps file identities across tabs, tab groups, active tab and document folds. */
+export function remapWorkspaceTabIds(
+  state: WorkspaceSessionState,
+  idMap: ReadonlyMap<string, string>,
+): WorkspaceSessionState {
+  if (!idMap.size) return state;
+  const remap = (id: string) => idMap.get(id) ?? id;
+  const groups = workspaceTabGroups(state).map((group) => {
+    const seen = new Set<string>();
+    const tabs: WorkspaceTabRef[] = [];
+    for (const tab of group.tabs) {
+      const fileId = remap(tab.fileId);
+      if (!seen.has(fileId)) {
+        seen.add(fileId);
+        tabs.push({ fileId });
+      }
+    }
+    const activeTabId = group.activeTabId ? remap(group.activeTabId) : null;
+    return {
+      ...group,
+      tabs,
+      activeTabId:
+        activeTabId && tabs.some((tab) => tab.fileId === activeTabId)
+          ? activeTabId
+          : (tabs[0]?.fileId ?? null),
+    };
+  });
+  const next = updateWorkspaceNavigation(state, { groups });
+  if (state.documentFolds) {
+    const remappedFolds: Record<string, Record<string, boolean>> = {};
+    for (const [key, value] of Object.entries(state.documentFolds)) {
+      remappedFolds[remap(key)] = value;
+    }
+    next.documentFolds = remappedFolds;
+  }
+  return next;
+}
+
 /** Every directory needed to reveal a workspace-relative file path. */
 export const workspaceFileDirectories = (filePath: string): string[] => {
   const parts = filePath.split('/');

@@ -1070,7 +1070,7 @@ function DocumentFrameEditor({
           {...embeddedEditorFocus}
           foldingKey={JSON.stringify([options.instance, targetId])}
           value={file.text}
-          comments={file.comments}
+          comments={file.format === 'verd-document' ? file.comments : undefined}
           onCommentSelection={
             options.onCommentSelection
               ? (anchor) => options.onCommentSelection?.(targetId, anchor)

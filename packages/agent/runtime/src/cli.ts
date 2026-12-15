@@ -399,16 +399,17 @@ export async function runCli(
           if (!isWorkspaceFile(e.file))
             return { path: e.path, version: e.version, invalid: true };
           const file = e.file;
+          const comments =
+            file.format !== 'verd-markdown' ? file.comments : undefined;
           const metadata = {
             path: e.path,
             version: e.version,
             fileId: workspaceFileId(file),
             format: file.format,
-            title:
-              file.format === 'verd-document' ? file.title : file.frame.name,
-            ...(file.comments?.length
+            title: file.format === 'verd-frame' ? file.frame.name : file.title,
+            ...(comments?.length
               ? {
-                  openCommentCount: file.comments.filter(
+                  openCommentCount: comments.filter(
                     (thread) => thread.status === 'open',
                   ).length,
                 }
@@ -418,10 +419,10 @@ export async function runCli(
             ? {
                 ...metadata,
                 file,
-                ...(file.comments?.length
+                ...(comments?.length && file.format !== 'verd-markdown'
                   ? { comments: inspectComments(file) }
                   : {}),
-                ...(file.format === 'verd-document'
+                ...(file.format !== 'verd-frame'
                   ? {
                       blocks: file.text.content.content?.map((b, index) => ({
                         index,

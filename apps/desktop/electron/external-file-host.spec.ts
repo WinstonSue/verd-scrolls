@@ -205,13 +205,11 @@ describe('external file persistence', () => {
     expect(await fs.readdir(external.directory)).toContain('EXAMPLE.verd.json');
   });
 
-  it('retains relative image and link addresses after a visual edit and reports conversion warnings', async () => {
+  it('retains frontmatter, relative image and link addresses after a visual edit and reports conversion warnings', async () => {
     const original =
-      '---\ntitle: Note\n---\n\n[邻页](../other.markdown)\n\n![pic](images/pic.png)\n';
+      '---\ntitle: Note\n---\n\n[邻页](../other.markdown)\n\n![pic](images/pic.png)\n\n<div>raw</div>\n';
     const external = await fixture('note.md', original);
-    expect(external.warnings()).toContain(
-      '文件开头的 Markdown 分隔块会作为正文解析，保存时可能改变写法',
-    );
+    expect(external.warnings().some((w) => w.includes('HTML'))).toBe(true);
     expect(await fs.readFile(external.source, 'utf8')).toBe(original);
     const session = await openWorkspaceSession(
       external.host,
@@ -233,6 +231,7 @@ describe('external file persistence', () => {
       ).toBe(true);
       expect(await session.flush()).toBe(true);
       const saved = await fs.readFile(external.source, 'utf8');
+      expect(saved.startsWith('---\ntitle: Note\n---\n')).toBe(true);
       expect(saved).toContain('(../other.markdown)');
       expect(saved).toContain('(images/pic.png)');
       expect(saved).toContain('After');

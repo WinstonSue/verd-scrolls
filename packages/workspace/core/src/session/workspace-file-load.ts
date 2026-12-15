@@ -2,6 +2,8 @@ import { isWorkspaceContentPath } from '../workspace-skills';
 import type { CellId, CellRegistry } from '@sue/board-core';
 import {
   documentFileDiagnostic,
+  markdownFileId,
+  parseWorkspaceMarkdownFile,
   workspaceFileId,
   type WorkspaceFile,
 } from '../documents/document-files';
@@ -18,7 +20,9 @@ import {
 } from '../frames/frame-files';
 import {
   isDocumentPath,
+  isMarkdownPath,
   isProjectInternalPath,
+  WORKSPACE_MARKDOWN_MAX_BYTES,
   type FileVersion,
   type WorkspaceHandle,
   type WorkspaceHost,
@@ -62,7 +66,8 @@ export async function readWorkspaceFiles(
       path,
       fileId,
       version,
-      kind: isDocumentPath(path) ? 'document' : 'canvas',
+      kind:
+        isDocumentPath(path) || isMarkdownPath(path) ? 'document' : 'canvas',
       diagnostics: [
         ...(prior?.diagnostics ?? []),
         ...issues.map((issue) => ({
@@ -158,6 +163,111 @@ export async function readWorkspaceFiles(
         register(entry.path, raw.version, value);
       } catch (error) {
         fail(entry.path, entry.version, [{ message: String(error) }]);
+      }
+    }
+  }
+  const registerMarkdown = (
+    path: string,
+    version: FileVersion,
+    content: string | null,
+    diagnostic?: string,
+  ) => {
+    if (
+      isProjectInternalPath(path) ||
+      !isWorkspaceContentPath(path, snapshot.entries)
+    )
+      return;
+    const id = markdownFileId(path);
+    if (diagnostic || content === null) {
+      fail(
+        path,
+        version,
+        [{ message: diagnostic ?? 'Failed to read Markdown file' }],
+        id,
+      );
+      return;
+    }
+    const cached = previous.get(id);
+    if (
+      cached &&
+      cached.path === path &&
+      cached.version === version &&
+      cached.file.format === 'verd-markdown'
+    ) {
+      candidates.push({
+        file: cached.file,
+        path,
+        version,
+        dirty: false,
+      });
+      return;
+    }
+    try {
+      const file = parseWorkspaceMarkdownFile(path, content);
+      candidates.push({
+        file,
+        path,
+        version,
+        dirty: false,
+      });
+    } catch (error) {
+      fail(
+        path,
+        version,
+        [{ message: error instanceof Error ? error.message : String(error) }],
+        id,
+      );
+    }
+  };
+  if (snapshot.markdowns !== undefined) {
+    snapshot.markdowns.forEach((payload) =>
+      registerMarkdown(
+        payload.path,
+        payload.version,
+        payload.content,
+        payload.diagnostic,
+      ),
+    );
+  } else {
+    const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    for (const entry of snapshot.entries) {
+      if (
+        entry.kind !== 'file' ||
+        !isMarkdownPath(entry.path) ||
+        !isWorkspaceContentPath(entry.path, snapshot.entries)
+      )
+        continue;
+      if (
+        entry.size !== undefined &&
+        entry.size > WORKSPACE_MARKDOWN_MAX_BYTES
+      ) {
+        fail(
+          entry.path,
+          entry.version,
+          [{ message: 'Markdown file exceeds 2 MiB size limit' }],
+          markdownFileId(entry.path),
+        );
+        continue;
+      }
+      try {
+        const raw = await host.readFile(handle, entry.path);
+        if (raw.content.byteLength > WORKSPACE_MARKDOWN_MAX_BYTES) {
+          fail(
+            entry.path,
+            raw.version,
+            [{ message: 'Markdown file exceeds 2 MiB size limit' }],
+            markdownFileId(entry.path),
+          );
+          continue;
+        }
+        registerMarkdown(entry.path, raw.version, utf8.decode(raw.content));
+      } catch (error) {
+        fail(
+          entry.path,
+          entry.version,
+          [{ message: String(error) }],
+          markdownFileId(entry.path),
+        );
       }
     }
   }
@@ -263,7 +373,7 @@ export async function readWorkspaceFiles(
   snapshot.diagnostics.forEach((issue) => {
     if (
       issue.path &&
-      /\.verd(?:(?:-doc)?\.json)?$/.test(issue.path) &&
+      /\.(?:verd(?:\.json)?|verd-doc\.json|md|markdown)$/i.test(issue.path) &&
       !failedFiles.has(issue.path)
     )
       fail(

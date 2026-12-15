@@ -16,7 +16,8 @@ self.onmessage = async ({ data }) => {
         path: string;
       }[]) {
         const id =
-          item.file.format === 'verd-document'
+          item.file.format === 'verd-document' ||
+          item.file.format === 'verd-markdown'
             ? item.file.id
             : item.file.frame.id;
 

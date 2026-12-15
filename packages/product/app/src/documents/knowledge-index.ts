@@ -2,12 +2,18 @@ import type { WorkspaceEntryMeta } from '@sue/verd-board-workspace';
 import {
   createWorkspaceLink,
   parseWorkspaceLink,
+  resolveRelativeWorkspaceLink,
   type BoardTextNode,
   type WorkspaceTarget,
 } from '@sue/board-common';
 import { createDocumentHeadingSlugger } from '@sue/board-react-text';
 import { isEdgeCell, isNodeCell, nodeContentName } from '@sue/board-core';
-import { workspaceFileId, type WorkspaceFile } from '@sue/verd-board-workspace';
+import {
+  isTextDocumentFile,
+  markdownPathFromFileId,
+  workspaceFileId,
+  type WorkspaceFile,
+} from '@sue/verd-board-workspace';
 import {
   buildReferenceLocations,
   type ReferenceLocation,
@@ -20,6 +26,10 @@ export interface KnowledgeTarget {
   target: WorkspaceTarget;
   kind: 'folder' | 'document' | 'canvas' | 'heading' | 'block' | 'cell';
   legacyHref?: string;
+  /** Workspace-relative file path when known (for generating relative Markdown links). */
+  path?: string;
+  /** Document format when `kind === 'document'`. */
+  format?: 'verd-document' | 'verd-markdown';
 }
 export interface KnowledgeRelation {
   sourceFileId: string;
@@ -33,27 +43,57 @@ export interface KnowledgeRelation {
 }
 const textOf = (node: BoardTextNode): string =>
   node.text ?? node.content?.map(textOf).join('') ?? '';
+interface RawRelativeLink {
+  href: string;
+  source: WorkspaceTarget;
+  context: string;
+  sourceText: string;
+  sourceFrom?: number;
+}
 /** Derived knowledge edges deliberately never participate in export/save dependencies. */
 export function createKnowledgeIndexer() {
   const cache = new WeakMap<
     WorkspaceFile,
-    { targets: KnowledgeTarget[]; relations: KnowledgeRelation[] }
+    {
+      targets: KnowledgeTarget[];
+      relations: KnowledgeRelation[];
+      relativeLinks: RawRelativeLink[];
+    }
   >();
   return (
     files: readonly WorkspaceFile[],
     entries: readonly WorkspaceEntryMeta[] = [],
+    pathByFileId?: ReadonlyMap<string, string>,
   ) => {
+    const fileIdByPath = new Map<string, string>();
+    const resolvedPaths = new Map<string, string>();
+    if (pathByFileId) {
+      for (const [id, path] of pathByFileId) {
+        resolvedPaths.set(id, path);
+        fileIdByPath.set(path, id);
+      }
+    }
+    for (const file of files) {
+      const id = workspaceFileId(file);
+      if (!resolvedPaths.has(id)) {
+        const mdPath = markdownPathFromFileId(id);
+        if (mdPath) {
+          resolvedPaths.set(id, mdPath);
+          fileIdByPath.set(mdPath, id);
+        }
+      }
+    }
     const targets: KnowledgeTarget[] = [],
       relations: KnowledgeRelation[] = [];
     for (const file of files) {
       let record = cache.get(file);
+      const id = workspaceFileId(file);
+      const filePath = resolvedPaths.get(id);
       if (!record) {
-        record = { targets: [], relations: [] };
-        const id = workspaceFileId(file);
-        const title =
-          file.format === 'verd-document'
-            ? file.title
-            : (file.frame.name ?? id);
+        record = { targets: [], relations: [], relativeLinks: [] };
+        const title = isTextDocumentFile(file)
+          ? file.title
+          : (file.frame.name ?? id);
         const add = (
           target: WorkspaceTarget,
           name: string,
@@ -68,6 +108,7 @@ export function createKnowledgeIndexer() {
               title: name || title,
               detail: title,
               kind,
+              ...(isTextDocumentFile(file) ? { format: file.format } : {}),
               ...(target.kind === 'heading' && legacySlug
                 ? {
                     legacyHref: createWorkspaceLink({
@@ -84,9 +125,10 @@ export function createKnowledgeIndexer() {
         add(
           { kind: 'file', fileId: id },
           title,
-          file.format === 'verd-document' ? 'document' : 'canvas',
+          isTextDocumentFile(file) ? 'document' : 'canvas',
         );
         const slug = createDocumentHeadingSlugger();
+        const isMarkdown = file.format === 'verd-markdown';
         const visitText = (
           node: BoardTextNode,
           source: WorkspaceTarget,
@@ -95,6 +137,7 @@ export function createKnowledgeIndexer() {
         ) => {
           const blockId = node.attrs?.['blockId'];
           if (
+            !isMarkdown &&
             typeof blockId === 'string' &&
             node.type !== 'heading' &&
             source.kind !== 'cell'
@@ -114,22 +157,27 @@ export function createKnowledgeIndexer() {
             source = {
               kind: 'heading',
               fileId: id,
-              slug: typeof blockId === 'string' ? 'block:' + blockId : legacy,
+              slug:
+                !isMarkdown && typeof blockId === 'string'
+                  ? 'block:' + blockId
+                  : legacy,
             };
             add(
               source,
               textOf(node),
               'heading',
-              typeof blockId === 'string' ? legacy : undefined,
+              !isMarkdown && typeof blockId === 'string' ? legacy : undefined,
             );
           }
-          if (['paragraph', 'heading', 'listItem'].includes(node.type))
+          if (
+            ['paragraph', 'heading', 'listItem', 'taskItem'].includes(node.type)
+          )
             context = textOf(node).slice(0, 240);
           for (const mark of node.marks ?? []) {
             const href = mark.type === 'link' && mark.attrs?.['href'];
-            const target =
-              typeof href === 'string' ? parseWorkspaceLink(href, id) : null;
-            if (target)
+            if (typeof href !== 'string') continue;
+            const target = parseWorkspaceLink(href, id);
+            if (target) {
               record!.relations.push({
                 sourceFileId: id,
                 source,
@@ -139,6 +187,15 @@ export function createKnowledgeIndexer() {
                 sourceText: textOf(node),
                 sourceFrom: source.kind === 'cell' ? undefined : position,
               });
+            } else {
+              record!.relativeLinks.push({
+                href,
+                source,
+                context: context || textOf(node),
+                sourceText: textOf(node),
+                sourceFrom: source.kind === 'cell' ? undefined : position,
+              });
+            }
           }
           const size = (child: BoardTextNode): number =>
             child.type === 'text'
@@ -152,7 +209,7 @@ export function createKnowledgeIndexer() {
             offset += size(child);
           });
         };
-        if (file.format === 'verd-document')
+        if (isTextDocumentFile(file))
           visitText(file.text.content, { kind: 'file', fileId: id }, '');
         else {
           const scan = (value: unknown, source: WorkspaceTarget) => {
@@ -214,8 +271,30 @@ export function createKnowledgeIndexer() {
           }
         cache.set(file, record);
       }
-      targets.push(...record.targets);
+      for (const item of record.targets) {
+        targets.push(filePath ? { ...item, path: filePath } : item);
+      }
       relations.push(...record.relations);
+      if (filePath && record.relativeLinks.length) {
+        for (const rawLink of record.relativeLinks) {
+          const rel = resolveRelativeWorkspaceLink(rawLink.href, filePath);
+          if (!rel) continue;
+          const targetFileId = fileIdByPath.get(rel.path);
+          if (!targetFileId) continue;
+          const target: WorkspaceTarget = rel.slug
+            ? { kind: 'heading', fileId: targetFileId, slug: rel.slug }
+            : { kind: 'file', fileId: targetFileId };
+          relations.push({
+            sourceFileId: id,
+            source: rawLink.source,
+            target,
+            kind: 'text',
+            context: rawLink.context,
+            sourceText: rawLink.sourceText,
+            sourceFrom: rawLink.sourceFrom,
+          });
+        }
+      }
     }
     const folders = new Map<string, WorkspaceEntryMeta | null>();
     for (const entry of entries) {

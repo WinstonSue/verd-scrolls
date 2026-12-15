@@ -3,7 +3,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { createReadStream, createWriteStream } from 'node:fs';
+import {
+  createReadStream,
+  createWriteStream,
+  readFileSync,
+  statSync,
+} from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { finished } from 'node:stream/promises';
 import { createTestPlan, parseGateOptions } from './test-plan.mjs';
@@ -193,14 +198,42 @@ export async function verifyPackageRecord(record, directory, manifest) {
   }
 }
 
+function linkedWorktreePrimaryRoot(root) {
+  try {
+    const dotGit = path.join(root, '.git');
+    if (!statSync(dotGit).isFile()) return null;
+    const match = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, 'utf8'));
+    if (!match) return null;
+    const gitDir = path.resolve(root, match[1].trim());
+    const common = readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim();
+    if (!common) return null;
+    const commonGitDir = path.resolve(gitDir, common);
+    return path.basename(commonGitDir) === '.git'
+      ? path.dirname(commonGitDir)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Stable task definitions; credentials and connection settings remain user-owned. */
 export function deriveConfiguration(configuration, root, env = process.env) {
   const config = structuredClone(configuration);
-  const match = Object.entries(config.projects).find(
-    ([, project]) =>
-      path.resolve(project.root.replace(/^~(?=\/)/, os.homedir())) ===
-      path.resolve(root),
+  const resolvedRoot = path.resolve(root);
+  const resolveConfigured = (project) =>
+    path.resolve(project.root.replace(/^~(?=\/)/, os.homedir()));
+  let match = Object.entries(config.projects).find(
+    ([, project]) => resolveConfigured(project) === resolvedRoot,
   );
+  if (!match) {
+    const primaryRoot = linkedWorktreePrimaryRoot(resolvedRoot);
+    if (primaryRoot) {
+      match = Object.entries(config.projects).find(
+        ([, project]) => resolveConfigured(project) === primaryRoot,
+      );
+      if (match) match[1].root = resolvedRoot;
+    }
+  }
   if (!match)
     throw new Error(
       'Project is not registered in the remote-test configuration',

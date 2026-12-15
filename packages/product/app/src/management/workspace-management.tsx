@@ -7,7 +7,10 @@ import {
   FileTreeMenu,
   type FileTreeMenuItem,
 } from '@sue/verd-board-ui';
-import { isWorkspaceContentPath } from '@sue/verd-board-workspace';
+import {
+  isTextDocumentFile,
+  isWorkspaceContentPath,
+} from '@sue/verd-board-workspace';
 import { ManagementContext } from './workspace-management-slots';
 import {
   WorkspaceSearchDialog,
@@ -477,7 +480,7 @@ export function WorkspaceManagement(p: Props) {
         detail.path
           .split('/')
           .pop()!
-          .replace(/\.verd(?:(?:-doc)?\.json)?$/, ''),
+          .replace(/\.(?:verd-doc\.json|verd\.json|verd|markdown|md)$/i, ''),
       );
       setDialog(detail.kind);
     };
@@ -576,15 +579,17 @@ export function WorkspaceManagement(p: Props) {
   const matchesProperties = (id: string) => {
     const item = fileById.get(id);
     if (!item) return false;
+    const props =
+      item.file.format !== 'verd-markdown' ? item.file.properties : undefined;
     return (
       (type === 'all' ||
         (type === 'document'
-          ? item.file.format === 'verd-document'
+          ? isTextDocumentFile(item.file)
           : item.file.format === 'verd-frame' &&
             diagramKindOf(item.file) === type)) &&
       (!favoriteOnly || org.favorites.includes(item.id)) &&
-      (!tagFilter || item.file.properties?.tags?.includes(tagFilter)) &&
-      (!statusFilter || item.file.properties?.status === statusFilter) &&
+      (!tagFilter || props?.tags?.includes(tagFilter)) &&
+      (!statusFilter || props?.status === statusFilter) &&
       (!directoryFilter || item.path.startsWith(directoryFilter + '/'))
     );
   };
@@ -608,19 +613,22 @@ export function WorkspaceManagement(p: Props) {
       ) &&
       typeof value.favorites === 'boolean',
   );
-  const rows = files.filter(
-    (f) =>
+  const rows = files.filter((f) => {
+    const props =
+      f.file.format !== 'verd-markdown' ? f.file.properties : undefined;
+    return (
       (type === 'all' ||
         (type === 'document'
-          ? f.file.format === 'verd-document'
+          ? isTextDocumentFile(f.file)
           : f.file.format === 'verd-frame' &&
             diagramKindOf(f.file) === type)) &&
       matchesProperties(f.id) &&
       (!favoriteOnly || org.favorites.includes(f.id)) &&
-      `${f.title} ${f.path} ${(f.file.properties?.tags ?? []).join(' ')} ${f.file.properties?.status ?? ''} ${f.file.properties?.source ?? ''}`
+      `${f.title} ${f.path} ${(props?.tags ?? []).join(' ')} ${props?.status ?? ''} ${props?.source ?? ''}`
         .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+        .includes(query.toLowerCase())
+    );
+  });
   const ordinaryFiles = useMemo(
     () =>
       p.snapshot.entries.filter(
@@ -628,7 +636,10 @@ export function WorkspaceManagement(p: Props) {
           entry.kind === 'file' &&
           !entry.canvas &&
           !entry.document &&
-          !/\.verd(?:(?:-doc)?\.json)?$/.test(entry.path) &&
+          !entry.markdown &&
+          !/\.(?:verd(?:\.json)?|verd-doc\.json|md|markdown)$/i.test(
+            entry.path,
+          ) &&
           isWorkspaceContentPath(entry.path, p.snapshot.entries),
       ),
     [p.snapshot.entries],
@@ -694,7 +705,7 @@ export function WorkspaceManagement(p: Props) {
           onClick={() => open(file.id)}
           title={file.path}
         >
-          {file.file.format === 'verd-document' ? (
+          {isTextDocumentFile(file.file) ? (
             <FileText strokeWidth={1.75} size={16} aria-hidden />
           ) : (
             <PanelsTopLeft strokeWidth={1.75} size={16} aria-hidden />
@@ -740,7 +751,10 @@ export function WorkspaceManagement(p: Props) {
                   selected[0]
                     .split('/')
                     .pop()!
-                    .replace(/\.verd(?:(?:-doc)?\.json)?$/, ''),
+                    .replace(
+                      /\.(?:verd-doc\.json|verd\.json|verd|markdown|md)$/i,
+                      '',
+                    ),
                 );
                 setDialog('rename');
               }}
@@ -1392,7 +1406,7 @@ export function WorkspaceManagement(p: Props) {
                   else open(f.id);
                 }}
               >
-                {f.file.format === 'verd-document' ? (
+                {isTextDocumentFile(f.file) ? (
                   <FileText strokeWidth={1.75} size={16} aria-hidden />
                 ) : (
                   <PanelsTopLeft strokeWidth={1.75} size={16} aria-hidden />
@@ -1400,12 +1414,14 @@ export function WorkspaceManagement(p: Props) {
                 <span>
                   {f.title}
                   <small>
-                    {[
-                      f.file.properties?.status,
-                      ...(f.file.properties?.tags ?? []),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    {f.file.format === 'verd-markdown'
+                      ? 'Markdown'
+                      : [
+                          f.file.properties?.status,
+                          ...(f.file.properties?.tags ?? []),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                   </small>
                   <small>{f.path}</small>
                 </span>
@@ -1686,12 +1702,12 @@ export function WorkspaceManagement(p: Props) {
                     const f = files.find((f) => f.path === path);
                     if (f)
                       await run({
-                        type:
-                          f.file.format === 'verd-document'
-                            ? 'rename-document'
-                            : 'rename-canvas',
+                        type: isTextDocumentFile(f.file)
+                          ? 'rename-document'
+                          : 'rename-canvas',
                         fileId: f.id,
                         title: name,
+                        preserveSuffix: true,
                       });
                     else {
                       if (

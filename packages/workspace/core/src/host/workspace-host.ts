@@ -194,6 +194,8 @@ export interface WorkspaceEntryMeta {
   canvas: boolean;
   /** `*.verd-doc.json` payload files; absent means "detect by suffix". */
   document?: boolean;
+  /** `*.md` / `*.markdown` content files; absent means "detect by suffix". */
+  markdown?: boolean;
   version?: FileVersion;
   /** Listing-only invalidation for large ordinary files; writes must obtain a digest from readFile. */
   metadataRevision?: string;
@@ -223,6 +225,14 @@ export interface WorkspaceDocumentPayload {
   diagnostic?: string;
 }
 
+export interface WorkspaceMarkdownPayload {
+  path: string;
+  version: FileVersion;
+  /** Raw UTF-8 Markdown content, or null when bytes fail UTF-8 decode / exceed limit. */
+  content: string | null;
+  diagnostic?: string;
+}
+
 export interface WorkspaceTrashMeta {
   entryId: string;
   originalPath: string;
@@ -248,6 +258,11 @@ export interface WorkspaceHostSnapshot {
    * omit this; loaders then read matching entries through `readFile`.
    */
   documents?: WorkspaceDocumentPayload[];
+  /**
+   * Raw UTF-8 `*.md` / `*.markdown` payloads. Hosts that predate workspace
+   * Markdown may omit this; loaders then read matching entries through `readFile`.
+   */
+  markdowns?: WorkspaceMarkdownPayload[];
   /** Trashed subtrees restorable by entryId. */
   trash: WorkspaceTrashMeta[];
   diagnostics: { path?: string; message: string }[];
@@ -514,10 +529,14 @@ export const resourceStoragePath = (key: string) =>
 export const CANVAS_FILE_SUFFIX = '.verd';
 export const LEGACY_CANVAS_FILE_SUFFIX = '.verd.json';
 export const DOCUMENT_FILE_SUFFIX = '.verd-doc.json';
+export const MARKDOWN_FILE_SUFFIX = '.md';
+export const WORKSPACE_MARKDOWN_MAX_BYTES = 2 * 1024 * 1024;
 
 export const isCanvasPath = (path: string) => /\.verd(?:\.json)?$/i.test(path);
 export const isDocumentPath = (path: string) =>
   path.endsWith(DOCUMENT_FILE_SUFFIX);
+export const isMarkdownPath = (path: string) =>
+  /\.(?:md|markdown)$/i.test(path);
 
 const SEGMENT = /^[^/\\]+$/;
 const RESERVED = new Set([

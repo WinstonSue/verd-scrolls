@@ -212,6 +212,7 @@ export async function createExternalFileHost(
   let bom = '';
   let newline = '\n';
   let trailingNewline = true;
+  let frontmatter: string | undefined;
   let tail: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
   const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
@@ -266,13 +267,14 @@ export async function createExternalFileHost(
       const parsed = parseMarkdownToTextDocument(text.slice(bom.length), {
         id: state.documentId,
       });
+      frontmatter = parsed.frontmatter;
       const file = createDocumentFile(
         state.documentId,
         path.basename(source).replace(/\.(md|markdown)$/i, ''),
       );
       incoming = [{ ...file, text: parsed.document }];
       warnings = parsed.warnings.map((w) => w.message);
-      if (/^---\r?\n/.test(text.slice(bom.length)))
+      if (!frontmatter && /^---\r?\n/.test(text.slice(bom.length)))
         warnings.unshift(
           '文件开头的 Markdown 分隔块会作为正文解析，保存时可能改变写法',
         );
@@ -314,7 +316,9 @@ export async function createExternalFileHost(
     if (markdown) {
       if (values.length !== 1 || values[0].format !== 'verd-document')
         throw new Error('Markdown 只能保存独立文档');
-      const result = serializeTextDocumentToMarkdown(values[0].text);
+      const result = serializeTextDocumentToMarkdown(values[0].text, {
+        frontmatter,
+      });
       warnings = [
         ...new Set([...warnings, ...result.warnings.map((w) => w.message)]),
       ];

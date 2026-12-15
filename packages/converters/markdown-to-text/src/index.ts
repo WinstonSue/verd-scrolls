@@ -24,14 +24,88 @@ export interface MarkdownConversionWarning {
   message: string;
 }
 
+export interface MarkdownTextLayout {
+  bom: '' | '\ufeff';
+  newline: '\n' | '\r\n';
+  trailingNewline: boolean;
+}
+
 export interface MarkdownParseResult {
   document: BoardTextDocument;
   warnings: MarkdownConversionWarning[];
+  frontmatter?: string;
+}
+
+export interface MarkdownSerializeOptions {
+  frontmatter?: string;
 }
 
 export interface MarkdownSerializeResult {
   markdown: string;
   warnings: MarkdownConversionWarning[];
+}
+
+export function extractMarkdownTextLayout(raw: string): {
+  layout: MarkdownTextLayout;
+  content: string;
+} {
+  const bom = raw.startsWith('\ufeff') ? '\ufeff' : '';
+  const content = bom ? raw.slice(1) : raw;
+  return {
+    layout: {
+      bom,
+      newline: content.includes('\r\n') ? '\r\n' : '\n',
+      trailingNewline: /\r?\n$/.test(content),
+    },
+    content,
+  };
+}
+
+export function applyMarkdownTextLayout(
+  markdown: string,
+  layout: MarkdownTextLayout,
+): string {
+  const normalized = markdown.replace(/\r\n/g, '\n');
+  const trimmed = layout.trailingNewline
+    ? normalized.endsWith('\n')
+      ? normalized
+      : normalized + '\n'
+    : normalized.replace(/\n+$/, '');
+  const withNewlines =
+    layout.newline === '\r\n' ? trimmed.replace(/\n/g, '\r\n') : trimmed;
+  return layout.bom + withNewlines;
+}
+
+export function extractMarkdownFrontmatter(markdown: string): {
+  frontmatter?: string;
+  body: string;
+} {
+  const match =
+    /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/.exec(markdown);
+  if (!match) {
+    const empty = /^(---|\+\+\+)[ \t]*\r?\n\1[ \t]*(?:\r?\n|$)/.exec(markdown);
+    if (!empty) return { body: markdown };
+    return {
+      frontmatter: empty[0].replace(/\r\n/g, '\n'),
+      body: markdown.slice(empty[0].length),
+    };
+  }
+  const delimiter = match[1];
+  const inner = match[2];
+  const lines = inner
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+  const valid =
+    lines.length === 0 ||
+    (delimiter === '---'
+      ? lines.some((line) => /^[A-Za-z0-9_.-]+\s*:/.test(line))
+      : lines.some((line) => /^[A-Za-z0-9_.-]+\s*=/.test(line)));
+  if (!valid) return { body: markdown };
+  return {
+    frontmatter: match[0].replace(/\r\n/g, '\n'),
+    body: markdown.slice(match[0].length),
+  };
 }
 
 const generateId = () =>
@@ -272,18 +346,31 @@ function blockToNodes(
         },
       ];
     case 'list': {
+      const isTaskList =
+        !node.ordered &&
+        node.children.some(
+          (item: ListItem) =>
+            item.checked !== null && item.checked !== undefined,
+        );
+      if (isTaskList) {
+        const items = node.children.map((item: ListItem) => {
+          const content = item.children.flatMap((child) =>
+            blockToNodes(child, ctx),
+          );
+          if (!content.length || content[0]?.type !== 'paragraph')
+            content.unshift(paragraph());
+          return {
+            type: 'taskItem',
+            attrs: { checked: Boolean(item.checked) },
+            content,
+          } as BoardTextNode;
+        });
+        return [{ type: 'taskList', content: items }];
+      }
       const items = node.children.map((item: ListItem) => {
         const content = item.children.flatMap((child) =>
           blockToNodes(child, ctx),
         );
-        if (item.checked !== null && item.checked !== undefined) {
-          ctx.warn('Task lists are imported as plain checkbox text');
-          const marker = text(item.checked ? '[x] ' : '[ ] ');
-          const first = content[0];
-          if (first?.type === 'paragraph')
-            first.content = [marker, ...(first.content ?? [])];
-          else content.unshift(paragraph([marker]));
-        }
         return { type: 'listItem', content } as BoardTextNode;
       });
       return [
@@ -308,24 +395,36 @@ function blockToNodes(
       ];
     case 'thematicBreak':
       return [{ type: 'horizontalRule' }];
-    case 'table':
+    case 'table': {
+      const align = node.align ?? [];
       return [
         {
           type: 'table',
           content: node.children.map((row, rowIndex) => ({
             type: 'tableRow',
-            content: row.children.map((cell: TableCell) => ({
-              type: rowIndex === 0 ? 'tableHeader' : 'tableCell',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: inlineOf(cell.children, ctx),
-                },
-              ],
-            })),
+            content: row.children.map((cell: TableCell, colIndex: number) => {
+              const cellAlign = align[colIndex];
+              const paragraphAttrs =
+                cellAlign === 'left' ||
+                cellAlign === 'center' ||
+                cellAlign === 'right'
+                  ? { textAlign: cellAlign }
+                  : undefined;
+              return {
+                type: rowIndex === 0 ? 'tableHeader' : 'tableCell',
+                content: [
+                  {
+                    type: 'paragraph',
+                    ...(paragraphAttrs ? { attrs: paragraphAttrs } : {}),
+                    content: inlineOf(cell.children, ctx),
+                  },
+                ],
+              };
+            }),
           })),
         },
       ];
+    }
     case 'html':
       ctx.warn('HTML blocks are kept as plain text, not rendered');
       return [paragraph([text(node.value)])];
@@ -361,7 +460,9 @@ export function parseMarkdownToTextDocument(
   markdown: string,
   options: { id?: string } = {},
 ): MarkdownParseResult {
-  return convertMarkdown(parseMarkdown(markdown), options.id);
+  const { frontmatter, body } = extractMarkdownFrontmatter(markdown);
+  const result = convertMarkdown(parseMarkdown(body), options.id);
+  return frontmatter !== undefined ? { ...result, frontmatter } : result;
 }
 
 const markdownParser = unified()
@@ -612,6 +713,22 @@ function nodeToBlocks(
           ),
         },
       ];
+    case 'taskList':
+      return [
+        {
+          type: 'list',
+          ordered: false,
+          spread: false,
+          children: (node.content ?? []).map((item) => ({
+            type: 'listItem',
+            checked: Boolean(item.attrs?.['checked']),
+            spread: false,
+            children: (item.content ?? []).flatMap((child) =>
+              nodeToBlocks(child, ctx),
+            ),
+          })),
+        },
+      ];
     case 'bulletList':
     case 'orderedList':
       return [
@@ -760,7 +877,25 @@ function nodeToBlocks(
             children: [{ type: 'text' as const, value: '' }],
           })),
         });
-      return [{ type: 'table', children: emitted } as BlockContent];
+      const columnCount = rows[0]?.content?.length ?? 0;
+      const align = Array.from({ length: columnCount }, (_, colIndex) => {
+        const cell = rows[0]?.content?.[colIndex];
+        const firstParagraph = cell?.content?.[0];
+        const textAlign = firstParagraph?.attrs?.['textAlign'];
+        return textAlign === 'left' ||
+          textAlign === 'center' ||
+          textAlign === 'right'
+          ? textAlign
+          : null;
+      });
+      const hasAlign = align.some((item) => item !== null);
+      return [
+        {
+          type: 'table',
+          ...(hasAlign ? { align } : {}),
+          children: emitted,
+        } as BlockContent,
+      ];
     }
     default: {
       ctx.warn(`Unsupported block exported as plain text: ${node.type}`);
@@ -778,6 +913,7 @@ function nodeToBlocks(
  */
 export function serializeTextDocumentToMarkdown(
   document: BoardTextDocument,
+  options: MarkdownSerializeOptions = {},
 ): MarkdownSerializeResult {
   const warnings: MarkdownConversionWarning[] = [];
   const ctx: SerializeContext = {
@@ -790,10 +926,75 @@ export function serializeTextDocumentToMarkdown(
       nodeToBlocks(child, ctx),
     ),
   };
-  const markdown = unified()
+  const body = unified()
     .use(remarkGfm)
     .use(remarkMath)
     .use(remarkStringify)
     .stringify(root);
+  const frontmatter = options.frontmatter;
+  const markdown = frontmatter
+    ? body.trim()
+      ? `${frontmatter.replace(/\n*$/, '\n\n')}${body}`
+      : frontmatter.replace(/\n*$/, '\n')
+    : body;
   return { markdown, warnings };
+}
+
+/**
+ * Rewrites link mark hrefs and image node srcs in a `BoardTextDocument`
+ * without mutating the original document.
+ */
+export function rewriteMarkdownDocumentLinks(
+  document: BoardTextDocument,
+  rewrite: (href: string, kind: 'link' | 'image') => string | null | undefined,
+): { document: BoardTextDocument; changed: boolean } {
+  let changed = false;
+  const visit = (node: BoardTextNode): BoardTextNode => {
+    let nextNode = node;
+    if (node.type === 'image' && typeof node.attrs?.['src'] === 'string') {
+      const updated = rewrite(node.attrs['src'], 'image');
+      if (typeof updated === 'string' && updated !== node.attrs['src']) {
+        changed = true;
+        nextNode = {
+          ...nextNode,
+          attrs: { ...nextNode.attrs, src: updated },
+        };
+      }
+    }
+    if (nextNode.marks?.length) {
+      let marksChanged = false;
+      const nextMarks = nextNode.marks.map((mark) => {
+        if (mark.type === 'link' && typeof mark.attrs?.['href'] === 'string') {
+          const updated = rewrite(mark.attrs['href'], 'link');
+          if (typeof updated === 'string' && updated !== mark.attrs['href']) {
+            marksChanged = true;
+            changed = true;
+            return { ...mark, attrs: { ...mark.attrs, href: updated } };
+          }
+        }
+        return mark;
+      });
+      if (marksChanged) nextNode = { ...nextNode, marks: nextMarks };
+    }
+    if (nextNode.content?.length) {
+      let childrenChanged = false;
+      const nextContent = nextNode.content.map((child) => {
+        const visited = visit(child);
+        if (visited !== child) childrenChanged = true;
+        return visited;
+      });
+      if (childrenChanged) nextNode = { ...nextNode, content: nextContent };
+    }
+    return nextNode;
+  };
+  const content = visit(document.content);
+  if (!changed) return { document, changed: false };
+  return {
+    changed: true,
+    document: {
+      ...document,
+      content,
+      plainText: deriveBoardTextPlainText(content),
+    },
+  };
 }

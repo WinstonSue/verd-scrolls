@@ -2,6 +2,7 @@ import type { BoardTextNode } from '@sue/board-common';
 import { createDocumentSchema } from '@sue/board-react-text/schema';
 import { aiOptimizeLabel } from '@sue/verd-board-ui';
 import {
+  isTextDocumentFile,
   isWorkspaceContentPath,
   type LocalOptimizationScope,
   type LocalOptimizationTarget,
@@ -45,8 +46,7 @@ export function prepareFileAgentTask(
   if (!entry || !isWorkspaceContentPath(entry.path, state.entries))
     throw new Error('TARGET_UNAVAILABLE');
   if (target.documentContent) {
-    if (entry.file.format !== 'verd-document')
-      throw new Error('TARGET_CHANGED');
+    if (!isTextDocumentFile(entry.file)) throw new Error('TARGET_CHANGED');
     const schema = createDocumentSchema();
     let matches = false;
     try {
@@ -73,6 +73,7 @@ export function prepareFileAgentTask(
   if (
     target.commentIds?.some(
       (id) =>
+        entry.file.format === 'verd-markdown' ||
         !entry.file.comments?.some(
           (thread) => thread.id === id && thread.status === 'open',
         ),
@@ -87,11 +88,12 @@ export function prepareFileAgentTask(
         text: target.text,
         cellIds: target.cellIds,
         commentIds: target.commentIds,
-        comments: target.commentIds
-          ? entry.file.comments?.filter((thread) =>
-              target.commentIds!.includes(thread.id),
-            )
-          : undefined,
+        comments:
+          target.commentIds && entry.file.format !== 'verd-markdown'
+            ? entry.file.comments?.filter((thread) =>
+                target.commentIds!.includes(thread.id),
+              )
+            : undefined,
         version: entry.version,
       },
     },

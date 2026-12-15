@@ -3,10 +3,15 @@ import {
   DocumentResourcesContext,
   type DocumentAttachment,
 } from '@sue/board-react-text';
-import { parseAssetLink } from '@sue/board-common';
+import {
+  createRelativeWorkspaceLink,
+  parseAssetLink,
+  resolveRelativeWorkspaceLink,
+} from '@sue/board-common';
 import { storeAttachment } from '@sue/verd-board-workspace';
 import { AttachmentCard, ResourceReader, WebResource } from './resource-reader';
 import {
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -15,6 +20,151 @@ import {
 } from 'react';
 import { DocumentAssetContext } from '@sue/board-react-text';
 import type { WorkspaceSession } from '@sue/verd-board-workspace';
+
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+};
+
+const IMAGE_EXT_BY_MIME: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+  'image/avif': 'avif',
+  'image/bmp': 'bmp',
+  'image/x-icon': 'ico',
+};
+
+async function shortDigestHex(bytes: Uint8Array): Promise<string> {
+  if (globalThis.crypto?.subtle?.digest) {
+    const hash = await globalThis.crypto.subtle.digest(
+      'SHA-256',
+      bytes as BufferSource,
+    );
+    return [...new Uint8Array(hash)]
+      .slice(0, 4)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  let h = 2166136261;
+  for (const byte of bytes) h = Math.imul(h ^ byte, 16777619);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Stores a pasted/inserted image for a workspace `.md` file into workspace root
+ * `assets/<stem>-<hash8>.<ext>` and returns a clean relative Markdown path
+ * (e.g. `./assets/diagram-1a2b3c4d.png` or `../assets/diagram-1a2b3c4d.png`).
+ */
+export async function storeWorkspaceMarkdownImage(
+  session: WorkspaceSession,
+  sourcePath: string,
+  file: File,
+): Promise<string> {
+  if (file.size > 10 * 1024 * 1024) throw new Error('图片超过 10 MiB 大小限制');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const rawName = file.name || 'image';
+  const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
+  const extFromName = extMatch?.[1]?.toLowerCase();
+  const ext =
+    (extFromName && IMAGE_MIME_BY_EXT[extFromName] ? extFromName : undefined) ??
+    IMAGE_EXT_BY_MIME[file.type.toLowerCase()] ??
+    'png';
+  const stemRaw = rawName.replace(/\.[^.]+$/, '');
+  const stem =
+    stemRaw
+      .trim()
+      .replace(/[/\\:*?"<>|#%]+/g, '-')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'image';
+  const digest = await shortDigestHex(bytes);
+  const targetPath = `assets/${stem}-${digest}.${ext}`;
+  const receipt = await session.writeWorkspaceFiles([
+    { path: targetPath, content: bytes, expectedVersion: null },
+  ]);
+  if (receipt.outcome !== 'applied' && receipt.reason !== 'target-exists') {
+    throw new Error(`保存图片失败: ${receipt.reason ?? 'unknown'}`);
+  }
+  return createRelativeWorkspaceLink(sourcePath, targetPath);
+}
+
+/**
+ * Per-document asset scope that resolves relative Markdown image paths
+ * (e.g. `./assets/foo.png`, `../assets/bar.png`) against `sourcePath` via
+ * `session.readRawFile`, while delegating `verd-asset:` & external URLs to
+ * the parent `WorkspaceAssetScope`.
+ */
+export function DocumentRelativeAssetScope({
+  session,
+  sourcePath,
+  children,
+}: {
+  session: WorkspaceSession;
+  sourcePath: string;
+  children: ReactNode;
+}) {
+  const parentResolve = useContext(DocumentAssetContext);
+  const cache = useMemo(
+    () => ({ session, sourcePath, urls: new Map<string, Promise<string>>() }),
+    [session, sourcePath],
+  ).urls;
+  useEffect(
+    () => () => {
+      for (const promise of cache.values())
+        void promise.then(
+          (url) => URL.revokeObjectURL(url),
+          () => {},
+        );
+      cache.clear();
+    },
+    [cache],
+  );
+  const resolve = useCallback(
+    async (source: string): Promise<string> => {
+      if (
+        !source ||
+        source.startsWith('verd-asset:') ||
+        source.startsWith('data:') ||
+        source.startsWith('blob:') ||
+        /^https?:\/\//i.test(source)
+      ) {
+        return parentResolve ? parentResolve(source) : source;
+      }
+      const rel = resolveRelativeWorkspaceLink(source, sourcePath);
+      if (!rel) return parentResolve ? parentResolve(source) : source;
+      let pending = cache.get(rel.path);
+      if (!pending) {
+        pending = (async () => {
+          const raw = await session.readRawFile(rel.path);
+          const ext = rel.path.split('.').pop()?.toLowerCase() ?? '';
+          const mime = IMAGE_MIME_BY_EXT[ext] ?? 'application/octet-stream';
+          return URL.createObjectURL(
+            new Blob([raw.content as BlobPart], { type: mime }),
+          );
+        })();
+        cache.set(rel.path, pending);
+      }
+      return pending;
+    },
+    [cache, parentResolve, session, sourcePath],
+  );
+  return (
+    <DocumentAssetContext.Provider value={resolve}>
+      {children}
+    </DocumentAssetContext.Provider>
+  );
+}
 export function WorkspaceAssetScope({
   session,
   children,

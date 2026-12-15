@@ -11,6 +11,7 @@ import {
   createWorkspaceLink,
   parseExternalLink,
   parseWorkspaceLink,
+  resolveRelativeWorkspaceLink,
   type ActionResult,
 } from '@sue/board-common';
 import { Copy, Eye } from 'lucide-react';
@@ -37,7 +38,7 @@ type WorkspaceDraft = { href: string } | { folderPath: string };
 const choiceKey = (choice: WorkspaceLinkChoice) =>
   'href' in choice ? choice.href : `folder:${choice.folderPath}`;
 
-const looksInternal = (href: string) => /^(verd:\/\/|#)/i.test(href);
+const looksInternal = (href: string) => /^(verd:\/\/|#|\.\.?\/)/i.test(href);
 
 const targetKinds = {
   folder: ['文件夹', 'Folder'],
@@ -70,6 +71,12 @@ function resolveChoice(
         ? choice.folderPath === draft.folderPath
         : choiceKind(choice) === 'folder' && choice.detail === draft.folderPath,
     );
+  const exact = choices.find(
+    (choice) =>
+      'href' in choice &&
+      (choice.href === draft.href || choice.legacyHref === draft.href),
+  );
+  if (exact) return exact;
   const target = parseWorkspaceLink(draft.href, sourceFileId);
   if (!target) return;
   const canonical = createWorkspaceLink(target);
@@ -226,7 +233,11 @@ function LinkDialog({
   );
   const external = !!parseExternalLink(address);
   const internalAddress =
-    internal && parseWorkspaceLink(address, request.sourceFileId);
+    internal &&
+    (parseWorkspaceLink(address, request.sourceFileId) ||
+      (/^\.\.?\//.test(address)
+        ? resolveRelativeWorkspaceLink(address, 'a/b/c/d/e/f/g/h.md')
+        : null));
   const selectedHref =
     selected && 'href' in selected ? selected.href : undefined;
   const previewAddress =

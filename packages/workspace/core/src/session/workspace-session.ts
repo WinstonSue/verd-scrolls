@@ -10,7 +10,10 @@ import {
   folderIdentityWrite,
   isFolderIdentityPath,
 } from '../host/folder-identity';
-import { pruneWorkspaceTabs } from './workspace-navigation';
+import {
+  pruneWorkspaceTabs,
+  remapWorkspaceTabIds,
+} from './workspace-navigation';
 import {
   validateWorkspaceResources,
   workspaceAssetPath,
@@ -39,14 +42,27 @@ import {
 } from '@sue/board-core';
 import {
   documentPathFor,
+  duplicateMarkdownDocumentFile,
   isDocumentFileV1,
+  isMarkdownDocumentFile,
+  isTextDocumentFile,
   isWorkspaceFile,
+  markdownFileId,
+  markdownPathFor,
+  parseWorkspaceMarkdownFile,
   renameDocumentFile,
+  serializeWorkspaceFile,
   splitWorkspaceFileName,
   workspaceFileId,
   type DocumentFileV1,
   type WorkspaceFile,
+  type WorkspaceTextDocumentFile,
 } from '../documents/document-files';
+import {
+  prepareDocumentToMarkdown,
+  prepareMarkdownUpgrade,
+  rewriteWorkspaceLinksForMoves,
+} from '../documents/markdown-links';
 import {
   buildWorkspaceReferenceGraph,
   remapWorkspaceFiles,
@@ -74,8 +90,10 @@ import {
   LEGACY_RESOURCE_DIR,
   CANVAS_FILE_SUFFIX,
   DOCUMENT_FILE_SUFFIX,
+  MARKDOWN_FILE_SUFFIX,
   isCanvasPath,
   isDocumentPath,
+  isMarkdownPath,
   normalizeTrashEntryId,
   normalizeWorkspacePath,
   normalizeWorkspaceSessionState,
@@ -269,6 +287,19 @@ export type WorkspaceCommand =
       }[];
       label?: string;
       history?: HistoryMeta;
+    }
+  /** Atomically upgrades a workspace `.md` file to a native `.verd-doc.json`. */
+  | {
+      type: 'upgrade-markdown-to-document';
+      fileId: CellId;
+      label?: string;
+    }
+  /** Saves a native `.verd-doc.json` as a sibling workspace `.md` file. */
+  | {
+      type: 'convert-document-to-markdown';
+      fileId: CellId;
+      assetRewrites?: Record<string, string>;
+      label?: string;
     };
 
 export interface CommandResult {
@@ -347,8 +378,8 @@ export interface WorkspaceSessionSnapshot {
   failedFiles: ReadonlyMap<string, FailedWorkspaceFile>;
   /** Canvas files only — kept for existing consumers. */
   files: ReadonlyMap<CellId, WorkspaceFileEntry<FrameFileV2>>;
-  /** Standalone document files. */
-  documents: ReadonlyMap<CellId, WorkspaceFileEntry<DocumentFileV1>>;
+  /** Standalone document files (`.verd-doc.json` and workspace `.md`). */
+  documents: ReadonlyMap<CellId, WorkspaceFileEntry<WorkspaceTextDocumentFile>>;
   fileIdByPath: ReadonlyMap<string, CellId>;
   graph: FrameReferenceGraph;
   references: WorkspaceReferenceGraph;
@@ -392,6 +423,8 @@ export interface WorkspaceSession {
     writes: FileWriteOp[],
     liveFileIds?: readonly string[],
   ): Promise<CommitReceipt>;
+  /** Writes ordinary workspace files (e.g. root `assets/` images for `.md`) via host.commit. */
+  writeWorkspaceFiles(writes: FileWriteOp[]): Promise<CommitReceipt>;
   /** Standard workspace Skills, saved outside canvas/document undo history. */
   commitWorkspaceSkills(request: WorkspaceSkillCommit): Promise<CommitReceipt>;
   apply(command: WorkspaceCommand): Promise<CommandResult>;
@@ -419,7 +452,7 @@ export interface WorkspaceSession {
   exportFiles(frameId: CellId): FrameFileV2[];
   exportWorkspaceFiles(fileId: CellId): WorkspaceFile[];
   /** One document file for export; `null` when unknown or not a document. */
-  exportDocument(fileId: CellId): DocumentFileV1 | null;
+  exportDocument(fileId: CellId): WorkspaceTextDocumentFile | null;
   /**
    * Resolves `true` once everything enqueued at call time has committed.
    * `false` means uncommitted content, conflicts or write errors remain —
@@ -475,7 +508,9 @@ const workspacePathFor = (
 ): string =>
   file.format === 'verd-frame'
     ? canvasPathFor(file, dir, taken)
-    : documentPathFor(file, dir, taken);
+    : file.format === 'verd-markdown'
+      ? markdownPathFor(file.title, dir, taken)
+      : documentPathFor(file, dir, taken);
 
 interface PlanWrite {
   frameId: CellId;
@@ -720,7 +755,10 @@ export const createWorkspaceSession = (options: {
   const listeners = new Set<() => void>();
   let cachedSnapshot: WorkspaceSessionSnapshot | undefined;
   let canvasEntries = new Map<CellId, WorkspaceFileEntry<FrameFileV2>>();
-  let documentEntries = new Map<CellId, WorkspaceFileEntry<DocumentFileV1>>();
+  let documentEntries = new Map<
+    CellId,
+    WorkspaceFileEntry<WorkspaceTextDocumentFile>
+  >();
   const invalidateSnapshot = () => {
     cachedSnapshot = undefined;
   };
@@ -1247,7 +1285,7 @@ export const createWorkspaceSession = (options: {
           frameId: id,
           op: {
             path: cand.path,
-            content: JSON.stringify(cand.file, null, 2),
+            content: serializeWorkspaceFile(cand.file),
             expectedVersion: null,
           },
         });
@@ -1277,7 +1315,7 @@ export const createWorkspaceSession = (options: {
           frameId: id,
           op: {
             path: cand.path,
-            content: JSON.stringify(cand.file, null, 2),
+            content: serializeWorkspaceFile(cand.file),
             expectedVersion: prev.version ?? null,
           },
         });
@@ -1340,7 +1378,9 @@ export const createWorkspaceSession = (options: {
           (entry) =>
             entry.path === candidate.path &&
             (entry.kind === 'directory' ||
-              (!isCanvasPath(entry.path) && !isDocumentPath(entry.path))),
+              (!isCanvasPath(entry.path) &&
+                !isDocumentPath(entry.path) &&
+                !isMarkdownPath(entry.path))),
         )
       )
         return [
@@ -1363,8 +1403,17 @@ export const createWorkspaceSession = (options: {
     const diagnostics: FrameFileDiagnostic[] = [];
     const docIds = new Set<CellId>();
     fileList.forEach((file) => {
-      if (file.format !== 'verd-document') return;
-      if (!isDocumentFileV1(file)) {
+      if (file.format === 'verd-frame') return;
+      if (file.format === 'verd-markdown') {
+        if (!isMarkdownDocumentFile(file)) {
+          const id = (file as { id?: unknown }).id;
+          diagnostics.push({
+            frameId: typeof id === 'string' ? id : undefined,
+            message: 'Invalid markdown document file',
+          });
+          return;
+        }
+      } else if (!isDocumentFileV1(file)) {
         const id = (file as { id?: unknown }).id;
         diagnostics.push({
           frameId: typeof id === 'string' ? id : undefined,
@@ -1477,6 +1526,7 @@ export const createWorkspaceSession = (options: {
           kind: 'file',
           canvas: isCanvasPath(op.path),
           document: isDocumentPath(op.path) || undefined,
+          markdown: isMarkdownPath(op.path) || undefined,
         },
       ];
     });
@@ -1531,7 +1581,13 @@ export const createWorkspaceSession = (options: {
   /** The candidate file map for each command. */
   const candidateFor = (
     command: WorkspaceCommand,
-  ): { candidate: Map<CellId, FileSnapshot> } | CommandResult => {
+  ):
+    | {
+        candidate: Map<CellId, FileSnapshot>;
+        remapTabs?: Map<CellId, CellId>;
+        restoredFileId?: CellId;
+      }
+    | CommandResult => {
     const candidate = new Map<CellId, FileSnapshot>();
     files.forEach((entry, id) =>
       candidate.set(id, { file: entry.file, path: entry.path }),
@@ -1549,7 +1605,13 @@ export const createWorkspaceSession = (options: {
         if (previous && previous.file.format !== entry.file.format)
           return invalid('File kind cannot change', id);
         const file = clone(entry.file);
-        if (file.comments === undefined && previous?.file.comments)
+        if (
+          file.format !== 'verd-markdown' &&
+          file.comments === undefined &&
+          previous &&
+          previous.file.format !== 'verd-markdown' &&
+          previous.file.comments
+        )
           file.comments = clone(previous.file.comments);
         if (file.format === 'verd-document' && file.comments)
           file.comments = reconcileTextComments(
@@ -1631,11 +1693,22 @@ export const createWorkspaceSession = (options: {
         path = workspacePathFor(command.file, dir, taken);
       }
       const file = clone(command.file);
-      if (file.comments === undefined && existing?.file.comments)
+      if (
+        file.format !== 'verd-markdown' &&
+        file.comments === undefined &&
+        existing &&
+        existing.file.format !== 'verd-markdown' &&
+        existing.file.comments
+      )
         file.comments = clone(existing.file.comments);
       if (file.format === 'verd-document' && file.comments)
         file.comments = reconcileTextComments(file.text.content, file.comments);
-      candidate.set(fileId, { file, path });
+      if (file.format === 'verd-markdown') {
+        const expectedId = markdownFileId(path);
+        file.id = expectedId;
+        file.text = { ...file.text, id: expectedId };
+      }
+      candidate.set(workspaceFileId(file), { file, path });
       return { candidate };
     }
     if (command.type === 'move-file') {
@@ -1727,6 +1800,19 @@ export const createWorkspaceSession = (options: {
       if (!entry || !id) return invalid(`Unknown file: ${id ?? ''}`, id);
       const dir = command.dir ?? parentWorkspacePath(entry.path) ?? '';
       const taken = takenPaths();
+      if (entry.file.format === 'verd-markdown') {
+        const suffix =
+          splitWorkspaceFileName(entry.path).extension || MARKDOWN_FILE_SUFFIX;
+        const targetPath = markdownPathFor(
+          entry.file.title,
+          dir,
+          taken,
+          suffix,
+        );
+        const copied = duplicateMarkdownDocumentFile(entry.file, targetPath);
+        candidate.set(copied.id, { file: copied, path: targetPath });
+        return { candidate, restoredFileId: copied.id };
+      }
       const originals = [...files.values()].map((item) => item.file);
       const claimed = new Set(
         originals.flatMap((file) =>
@@ -1743,10 +1829,7 @@ export const createWorkspaceSession = (options: {
         registry,
       );
       clones.forEach((file) => {
-        const path =
-          file.format === 'verd-document'
-            ? documentPathFor(file, dir, taken)
-            : canvasPathFor(file, dir, taken);
+        const path = workspacePathFor(file, dir, taken);
         taken.add(path);
         candidate.set(workspaceFileId(file), { file, path });
       });
@@ -1806,10 +1889,7 @@ export const createWorkspaceSession = (options: {
       );
       const rootId = idMap.get(targetId)!;
       clones.forEach((file) => {
-        const path =
-          file.format === 'verd-document'
-            ? documentPathFor(file, dir, taken)
-            : canvasPathFor(file, dir, taken);
+        const path = workspacePathFor(file, dir, taken);
         taken.add(path);
         candidate.set(workspaceFileId(file), { file: clone(file), path });
       });
@@ -1878,14 +1958,63 @@ export const createWorkspaceSession = (options: {
       }
       const taken = takenPaths();
       imported.forEach((file) => {
-        const path =
-          file.format === 'verd-document'
-            ? documentPathFor(file, command.dir ?? '', taken)
-            : canvasPathFor(file, command.dir ?? '', taken);
+        const path = workspacePathFor(file, command.dir ?? '', taken);
         taken.add(path);
-        candidate.set(workspaceFileId(file), { file: clone(file), path });
+        const normalized =
+          file.format === 'verd-markdown'
+            ? duplicateMarkdownDocumentFile(file, path)
+            : clone(file);
+        candidate.set(workspaceFileId(normalized), { file: normalized, path });
       });
       return { candidate };
+    }
+    if (command.type === 'upgrade-markdown-to-document') {
+      const entry = files.get(command.fileId);
+      if (!entry || entry.file.format !== 'verd-markdown')
+        return invalid(
+          `Not a Markdown file: ${command.fileId}`,
+          command.fileId,
+        );
+      const dir = parentWorkspacePath(entry.path) ?? '';
+      const taken = takenPaths(command.fileId);
+      const newId = createId();
+      const newPath = documentPathFor({ title: entry.file.title }, dir, taken);
+      const { upgraded, updatedOthers } = prepareMarkdownUpgrade(
+        candidate,
+        command.fileId,
+        newId,
+        newPath,
+        registry,
+      );
+      candidate.delete(command.fileId);
+      candidate.set(newId, { file: upgraded, path: newPath });
+      updatedOthers.forEach((next, id) => {
+        candidate.set(id, next);
+      });
+      return {
+        candidate,
+        remapTabs: new Map([[command.fileId, newId]]),
+        restoredFileId: newId,
+      };
+    }
+    if (command.type === 'convert-document-to-markdown') {
+      const entry = files.get(command.fileId);
+      if (!entry || entry.file.format !== 'verd-document')
+        return invalid(
+          `Not a native document: ${command.fileId}`,
+          command.fileId,
+        );
+      const dir = parentWorkspacePath(entry.path) ?? '';
+      const taken = takenPaths();
+      const targetPath = markdownPathFor(entry.file.title, dir, taken);
+      const converted = prepareDocumentToMarkdown(
+        candidate,
+        entry.file,
+        targetPath,
+        command.assetRewrites,
+      );
+      candidate.set(converted.id, { file: converted, path: targetPath });
+      return { candidate, restoredFileId: converted.id };
     }
     if (command.type === 'edit-file' || command.type === 'edit-files') {
       const edits =
@@ -2018,6 +2147,59 @@ export const createWorkspaceSession = (options: {
           : command,
         recordHistory,
       );
+    if (command.type === 'rename-document') {
+      const entry = files.get(command.fileId);
+      if (entry?.file.format === 'verd-markdown') {
+        if (
+          command.expectedVersion !== undefined &&
+          (entry.version !== command.expectedVersion || entry.conflicted)
+        )
+          return invalid('TARGET_CHANGED', command.fileId);
+        const title = command.title.trim();
+        if (!title || /[/\\]/.test(title))
+          return invalid('Document title is empty', command.fileId);
+        const dir = parentWorkspacePath(entry.path) ?? '';
+        const suffix =
+          (command.preserveSuffix &&
+            splitWorkspaceFileName(entry.path).extension) ||
+          MARKDOWN_FILE_SUFFIX;
+        const nextPath = dir ? `${dir}/${title}${suffix}` : `${title}${suffix}`;
+        if (nextPath === entry.path) return { ok: true, diagnostics: [] };
+        if (takenPaths(command.fileId).has(nextPath))
+          return invalid(`Path is occupied: ${nextPath}`, command.fileId);
+        const moved = await organizeEntries(
+          {
+            type: 'organize-entries',
+            moves: [{ from: entry.path, to: nextPath }],
+            label: command.label ?? 'Rename document',
+          },
+          recordHistory,
+        );
+        return moved.ok
+          ? { ...moved, restored: { fileId: markdownFileId(nextPath) } }
+          : moved;
+      }
+    }
+    if (command.type === 'move-file') {
+      const id = fileRef(command);
+      const entry = id ? files.get(id) : undefined;
+      if (entry?.file.format === 'verd-markdown') {
+        if (entry.path === command.toPath) return { ok: true, diagnostics: [] };
+        if (takenPaths(id).has(command.toPath))
+          return invalid(`Path is occupied: ${command.toPath}`, id);
+        const moved = await organizeEntries(
+          {
+            type: 'organize-entries',
+            moves: [{ from: entry.path, to: command.toPath }],
+            label: command.label ?? 'Move document',
+          },
+          recordHistory,
+        );
+        return moved.ok
+          ? { ...moved, restored: { fileId: markdownFileId(command.toPath) } }
+          : moved;
+      }
+    }
     if (
       command.type === 'restore-file' ||
       command.type === 'trash-directory' ||
@@ -2048,8 +2230,16 @@ export const createWorkspaceSession = (options: {
     const plan = planDiff(planned.candidate, repairPaths);
     if (!plan.affected.size) return { ok: true, diagnostics: [] };
     for (const [id, item] of plan.candidate) {
-      const previous = files.get(id)?.file.properties;
-      if (previous && !item.file.properties)
+      const prevFile = files.get(id)?.file;
+      const previous =
+        prevFile && prevFile.format !== 'verd-markdown'
+          ? prevFile.properties
+          : undefined;
+      if (
+        previous &&
+        item.file.format !== 'verd-markdown' &&
+        !item.file.properties
+      )
         item.file = { ...item.file, properties: clone(previous) };
     }
     const structural = validateCandidate(plan, repairPaths);
@@ -2094,7 +2284,19 @@ export const createWorkspaceSession = (options: {
       return confirmAtomicContent();
     }
     install(plan, command.label, recordHistory, meta);
-    return { ok: true, diagnostics: [] };
+    if (planned.remapTabs?.size) {
+      session = remapWorkspaceTabIds(session, planned.remapTabs);
+      pending.session = clone(session);
+      schedule();
+      emit();
+    }
+    return {
+      ok: true,
+      diagnostics: [],
+      ...(planned.restoredFileId
+        ? { restored: { fileId: planned.restoredFileId } }
+        : {}),
+    };
   };
 
   /** Atomic changes use the original request for confirmation and retries. */
@@ -2523,12 +2725,29 @@ export const createWorkspaceSession = (options: {
             throw new Error('Cannot move a directory into itself');
           source(move.from);
         }
+        const { updated: linkUpdates, markdownIdMap } =
+          rewriteWorkspaceLinksForMoves(files, selectedMoves, registry);
+        const linkWrites: FileWriteOp[] = [];
+        for (const [updatedId, updatedEntry] of linkUpdates) {
+          const originalId =
+            [...markdownIdMap.entries()].find(
+              ([, nextId]) => nextId === updatedId,
+            )?.[0] ?? updatedId;
+          const prevEntry = files.get(originalId);
+          if (!prevEntry?.version) continue;
+          linkWrites.push({
+            path: updatedEntry.path,
+            content: serializeWorkspaceFile(updatedEntry.file),
+            expectedVersion: prevEntry.version,
+          });
+        }
         const request: CommitRequest = {
           transactionId: createId() + '-organize',
           moves: selectedMoves.map((m) => ({
             ...m,
             expectedVersion: source(m.from).version,
           })),
+          ...(linkWrites.length ? { writes: linkWrites } : {}),
           trash: trashPaths.map((path) => ({
             path,
             expectedVersion: source(path).version,
@@ -2661,6 +2880,19 @@ export const createWorkspaceSession = (options: {
         const move = operation.request.moves?.find((m) => within(path, m.from));
         return move ? move.to + path.slice(move.from.length) : path;
       });
+      const movedMarkdownIds = new Map<string, string>();
+      for (const [prevId, prevEntry] of previousFiles) {
+        if (prevEntry.file.format !== 'verd-markdown') continue;
+        const move = operation.request.moves?.find((m) =>
+          within(prevEntry.path, m.from),
+        );
+        if (move) {
+          const nextPath = move.to + prevEntry.path.slice(move.from.length);
+          movedMarkdownIds.set(prevId, markdownFileId(nextPath));
+        }
+      }
+      if (movedMarkdownIds.size)
+        session = remapWorkspaceTabIds(session, movedMarkdownIds);
       session = pruneWorkspaceTabs(session, (id) => files.has(id));
       pending.session = clone(session);
       storageRetry = null;
@@ -3338,7 +3570,9 @@ export const createWorkspaceSession = (options: {
               paths.has(path) ||
               (value.file.format === 'verd-document'
                 ? !isDocumentPath(path)
-                : !isCanvasPath(path))
+                : value.file.format === 'verd-markdown'
+                  ? !isMarkdownPath(path)
+                  : !isCanvasPath(path))
             )
               return null;
             result.set(id, { path, file: clone(value.file) });
@@ -3452,7 +3686,7 @@ export const createWorkspaceSession = (options: {
       let canvasesChanged = false;
       let documentsChanged = false;
       files.forEach((entry, id) => {
-        if (entry.file.format === 'verd-document') {
+        if (isTextDocumentFile(entry.file)) {
           documentCount += 1;
           documentsChanged ||= documentEntries.get(id) !== entry;
         } else {
@@ -3466,11 +3700,11 @@ export const createWorkspaceSession = (options: {
       if (documentsChanged) documentEntries = new Map();
       if (canvasesChanged || documentsChanged)
         files.forEach((entry, id) => {
-          if (entry.file.format === 'verd-document') {
+          if (isTextDocumentFile(entry.file)) {
             if (documentsChanged)
               documentEntries.set(
                 id,
-                entry as WorkspaceFileEntry<DocumentFileV1>,
+                entry as WorkspaceFileEntry<WorkspaceTextDocumentFile>,
               );
           } else if (canvasesChanged)
             canvasEntries.set(id, entry as WorkspaceFileEntry<FrameFileV2>);
@@ -3718,30 +3952,33 @@ export const createWorkspaceSession = (options: {
       if (receipt.outcome === 'applied') await syncFromHost();
       return receipt;
     },
+    async writeWorkspaceFiles(writes) {
+      if (
+        cannotEdit() ||
+        mutationsPaused ||
+        frozen ||
+        storageRetry ||
+        !(await flush())
+      )
+        throw new Error('Workspace is not ready to write files');
+      if (cannotEdit() || mutationsPaused || frozen || storageRetry)
+        throw new Error('Workspace became unavailable');
+      const receipt = await commitFiles({
+        transactionId: createId(),
+        writes: writes.map((write) => ({
+          ...write,
+          path: normalizeWorkspacePath(write.path),
+        })),
+      });
+      if (receipt.outcome === 'applied') await syncFromHost();
+      return receipt;
+    },
     async resolveConflict(fileId, action) {
       if (cannotEdit() || mutationsPaused || frozen || storageRetry)
         return invalid('Workspace is unavailable');
       const entry = files.get(fileId);
       if (!entry) return invalid(`Unknown file: ${fileId}`, fileId);
       if (action === 'save-copy') {
-        const closure = workspaceFileClosure(
-          [...files.values()].map((item) => item.file),
-          fileId,
-        );
-        const sourceIds = new Set(
-          closure.flatMap((file) =>
-            file.format === 'verd-document'
-              ? [file.id]
-              : [file.frame.id, ...Object.keys(file.cells)],
-          ),
-        );
-        const remapped = remapWorkspaceFiles(
-          closure,
-          (id) => sourceIds.has(id),
-          createId,
-          undefined,
-          registry,
-        ).files;
         const taken = new Set(entries.map((item) => item.path));
         const candidate = new Map(
           [...files].map(([id, item]) => [
@@ -3750,21 +3987,57 @@ export const createWorkspaceSession = (options: {
           ]),
         );
         const writes: FileWriteOp[] = [];
-        for (const file of remapped) {
-          const id = workspaceFileId(file);
-          if (candidate.has(id))
-            return invalid('Recovered copy identity is occupied');
-          const path =
-            file.format === 'verd-document'
-              ? documentPathFor(file, '', taken)
-              : canvasPathFor(file, '', taken);
-          taken.add(path);
-          candidate.set(id, { file, path });
+        if (entry.file.format === 'verd-markdown') {
+          const dir = parentWorkspacePath(entry.path) ?? '';
+          const suffix =
+            splitWorkspaceFileName(entry.path).extension ||
+            MARKDOWN_FILE_SUFFIX;
+          const copyPath = markdownPathFor(
+            entry.file.title,
+            dir,
+            taken,
+            suffix,
+          );
+          const copied = duplicateMarkdownDocumentFile(entry.file, copyPath);
+          taken.add(copyPath);
+          candidate.set(copied.id, { file: copied, path: copyPath });
           writes.push({
-            path,
-            content: JSON.stringify(file, null, 2),
+            path: copyPath,
+            content: serializeWorkspaceFile(copied),
             expectedVersion: null,
           });
+        } else {
+          const closure = workspaceFileClosure(
+            [...files.values()].map((item) => item.file),
+            fileId,
+          );
+          const sourceIds = new Set(
+            closure.flatMap((file) =>
+              file.format === 'verd-frame'
+                ? [file.frame.id, ...Object.keys(file.cells)]
+                : [file.id],
+            ),
+          );
+          const remapped = remapWorkspaceFiles(
+            closure,
+            (id) => sourceIds.has(id),
+            createId,
+            undefined,
+            registry,
+          ).files;
+          for (const file of remapped) {
+            const id = workspaceFileId(file);
+            if (candidate.has(id))
+              return invalid('Recovered copy identity is occupied');
+            const path = workspacePathFor(file, '', taken);
+            taken.add(path);
+            candidate.set(id, { file, path });
+            writes.push({
+              path,
+              content: serializeWorkspaceFile(file),
+              expectedVersion: null,
+            });
+          }
         }
         const issues = validateCandidate({ candidate });
         if (issues.length) return { ok: false, diagnostics: issues };
@@ -3790,7 +4063,7 @@ export const createWorkspaceSession = (options: {
           action,
           content:
             action === 'keep-local'
-              ? JSON.stringify(entry.file, null, 2)
+              ? serializeWorkspaceFile(entry.file)
               : undefined,
           transactionId,
         });
@@ -3844,16 +4117,23 @@ export const createWorkspaceSession = (options: {
           return { ok: true, diagnostics: [] };
         }
         const raw = await host.readFile(handle, entry.path);
-        const parsed: unknown = JSON.parse(
-          new TextDecoder().decode(raw.content),
-        );
-        const diskFile: WorkspaceFile = isDocumentPath(entry.path)
-          ? (() => {
-              if (!isDocumentFileV1(parsed))
-                throw new Error('Disk file is not a v1 document file');
-              return parsed;
-            })()
+        const diskFile: WorkspaceFile = isMarkdownPath(entry.path)
+          ? parseWorkspaceMarkdownFile(
+              entry.path,
+              new TextDecoder('utf-8', {
+                fatal: true,
+                ignoreBOM: true,
+              }).decode(raw.content),
+            )
           : (() => {
+              const parsed: unknown = JSON.parse(
+                new TextDecoder().decode(raw.content),
+              );
+              if (isDocumentPath(entry.path)) {
+                if (!isDocumentFileV1(parsed))
+                  throw new Error('Disk file is not a v1 document file');
+                return parsed;
+              }
               if (!isFrameFileV2(parsed))
                 throw new Error('Disk file is not a v2 frame file');
               return parsed;
@@ -3952,7 +4232,7 @@ export const createWorkspaceSession = (options: {
     },
     exportDocument(fileId) {
       const entry = files.get(fileId);
-      return entry?.file.format === 'verd-document' ? clone(entry.file) : null;
+      return entry && isTextDocumentFile(entry.file) ? clone(entry.file) : null;
     },
     async flush() {
       // Closing or switching a workspace must wait for explicit Git operations,
@@ -4069,6 +4349,7 @@ export const canvasParentDir = (path: string) =>
 export const canvasDisplayName = (path: string) =>
   baseName(path).replace(/\.verd(?:\.json)?$/, '');
 
-export const isDocumentEntry = (path: string) => isDocumentPath(path);
+export const isDocumentEntry = (path: string) =>
+  isDocumentPath(path) || isMarkdownPath(path);
 
 export { documentDisplayName } from '../documents/document-files';

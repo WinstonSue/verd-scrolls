@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/react';
 import { Plugin } from '@tiptap/pm/state';
 const types = [
   'listItem',
+  'taskItem',
   'details',
   'blockMath',
   'attachment',

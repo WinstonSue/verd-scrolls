@@ -897,9 +897,9 @@ function ExternalFileEditor({
                 const pageId = workspaceFileId(file);
                 const active = pageId === activeId;
                 const label = workspaceFileDisplayName(
-                  (file.format === 'verd-document'
-                    ? file.title
-                    : file.frame.name) || pageId,
+                  (file.format === 'verd-frame'
+                    ? file.frame.name
+                    : file.title) || pageId,
                 );
                 return (
                   <WorkspaceButton

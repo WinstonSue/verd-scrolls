@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { pdfAssets } from '../../scripts/pdf-assets';
 /// <reference types='vitest' />
 import { defineConfig } from 'vitest/config';
@@ -5,7 +6,18 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   root: __dirname,
-  resolve: { conditions: ['development', 'browser', 'module'] },
+  resolve: {
+    conditions: ['development', 'browser', 'module'],
+    // The Git worker shares the Markdown parser and has no DOM for entity decoding.
+    alias: [
+      {
+        find: /^decode-named-character-reference$/,
+        replacement: createRequire(import.meta.url).resolve(
+          'decode-named-character-reference',
+        ),
+      },
+    ],
+  },
   cacheDir: '../../node_modules/.vite/apps/web',
   test: {
     globals: true,

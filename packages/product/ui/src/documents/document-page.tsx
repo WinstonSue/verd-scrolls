@@ -126,6 +126,14 @@ export interface DocumentPageProps {
   history?: DocumentHistoryAdapter;
   restore?: { revision: number; selection?: DocumentSelection };
   onChange: import('@sue/board-react-text').DocumentEditorProps['onChange'];
+  /** True when editing a plain workspace `.md` file instead of `.verd-doc.json`. */
+  markdownMode?: boolean;
+  /** Non-fatal Markdown parse/serialize warnings shown in a collapsible banner. */
+  markdownWarnings?: readonly string[];
+  /** Upgrades the current `.md` file to a native `.verd-doc.json` document. */
+  onUpgradeToNative?(): void;
+  /** Saves the current `.verd-doc.json` document as a workspace `.md` copy. */
+  onConvertToMarkdown?(): void;
   /** Exports the document file in a supported format. */
   onExport?(format: 'json' | 'markdown'): void;
   /** Resolves a picked image file to an insertable src; null cancels. */
@@ -400,6 +408,10 @@ function DocumentPageContent({
   compact = false,
   linkActivation = 'modifier',
   onChange,
+  markdownMode,
+  markdownWarnings,
+  onUpgradeToNative,
+  onConvertToMarkdown,
   onExport,
   onInsertImage,
   captureInsertionScope,
@@ -1324,6 +1336,27 @@ function DocumentPageContent({
                       }}
                     />
                   )}
+                  {!commentSurface &&
+                    markdownMode &&
+                    onUpgradeToNative &&
+                    !readonly && (
+                      <IconButton
+                        icon={MessageSquare}
+                        aria-label={
+                          locale === 'zh'
+                            ? '升级为原生文档以开启注释评审'
+                            : 'Upgrade to native document to enable comments'
+                        }
+                        title={
+                          locale === 'zh'
+                            ? '当前为 Markdown (.md)，点击升级为原生文档 (.verd-doc.json) 以开启锚点注释与画布嵌入'
+                            : 'Markdown (.md) file — upgrade to native document (.verd-doc.json) for comments and canvas embeds'
+                        }
+                        data-testid="document-markdown-upgrade-comments"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={onUpgradeToNative}
+                      />
+                    )}
                   {onPresent && (
                     <ToolbarButton
                       title={locale === 'zh' ? '演示' : 'Present'}
@@ -1367,6 +1400,50 @@ function DocumentPageContent({
                           locale === 'zh' ? '快捷键' : 'Keyboard shortcuts',
                           close,
                         )}
+                        {!readonly && onUpgradeToNative && (
+                          <button
+                            type="button"
+                            data-testid="document-upgrade-to-native"
+                            data-group-start=""
+                            onClick={() => {
+                              close();
+                              onUpgradeToNative();
+                            }}
+                          >
+                            <FileText
+                              size={16}
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                            <span>
+                              {locale === 'zh'
+                                ? '升级为原生文档 (.verd-doc.json)'
+                                : 'Upgrade to native document (.verd-doc.json)'}
+                            </span>
+                          </button>
+                        )}
+                        {!readonly && onConvertToMarkdown && (
+                          <button
+                            type="button"
+                            data-testid="document-convert-to-markdown"
+                            data-group-start=""
+                            onClick={() => {
+                              close();
+                              onConvertToMarkdown();
+                            }}
+                          >
+                            <FileText
+                              size={16}
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                            <span>
+                              {locale === 'zh'
+                                ? '在工作区另存为 Markdown (.md)'
+                                : 'Save copy as Markdown (.md)'}
+                            </span>
+                          </button>
+                        )}
                         {onExport && (
                           <>
                             {menuItem('export-json', t.exportJson, close)}
@@ -1383,6 +1460,17 @@ function DocumentPageContent({
                 </div>
               </div>
             </header>
+            {markdownWarnings && markdownWarnings.length > 0 && (
+              <div
+                className="document-page__markdown-warnings"
+                data-testid="document-markdown-warnings"
+              >
+                <WorkspaceAlert
+                  type="warning"
+                  title={markdownWarnings.join('；')}
+                />
+              </div>
+            )}
             <div
               ref={contentRef}
               className="document-page__content"

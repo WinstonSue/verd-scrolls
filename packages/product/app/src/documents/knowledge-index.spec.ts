@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createFrameCell } from '@sue/board-core';
-import { createDocumentFile } from '@sue/verd-board-workspace';
+import {
+  createDocumentFile,
+  parseWorkspaceMarkdownFile,
+} from '@sue/verd-board-workspace';
 import { createFrameFile } from '@sue/verd-board-workspace';
 import { workspaceFileClosure } from '@sue/verd-board-workspace';
 import {
@@ -155,6 +158,61 @@ describe('knowledge relationships independent of content dependencies', () => {
       return performance.now() - start;
     }).sort((a, b) => a - b);
     expect(times[9]).toBeLessThan(200);
+  });
+
+  it('indexes workspace Markdown files, GitHub heading slugs and bidirectional relative links', () => {
+    const readme = parseWorkspaceMarkdownFile(
+      'README.md',
+      '# Home\n\nRead [Design](./docs/design.md#架构) and [Spec](./specs/spec.verd-doc.json)\n',
+    );
+    const design = parseWorkspaceMarkdownFile(
+      'docs/design.md',
+      '## 架构\n\nBack to [Home](../README.md#home)\n',
+    );
+    const spec = createDocumentFile('spec-1', 'Spec');
+    spec.text.content = {
+      type: 'doc',
+      content: [linked('verd://file/md%3Adocs%2Fdesign.md#架构', 'Design doc')],
+    };
+    const pathByFileId = new Map<string, string>([
+      [readme.id, 'README.md'],
+      [design.id, 'docs/design.md'],
+      [spec.id, 'specs/spec.verd-doc.json'],
+    ]);
+    const index = createKnowledgeIndexer()(
+      [readme, design, spec],
+      [],
+      pathByFileId,
+    );
+    expect(
+      index.targets.some(
+        (t) =>
+          t.kind === 'heading' &&
+          t.target.kind === 'heading' &&
+          t.target.fileId === design.id &&
+          t.target.slug === '架构',
+      ),
+    ).toBe(true);
+    expect(index.relations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceFileId: readme.id,
+          target: { kind: 'heading', fileId: design.id, slug: '架构' },
+        }),
+        expect.objectContaining({
+          sourceFileId: readme.id,
+          target: { kind: 'file', fileId: spec.id },
+        }),
+        expect.objectContaining({
+          sourceFileId: design.id,
+          target: { kind: 'heading', fileId: readme.id, slug: 'home' },
+        }),
+        expect.objectContaining({
+          sourceFileId: spec.id,
+          target: { kind: 'heading', fileId: design.id, slug: '架构' },
+        }),
+      ]),
+    );
   });
 });
 

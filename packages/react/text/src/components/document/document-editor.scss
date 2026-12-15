@@ -70,6 +70,46 @@
       margin: 0.5em 0;
     }
 
+    ul[data-type='taskList'] {
+      list-style: none;
+      padding-left: 0.2em;
+
+      li[data-type='taskItem'] {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.55em;
+        margin: 0.25em 0;
+
+        > label {
+          flex: 0 0 auto;
+          margin-top: 0.28em;
+          user-select: none;
+          cursor: pointer;
+
+          input[type='checkbox'] {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--board-primary, #1677ff);
+            cursor: pointer;
+          }
+        }
+
+        > div {
+          flex: 1 1 auto;
+          min-width: 0;
+
+          > p {
+            margin: 0;
+          }
+        }
+
+        &[data-checked='true'] > div > p:first-child {
+          color: var(--board-text-secondary, #6b7280);
+          text-decoration: line-through;
+        }
+      }
+    }
+
     blockquote {
       border-left: 3px solid var(--board-border, #d1d5db);
       padding-left: 1em;

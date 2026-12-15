@@ -13,6 +13,7 @@ import {
 import type { BoardTextNode } from '@sue/board-common';
 import { assembleWorkspaceStore } from '@sue/verd-board-workspace';
 import {
+  isTextDocumentFile,
   workspaceFileId,
   isWorkspaceFile,
   type WorkspaceFile,
@@ -124,7 +125,7 @@ export function ContentTools({
     if (node.type === 'image') images.push({ node, index: images.length });
     node.content?.forEach(walk);
   };
-  if (file.format === 'verd-document') walk(file.text.content);
+  if (isTextDocumentFile(file)) walk(file.text.content);
   const imagePatch = async (index: number, attrs: Record<string, unknown>) => {
     const live = session.getState().documents.get(fileId)?.file;
     if (!live) throw new Error('Document no longer exists');
@@ -149,7 +150,7 @@ export function ContentTools({
     await patch(next);
   };
   const preview = (value: WorkspaceFile) =>
-    value.format === 'verd-document' ? (
+    isTextDocumentFile(value) ? (
       <DocumentPreview value={value.text} />
     ) : (
       <div style={{ height: 360 }}>
@@ -167,21 +168,31 @@ export function ContentTools({
     );
   const panel = (
     <>
-      {tab === 'properties' && (
-        <ContentPropertiesPanel
-          locale={locale}
-          identity={fileId}
-          value={{ tags: [], ...file.properties }}
-          disabled={readonly || busy}
-          onChange={async (properties) => {
-            const live =
-              session.getState().documents.get(fileId)?.file ??
-              session.getState().files.get(fileId)?.file;
-            if (!live) throw new Error('Content removed');
-            await patch({ ...live, properties });
-          }}
-        />
-      )}
+      {tab === 'properties' &&
+        (file.format === 'verd-markdown' ? (
+          <WorkspaceAlert
+            type="info"
+            title={t(
+              'Markdown 文件保持纯文本格式，不写入属性元数据；升级为原生文档 (.verd-doc.json) 后可编辑标签、状态与来源。',
+              'Markdown files stay plain text without native property metadata. Upgrade to a native document (.verd-doc.json) to edit tags, status, and source.',
+            )}
+          />
+        ) : (
+          <ContentPropertiesPanel
+            locale={locale}
+            identity={fileId}
+            value={{ tags: [], ...file.properties }}
+            disabled={readonly || busy}
+            onChange={async (properties) => {
+              const live =
+                session.getState().documents.get(fileId)?.file ??
+                session.getState().files.get(fileId)?.file;
+              if (!live || live.format === 'verd-markdown')
+                throw new Error('Content removed');
+              await patch({ ...live, properties });
+            }}
+          />
+        ))}
       {tab === 'history' && (
         <>
           <VersionHistoryPanel

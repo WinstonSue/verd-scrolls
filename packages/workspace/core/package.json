@@ -15,6 +15,7 @@
     "@sue/board-core": "workspace:*",
     "@sue/board-draw": "workspace:*",
     "@sue/board-layouts": "workspace:*",
+    "@sue/board-markdown-to-text": "workspace:*",
     "@sue/board-mind": "workspace:*",
     "@sue/board-react-text": "workspace:*",
     "@sue/board-uml": "workspace:*",

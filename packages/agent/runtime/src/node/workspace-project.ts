@@ -396,9 +396,9 @@ export const readWorkspaceProjectContext = (root: string) =>
                 path: e.path,
                 format: e.file.format,
                 title:
-                  e.file.format === 'verd-document'
-                    ? e.file.title
-                    : (e.file.frame.name ?? e.path),
+                  e.file.format === 'verd-frame'
+                    ? (e.file.frame.name ?? e.path)
+                    : e.file.title,
               },
             ]
           : [],

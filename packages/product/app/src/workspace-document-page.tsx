@@ -58,6 +58,8 @@ export function WorkspaceDocumentPage({
   if (latest.current.preview.active !== preview.active) activation.current++;
   latest.current = { page, preview };
   const hasExport = !!page.onExport;
+  const hasUpgradeToNative = !!page.onUpgradeToNative;
+  const hasConvertToMarkdown = !!page.onConvertToMarkdown;
   const hasPresent = !!page.onPresent;
   const hasStartAgent = !!page.onStartAgent;
   const hasOptimize = !!page.onOptimize;
@@ -88,6 +90,12 @@ export function WorkspaceDocumentPage({
         ? (format: 'json' | 'markdown') =>
             latest.current.page.onExport?.(format)
         : undefined,
+      onUpgradeToNative: hasUpgradeToNative
+        ? () => latest.current.page.onUpgradeToNative?.()
+        : undefined,
+      onConvertToMarkdown: hasConvertToMarkdown
+        ? () => latest.current.page.onConvertToMarkdown?.()
+        : undefined,
       onInsertImage: hasInsertImage
         ? (file: File) =>
             latest.current.page.onInsertImage?.(file) ?? Promise.resolve(null)
@@ -110,6 +118,8 @@ export function WorkspaceDocumentPage({
     }),
     [
       hasExport,
+      hasUpgradeToNative,
+      hasConvertToMarkdown,
       hasPresent,
       hasStartAgent,
       hasOptimize,

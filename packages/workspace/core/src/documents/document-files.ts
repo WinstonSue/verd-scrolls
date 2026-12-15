@@ -3,6 +3,14 @@ import {
   type ContentProperties,
 } from './content-properties';
 import {
+  applyMarkdownTextLayout,
+  extractMarkdownTextLayout,
+  parseMarkdownToTextDocument,
+  serializeTextDocumentToMarkdown,
+  type MarkdownConversionWarning,
+  type MarkdownTextLayout,
+} from '@sue/board-markdown-to-text';
+import {
   Alignment,
   isBoardTextDocumentShape,
   isCommentThreads,
@@ -12,7 +20,11 @@ import {
 } from '@sue/board-common';
 import type { CellId } from '@sue/board-core';
 import { isFrameFileV2, type FrameFileV2 } from '../frames/frame-files';
-import { DOCUMENT_FILE_SUFFIX, baseName } from '../host/workspace-host';
+import {
+  DOCUMENT_FILE_SUFFIX,
+  MARKDOWN_FILE_SUFFIX,
+  baseName,
+} from '../host/workspace-host';
 export type { ContentProperties } from './content-properties';
 
 /**
@@ -31,8 +43,40 @@ export interface DocumentFileV1 {
   text: BoardTextDocument;
 }
 
+export const MARKDOWN_FILE_ID_PREFIX = 'md:';
+
+export const markdownFileId = (workspacePath: string): CellId =>
+  `${MARKDOWN_FILE_ID_PREFIX}${workspacePath}`;
+
+export const markdownPathFromFileId = (fileId: string): string | null =>
+  fileId.startsWith(MARKDOWN_FILE_ID_PREFIX)
+    ? fileId.slice(MARKDOWN_FILE_ID_PREFIX.length)
+    : null;
+
+export interface MarkdownFileMeta extends MarkdownTextLayout {
+  frontmatter?: string;
+  warnings: MarkdownConversionWarning[];
+}
+
+/**
+ * First-class workspace Markdown document (`.md` / `.markdown`).
+ * Persisted on disk as clean standard Markdown with zero VerdBoard JSON
+ * boilerplate; `id` is deterministically derived from its workspace path.
+ */
+export interface MarkdownDocumentFile {
+  format: 'verd-markdown';
+  version: 1;
+  id: CellId;
+  title: string;
+  text: BoardTextDocument;
+  markdown?: MarkdownFileMeta;
+}
+
+/** Any editable rich-text document in a workspace (native JSON or Markdown). */
+export type WorkspaceTextDocumentFile = DocumentFileV1 | MarkdownDocumentFile;
+
 /** Every persistable workspace file. */
-export type WorkspaceFile = FrameFileV2 | DocumentFileV1;
+export type WorkspaceFile = FrameFileV2 | WorkspaceTextDocumentFile;
 
 export const isDocumentFileV1 = (value: unknown): value is DocumentFileV1 => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -52,8 +96,29 @@ export const isDocumentFileV1 = (value: unknown): value is DocumentFileV1 => {
   );
 };
 
+export const isMarkdownDocumentFile = (
+  value: unknown,
+): value is MarkdownDocumentFile => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as MarkdownDocumentFile;
+  return (
+    candidate.format === 'verd-markdown' &&
+    candidate.version === 1 &&
+    typeof candidate.id === 'string' &&
+    !!candidate.id &&
+    typeof candidate.title === 'string' &&
+    isBoardTextDocumentShape(candidate.text) &&
+    candidate.text.kind === 'block'
+  );
+};
+
+export const isTextDocumentFile = (
+  value: unknown,
+): value is WorkspaceTextDocumentFile =>
+  isDocumentFileV1(value) || isMarkdownDocumentFile(value);
+
 export const isWorkspaceFile = (value: unknown): value is WorkspaceFile =>
-  isDocumentFileV1(value) || isFrameFileV2(value);
+  isTextDocumentFile(value) || isFrameFileV2(value);
 
 /**
  * Explains why a parsed value is not a usable document, for host and
@@ -108,6 +173,71 @@ export const createDocumentFile = (
   text: createDocumentText(id),
 });
 
+export const createMarkdownDocumentFile = (
+  workspacePath: string,
+  title = workspaceFileDisplayName(baseName(workspacePath)) || '未命名文档',
+): MarkdownDocumentFile => {
+  const id = markdownFileId(workspacePath);
+  return {
+    format: 'verd-markdown',
+    version: 1,
+    id,
+    title,
+    text: createDocumentText(id),
+    markdown: {
+      bom: '',
+      newline: '\n',
+      trailingNewline: true,
+      warnings: [],
+    },
+  };
+};
+
+export const parseWorkspaceMarkdownFile = (
+  workspacePath: string,
+  rawMarkdown: string,
+): MarkdownDocumentFile => {
+  const id = markdownFileId(workspacePath);
+  const { layout, content } = extractMarkdownTextLayout(rawMarkdown);
+  const parsed = parseMarkdownToTextDocument(content, { id });
+  return {
+    format: 'verd-markdown',
+    version: 1,
+    id,
+    title: workspaceFileDisplayName(baseName(workspacePath)) || '未命名文档',
+    text: parsed.document,
+    markdown: {
+      ...layout,
+      ...(parsed.frontmatter !== undefined
+        ? { frontmatter: parsed.frontmatter }
+        : {}),
+      warnings: parsed.warnings,
+    },
+  };
+};
+
+export const serializeWorkspaceMarkdownFile = (
+  file: MarkdownDocumentFile,
+): { content: string; warnings: MarkdownConversionWarning[] } => {
+  const layout: MarkdownTextLayout = {
+    bom: file.markdown?.bom ?? '',
+    newline: file.markdown?.newline ?? '\n',
+    trailingNewline: file.markdown?.trailingNewline ?? true,
+  };
+  const serialized = serializeTextDocumentToMarkdown(file.text, {
+    frontmatter: file.markdown?.frontmatter,
+  });
+  return {
+    content: applyMarkdownTextLayout(serialized.markdown, layout),
+    warnings: serialized.warnings,
+  };
+};
+
+export const serializeWorkspaceFile = (file: WorkspaceFile): string =>
+  isMarkdownDocumentFile(file)
+    ? serializeWorkspaceMarkdownFile(file).content
+    : JSON.stringify(file, null, 2);
+
 export const workspaceFileId = (file: WorkspaceFile): CellId =>
   file.format === 'verd-frame' ? file.frame.id : file.id;
 
@@ -117,10 +247,10 @@ export const workspaceFileTitle = (file: WorkspaceFile): string =>
     : file.title || '未命名文档';
 
 /** Rename writes the title; the caller decides the matching path. */
-export const renameDocumentFile = (
-  file: DocumentFileV1,
+export const renameDocumentFile = <T extends WorkspaceTextDocumentFile>(
+  file: T,
   title: string,
-): DocumentFileV1 => ({ ...file, title });
+): T => ({ ...file, title });
 
 /** Independent copy: fresh file and body identities. */
 export const duplicateDocumentFile = (
@@ -136,6 +266,21 @@ export const duplicateDocumentFile = (
     ...(clone.comments
       ? { comments: remapCommentThreads(clone.comments, new Map(), createId) }
       : {}),
+  };
+};
+
+/** Independent Markdown copy bound to its new workspace path. */
+export const duplicateMarkdownDocumentFile = (
+  file: MarkdownDocumentFile,
+  targetPath: string,
+): MarkdownDocumentFile => {
+  const clone = JSON.parse(JSON.stringify(file)) as MarkdownDocumentFile;
+  const id = markdownFileId(targetPath);
+  return {
+    ...clone,
+    id,
+    title: workspaceFileDisplayName(baseName(targetPath)) || clone.title,
+    text: { ...clone.text, id },
   };
 };
 
@@ -155,20 +300,26 @@ export const remapImportedDocument = (
 
 /** Deterministic file name from the title, deduplicated inside a dir. */
 export const documentPathFor = (
-  file: DocumentFileV1,
+  file: Pick<WorkspaceTextDocumentFile, 'title'>,
   dir: string,
   taken: ReadonlySet<string>,
+  suffix: string = DOCUMENT_FILE_SUFFIX,
 ): string => {
   const title = (file.title || '未命名文档').replace(/[/\\]/g, '-');
   for (let index = 1; ; index += 1) {
     const name =
-      index === 1
-        ? `${title}${DOCUMENT_FILE_SUFFIX}`
-        : `${title} ${index}${DOCUMENT_FILE_SUFFIX}`;
+      index === 1 ? `${title}${suffix}` : `${title} ${index}${suffix}`;
     const candidate = dir ? `${dir}/${name}` : name;
     if (!taken.has(candidate)) return candidate;
   }
 };
+
+export const markdownPathFor = (
+  title: string,
+  dir: string,
+  taken: ReadonlySet<string>,
+  suffix: string = MARKDOWN_FILE_SUFFIX,
+): string => documentPathFor({ title }, dir, taken, suffix);
 
 export const documentDisplayName = (path: string) =>
   baseName(path).replace(/\.verd-doc\.json$/, '');

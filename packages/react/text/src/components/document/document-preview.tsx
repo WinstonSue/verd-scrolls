@@ -55,6 +55,29 @@ const serializer = new DOMSerializer(
       { 'data-block-id': node.attrs['blockId'] || '' },
       0,
     ],
+    taskItem: (node) => [
+      'li',
+      {
+        'data-type': 'taskItem',
+        'data-checked': node.attrs['checked'] ? 'true' : 'false',
+        ...(node.attrs['blockId']
+          ? { 'data-block-id': String(node.attrs['blockId']) }
+          : {}),
+      },
+      [
+        'label',
+        { contenteditable: 'false' },
+        [
+          'input',
+          {
+            type: 'checkbox',
+            disabled: 'disabled',
+            ...(node.attrs['checked'] ? { checked: 'checked' } : {}),
+          },
+        ],
+      ],
+      ['div', {}, 0],
+    ],
     detailsSummary: () => ['summary', {}, 0],
     detailsContent: () => ['div', {}, 0],
     documentExcerpt: (node) => [

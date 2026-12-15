@@ -142,12 +142,16 @@ export function WorkspaceCommentTaskDialog({
   const before = review?.before.find(
     ({ file }) => workspaceFileId(file) === run.fileId,
   )?.file;
+  const afterComments =
+    after && after.format !== 'verd-markdown' ? after.comments : undefined;
+  const beforeComments =
+    before && before.format !== 'verd-markdown' ? before.comments : undefined;
   const replies =
-    after?.comments?.flatMap((thread) =>
+    afterComments?.flatMap((thread) =>
       thread.messages
         .filter(
           (message) =>
-            !before?.comments?.some((old) =>
+            !beforeComments?.some((old) =>
               old.messages.some(({ id }) => id === message.id),
             ),
         )
@@ -234,8 +238,8 @@ export function WorkspaceCommentTaskDialog({
           {unhandled
             .map(
               (id) =>
-                before?.comments?.find((thread) => thread.id === id)
-                  ?.messages[0]?.body ?? (zh ? '注释' : 'Comment'),
+                beforeComments?.find((thread) => thread.id === id)?.messages[0]
+                  ?.body ?? (zh ? '注释' : 'Comment'),
             )
             .join('\n')}
         </p>

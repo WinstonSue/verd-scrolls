@@ -33,6 +33,8 @@ import { realpath, stat } from 'node:fs/promises';
 import {
   normalizeWorkspacePath,
   isCanvasPath,
+  isMarkdownPath,
+  isWorkspaceContentPath,
   quickDiagramKinds,
   workspaceFileDisplayName,
 } from '@sue/verd-board-app/headless';
@@ -486,7 +488,11 @@ async function isQuickFile(source: string) {
 }
 
 async function findCanvasWorkspace(source: string) {
-  if (!isCanvasPath(source) || (await isQuickFile(source))) return null;
+  if (
+    (!isCanvasPath(source) && !isMarkdownPath(source)) ||
+    (await isQuickFile(source))
+  )
+    return null;
   const record = mainWindow && windows.get(mainWindow.webContents.id);
   if (record?.initialWorkspace) {
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -507,7 +513,10 @@ async function findCanvasWorkspace(source: string) {
   const root =
     record?.activeHandle &&
     workspaceHost.workspaces.get(record.activeHandle)?.root;
-  return workspaceManager.findFileOwner(source, root || undefined);
+  const owner = await workspaceManager.findFileOwner(source, root || undefined);
+  if (owner && isMarkdownPath(source) && !isWorkspaceContentPath(owner.path))
+    return null;
+  return owner;
 }
 
 function enqueueFileOperation<T>(task: () => T | Promise<T>): Promise<T> {
@@ -705,12 +714,18 @@ async function handOffWorkspaceFiles(root: string) {
         const source = record.external?.source;
         if (
           !source ||
-          !isCanvasPath(source) ||
+          (!isCanvasPath(source) && !isMarkdownPath(source)) ||
           !relativeChild(canonical, source)
         )
           return null;
         if (await isQuickFile(source)) return null;
         const owner = await workspaceManager.findFileOwner(source, canonical);
+        if (
+          owner &&
+          isMarkdownPath(source) &&
+          !isWorkspaceContentPath(owner.path)
+        )
+          return null;
         return owner?.root === canonical ? record : null;
       }),
     )
