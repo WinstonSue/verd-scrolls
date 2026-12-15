@@ -24,7 +24,6 @@ import {
   FrameAppMenu,
   InlineFileTitle,
   type InlineFileTitleController,
-  readDefaultAgent,
   VerdFrame,
   WorkspaceButton,
   WorkspaceDesignProvider,
@@ -620,27 +619,27 @@ function ExternalFileEditor({
       });
       assertAgentEditor();
       if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
-      if (readDefaultAgent() !== 'codex') {
+      if (result.url && agent.openHandoff) {
+        try {
+          await agent.openHandoff(result.url);
+          return;
+        } catch {
+          // Preserve the generated context when the protocol handler fails.
+        }
+      }
+      if (result.mode === 'clipboard') {
         try {
           if (!navigator.clipboard) throw new Error('Clipboard unavailable');
           await navigator.clipboard.writeText(result.prompt);
           void message.success(
             locale === 'zh' ? '已复制 Agent 上下文' : 'Agent context copied',
           );
+          return;
         } catch {
-          setHandoff({ prompt: result.prompt });
+          // Fall back to handoff dialog when clipboard is unavailable.
         }
-      } else {
-        if (result.url && agent.openHandoff) {
-          try {
-            await agent.openHandoff(result.url);
-            return;
-          } catch {
-            // Preserve the generated context when the protocol handler fails.
-          }
-        }
-        setHandoff(result);
       }
+      setHandoff(result);
     } catch (cause) {
       if (liveEditor.current.visible)
         setError(knownAgentError(locale, String(cause)));
@@ -897,9 +896,9 @@ function ExternalFileEditor({
                 const pageId = workspaceFileId(file);
                 const active = pageId === activeId;
                 const label = workspaceFileDisplayName(
-                  (file.format === 'verd-document'
-                    ? file.title
-                    : file.frame.name) || pageId,
+                  (file.format === 'verd-frame'
+                    ? file.frame.name
+                    : file.title) || pageId,
                 );
                 return (
                   <WorkspaceButton

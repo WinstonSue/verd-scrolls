@@ -335,6 +335,16 @@ button.workspace-reference-action,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.file-tree-format-badge {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--vm-fill-hover);
+  color: var(--vm-foreground-secondary);
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
 .file-tree-twisty {
   box-sizing: border-box;
   display: inline-flex;

@@ -58,6 +58,8 @@ export function checkedCommentOperations(
       );
     if (
       operation.type === 'file.replace' &&
+      operation.file.format !== 'verd-markdown' &&
+      file.format !== 'verd-markdown' &&
       operation.file.comments !== undefined &&
       JSON.stringify(operation.file.comments) !== JSON.stringify(file.comments)
     )
@@ -91,7 +93,9 @@ export function unhandledCommentReplies(
         ?.file ?? before);
   return threads
     .filter((thread) => {
-      const finalThread = after?.comments?.find(
+      const afterComments =
+        after && after.format !== 'verd-markdown' ? after.comments : undefined;
+      const finalThread = afterComments?.find(
         (candidate) => candidate.id === thread.id,
       );
       if (

@@ -76,6 +76,7 @@ export interface FileTreeDocument {
   fileId: string;
   path: string;
   name: string;
+  format?: 'verd-document' | 'verd-markdown';
   dirty?: boolean;
   conflicted?: boolean;
 }
@@ -86,6 +87,7 @@ interface TreeFile {
   path: string;
   name: string;
   kind: 'canvas' | 'document';
+  format?: 'verd-document' | 'verd-markdown';
   diagram?: FileTreeCanvas['diagram'];
   dirty?: boolean;
   conflicted?: boolean;
@@ -124,6 +126,8 @@ export interface FileTreeProps {
   onCreateCanvas(dirPath: string): void;
   /** Creates an independent document inside `dirPath`. */
   onCreateDocument?(dirPath: string): void;
+  /** Creates a standard Markdown (`.md`) file inside `dirPath`. */
+  onCreateMarkdown?(dirPath: string): void;
   /** Create a directory `name` inside `dirPath`. */
   onCreateFolder?(dirPath: string, name: string): void;
   onTrash(frameId: string): void;
@@ -162,11 +166,13 @@ const labels = {
     open: '打开',
     newCanvasHere: '在此新建画布',
     newDocumentHere: '在此新建文档',
+    newMarkdownHere: '在此新建 Markdown (.md)',
     newFolderHere: '在此新建文件夹…',
     unsaved: '未保存',
     files: '文件',
     newCanvas: '新建画布',
     newDocument: '新建文档',
+    newMarkdown: '新建 Markdown (.md)',
     newFolder: '新建文件夹',
     rename: '重命名/移动',
     remove: '移入回收站',
@@ -188,11 +194,13 @@ const labels = {
     open: 'Open',
     newCanvasHere: 'New canvas here',
     newDocumentHere: 'New document here',
+    newMarkdownHere: 'New Markdown (.md) here',
     newFolderHere: 'New folder here…',
     unsaved: 'Unsaved',
     files: 'Files',
     newCanvas: 'New canvas',
     newDocument: 'New document',
+    newMarkdown: 'New Markdown (.md)',
     newFolder: 'New folder',
     rename: 'Rename/move',
     remove: 'Move to trash',
@@ -302,7 +310,9 @@ function FileTreePrompt({
     if (rename) {
       const start = initialValue.lastIndexOf('/') + 1;
       const suffix =
-        initialValue.match(/\.verd(?:(?:-doc)?\.json)?$/)?.[0] ?? '';
+        initialValue.match(
+          /\.(?:verd-doc\.json|verd\.json|verd|markdown|md)$/i,
+        )?.[0] ?? '';
       input.current?.setSelectionRange(
         start,
         initialValue.length - suffix.length,
@@ -375,6 +385,7 @@ export function FileTree({
   onToggleDir,
   onCreateCanvas,
   onCreateDocument,
+  onCreateMarkdown,
   onCreateFolder,
   onTrash,
   onTrashDirectory,
@@ -871,6 +882,15 @@ export function FileTree({
           >
             <Icon className="file-tree-icon" size={16} aria-hidden />
             <span className="file-tree-label">{file.name}</span>
+            {file.format === 'verd-markdown' && (
+              <span
+                className="file-tree-format-badge"
+                data-testid="file-tree-md-badge"
+                aria-label="Markdown"
+              >
+                MD
+              </span>
+            )}
             {file.conflicted ? (
               <TriangleAlert
                 className="file-tree-conflict"
@@ -1035,6 +1055,18 @@ export function FileTree({
                     t.newDocumentHere,
                     FileText,
                     inDir(() => onCreateDocument(dir.path)),
+                  ),
+                ]
+              : []),
+            ...(onCreateMarkdown
+              ? [
+                  actionItem(
+                    'markdown',
+                    'workspace.directory.create-markdown',
+                    { dirPath: dir.path },
+                    t.newMarkdownHere,
+                    FileText,
+                    inDir(() => onCreateMarkdown(dir.path)),
                   ),
                 ]
               : []),
@@ -1290,7 +1322,10 @@ export function FileTree({
                     {failure.path
                       .split('/')
                       .pop()
-                      ?.replace(/\.verd(?:(?:-doc)?\.json)?$/, '')}
+                      ?.replace(
+                        /\.(?:verd-doc\.json|verd\.json|verd|markdown|md)$/i,
+                        '',
+                      )}
                   </span>
                 </button>
               </div>
@@ -1322,6 +1357,21 @@ export function FileTree({
               { dirPath: '' },
             ),
             onSelect: () => onCreateDocument(''),
+          },
+        ]
+      : []),
+    ...(onCreateMarkdown
+      ? [
+          {
+            id: 'markdown',
+            label: t.newMarkdown,
+            icon: FileText,
+            action: bindWorkspaceAction(
+              actionSource,
+              'workspace.create-markdown',
+              { dirPath: '' },
+            ),
+            onSelect: () => onCreateMarkdown(''),
           },
         ]
       : []),

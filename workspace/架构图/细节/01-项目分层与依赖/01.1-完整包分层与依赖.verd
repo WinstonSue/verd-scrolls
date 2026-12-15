@@ -44,7 +44,6 @@
       "demo:packages/module/@w-sue/board-react-draw",
       "demo:packages/module/@w-sue/board-react-actions",
       "demo:packages/edge/1",
-      "demo:packages/edge/2",
       "demo:packages/edge/3",
       "demo:packages/edge/4",
       "demo:packages/edge/5",
@@ -94,7 +93,6 @@
       "demo:packages/edge/desktop>%40w-sue%2Fverd-board-app",
       "demo:packages/edge/service>%40w-sue%2Fverd-board-app",
       "demo:packages/edge/%40w-sue%2Fverd-board-app>%40w-sue%2Fverd-board-workspace",
-      "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-markdown-to-text",
       "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-mermaid-to-board",
       "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fverd-board-workspace",
       "demo:packages/edge/%40w-sue%2Fverd-board-workspace>%40w-sue%2Fboard-architecture",
@@ -107,6 +105,7 @@
       "demo:packages/module/@w-sue/verd-board-file-workspace",
       "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fverd-board-file-workspace",
       "demo:packages/edge/%40w-sue%2Fverd-board-app>%40w-sue%2Fverd-board-file-workspace",
+      "demo:packages/edge/%40w-sue%2Fverd-board-workspace>%40w-sue%2Fboard-markdown-to-text",
       "project:detail/01/01/document"
     ],
     "groups": [],
@@ -2504,32 +2503,6 @@
         "strokeWidth": 1.5
       }
     },
-    "demo:packages/edge/2": {
-      "id": "demo:packages/edge/2",
-      "kind": "architecture-edge",
-      "cellType": "edge",
-      "source": {
-        "cellId": "demo:packages/module/@w-sue/verd-board-app"
-      },
-      "target": {
-        "cellId": "demo:packages/module/@w-sue/board-markdown-to-text"
-      },
-      "route": {
-        "mode": "orthogonal",
-        "points": [
-          [440, 410],
-          [440, 1612],
-          [1173, 1612],
-          [1173, 1420],
-          [975, 1420],
-          [975, 1444]
-        ]
-      },
-      "appearance": {
-        "strokeColor": "#64748b",
-        "strokeWidth": 1.5
-      }
-    },
     "demo:packages/edge/3": {
       "id": "demo:packages/edge/3",
       "kind": "architecture-edge",
@@ -4566,24 +4539,6 @@
         "strokeWidth": 1.5
       }
     },
-    "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-markdown-to-text": {
-      "id": "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-markdown-to-text",
-      "kind": "architecture-edge",
-      "cellType": "edge",
-      "source": {
-        "cellId": "demo:packages/module/@w-sue/verd-board-agent"
-      },
-      "target": {
-        "cellId": "demo:packages/module/@w-sue/board-markdown-to-text"
-      },
-      "route": {
-        "mode": "orthogonal"
-      },
-      "appearance": {
-        "strokeColor": "#64748b",
-        "strokeWidth": 1.5
-      }
-    },
     "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-mermaid-to-board": {
       "id": "demo:packages/edge/%40w-sue%2Fverd-board-agent>%40w-sue%2Fboard-mermaid-to-board",
       "kind": "architecture-edge",
@@ -4856,6 +4811,24 @@
       },
       "target": {
         "cellId": "demo:packages/module/@w-sue/verd-board-file-workspace"
+      },
+      "route": {
+        "mode": "orthogonal"
+      },
+      "appearance": {
+        "strokeColor": "#64748b",
+        "strokeWidth": 1.5
+      }
+    },
+    "demo:packages/edge/%40w-sue%2Fverd-board-workspace>%40w-sue%2Fboard-markdown-to-text": {
+      "id": "demo:packages/edge/%40w-sue%2Fverd-board-workspace>%40w-sue%2Fboard-markdown-to-text",
+      "kind": "architecture-edge",
+      "cellType": "edge",
+      "source": {
+        "cellId": "demo:packages/module/@w-sue/verd-board-workspace"
+      },
+      "target": {
+        "cellId": "demo:packages/module/@w-sue/board-markdown-to-text"
       },
       "route": {
         "mode": "orthogonal"

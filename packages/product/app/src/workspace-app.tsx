@@ -39,7 +39,11 @@ import {
 } from './management/workspace-management-slots';
 import { WorkspaceSwitcher } from './management/workspace-switcher';
 import { VersionSettingsPanel } from './documents/version-settings-panel';
-import { WorkspaceAssetScope } from './documents/workspace-asset-scope';
+import {
+  DocumentRelativeAssetScope,
+  WorkspaceAssetScope,
+  storeWorkspaceMarkdownImage,
+} from './documents/workspace-asset-scope';
 import {
   OrdinaryResourceReader,
   ordinaryResourceMime,
@@ -63,10 +67,7 @@ import {
 } from './management/workspace-management';
 import { readOrganization } from '@w-sue/verd-board-workspace';
 import { searchRevision, type SearchHit } from './management/search';
-import {
-  readDefaultAgent,
-  useInteractionPreferences,
-} from '@w-sue/verd-board-ui';
+import { useInteractionPreferences } from '@w-sue/verd-board-ui';
 import {
   FrameAutoCalculationProvider,
   createFrameAutoCalculationSession,
@@ -116,9 +117,11 @@ import {
 import type { WorkspaceCommand } from '@w-sue/verd-board-workspace';
 import {
   actionLabel,
+  createRelativeWorkspaceLink,
   createWorkspaceLink,
   parseWorkspaceLink,
   parseExternalLink,
+  resolveRelativeWorkspaceLink,
   type WorkspaceTarget,
   type ActionResult,
 } from '@w-sue/board-common';
@@ -211,9 +214,14 @@ import {
 } from './canvas/canvas-session';
 import {
   createDocumentFile,
+  createMarkdownDocumentFile,
   documentPathFor,
   isDocumentFileV1,
+  isTextDocumentFile,
+  markdownPathFor,
+  serializeWorkspaceMarkdownFile,
   type DocumentFileV1,
+  type WorkspaceTextDocumentFile,
 } from '@w-sue/verd-board-workspace';
 import {
   createWorkspaceDocumentPreviewCache,
@@ -1205,6 +1213,18 @@ function WorkspaceAppShell({
     nonce: number;
   }>();
   const knowledgeIndexer = useMemo(createKnowledgeIndexer, [session]);
+  const pathByFileId = useMemo(
+    () =>
+      new Map<string, string>([
+        ...[...(snapshot?.files.entries() ?? [])].map(
+          ([id, entry]) => [id, entry.path] as const,
+        ),
+        ...[...(snapshot?.documents.entries() ?? [])].map(
+          ([id, entry]) => [id, entry.path] as const,
+        ),
+      ]),
+    [snapshot?.files, snapshot?.documents],
+  );
   const knowledge = useMemo(
     () =>
       knowledgeIndexer(
@@ -1215,8 +1235,15 @@ function WorkspaceAppShell({
           ),
         ],
         snapshot?.entries,
+        pathByFileId,
       ),
-    [knowledgeIndexer, snapshot?.files, snapshot?.documents, snapshot?.entries],
+    [
+      knowledgeIndexer,
+      snapshot?.files,
+      snapshot?.documents,
+      snapshot?.entries,
+      pathByFileId,
+    ],
   );
   const documentLinkChoices = useMemo(
     () =>
@@ -1225,14 +1252,48 @@ function WorkspaceAppShell({
           ? [
               {
                 ...choice,
-                path:
-                  snapshot?.documents.get(choice.target.fileId)?.path ??
-                  snapshot?.files.get(choice.target.fileId)?.path,
+                path: pathByFileId.get(choice.target.fileId),
               },
             ]
           : [],
       ),
-    [knowledge.targets, snapshot?.documents, snapshot?.files],
+    [knowledge.targets, pathByFileId],
+  );
+  const markdownLinkChoicesFor = useCallback(
+    (sourcePath: string) =>
+      knowledge.targets.flatMap((choice) => {
+        if (choice.target.kind === 'folder' || choice.target.kind === 'cell')
+          return [];
+        const targetPath = pathByFileId.get(choice.target.fileId);
+        if (!targetPath) return [];
+        if (choice.target.kind === 'file') {
+          return [
+            {
+              ...choice,
+              href: createRelativeWorkspaceLink(sourcePath, targetPath),
+              path: targetPath,
+            },
+          ];
+        }
+        if (
+          choice.target.kind === 'heading' &&
+          !choice.target.slug.startsWith('block:')
+        ) {
+          return [
+            {
+              ...choice,
+              href: createRelativeWorkspaceLink(
+                sourcePath,
+                targetPath,
+                choice.target.slug,
+              ),
+              path: targetPath,
+            },
+          ];
+        }
+        return [];
+      }),
+    [knowledge.targets, pathByFileId],
   );
   const [contentToolsRequest, setContentToolsRequest] = useState<{
     fileId: string;
@@ -2329,6 +2390,124 @@ function WorkspaceAppShell({
     [session, openFile, applyWorkspaceAction, navigationFeedback],
   );
 
+  const createMarkdown = useCallback(
+    async (dirPath: string) => {
+      if (!session) return;
+      const ticket = navigationFeedback.current();
+      const state = session.getState();
+      const taken = new Set([
+        ...state.fileIdByPath.keys(),
+        ...state.entries.map((entry) => entry.path),
+      ]);
+      const path = markdownPathFor(
+        locale === 'zh' ? '未命名文档' : 'Untitled',
+        dirPath,
+        taken,
+      );
+      const file = createMarkdownDocumentFile(path);
+      const result = await applyWorkspaceAction({
+        type: 'create-file',
+        file,
+        path,
+        label: 'create-markdown',
+      });
+      if (result.ok && (!ticket || navigationFeedback.isCurrent(ticket))) {
+        createdDocumentRef.current = file.id;
+        return openFile(file.id);
+      }
+      return undefined;
+    },
+    [session, locale, openFile, applyWorkspaceAction, navigationFeedback],
+  );
+
+  const upgradeMarkdownToNative = useCallback(
+    async (fileId: CellId) => {
+      if (!session) return;
+      const result = await applyWorkspaceAction({
+        type: 'upgrade-markdown-to-document',
+        fileId,
+        label: 'upgrade-markdown-to-document',
+      });
+      if (result.ok && result.restored?.fileId) {
+        notify(
+          locale === 'zh'
+            ? '已升级为原生文档 (.verd-doc.json)，原 Markdown 已移入回收站并自动更新工作区链接。'
+            : 'Upgraded to native document (.verd-doc.json). Original Markdown moved to trash and links updated.',
+        );
+        return openFile(result.restored.fileId);
+      }
+      return undefined;
+    },
+    [session, locale, notify, openFile, applyWorkspaceAction],
+  );
+
+  const convertDocumentToMarkdown = useCallback(
+    async (fileId: CellId) => {
+      if (!session) return;
+      const state = session.getState();
+      const entry = state.documents.get(fileId);
+      if (!entry || entry.file.format !== 'verd-document') return;
+      const dir = entry.path.includes('/')
+        ? entry.path.slice(0, entry.path.lastIndexOf('/'))
+        : '';
+      const taken = new Set([
+        ...state.fileIdByPath.keys(),
+        ...state.entries.map((item) => item.path),
+      ]);
+      const targetPath = markdownPathFor(entry.file.title, dir, taken);
+      const assetRewrites: Record<string, string> = {};
+      const assetSrcs = new Set<string>();
+      const walkAssets = (node: {
+        type?: string;
+        attrs?: Record<string, unknown>;
+        content?: unknown[];
+      }) => {
+        if (
+          node.type === 'image' &&
+          typeof node.attrs?.['src'] === 'string' &&
+          node.attrs['src'].startsWith('verd-asset:')
+        )
+          assetSrcs.add(node.attrs['src']);
+        if (Array.isArray(node.content))
+          node.content.forEach((child) => walkAssets(child as typeof node));
+      };
+      walkAssets(entry.file.text.content);
+      for (const src of assetSrcs) {
+        try {
+          const raw = await session.readRawFile(src.slice(11));
+          const fileName = src.split('/').pop() ?? 'image.png';
+          const ext = fileName.split('.').pop()?.toLowerCase() ?? 'png';
+          const blob = new Blob([raw.content as BlobPart], {
+            type: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`,
+          });
+          assetRewrites[src] = await storeWorkspaceMarkdownImage(
+            session,
+            targetPath,
+            new File([blob], fileName, { type: blob.type }),
+          );
+        } catch {
+          /* Keep original src if resource is missing. */
+        }
+      }
+      const result = await applyWorkspaceAction({
+        type: 'convert-document-to-markdown',
+        fileId,
+        assetRewrites,
+        label: 'convert-document-to-markdown',
+      });
+      if (result.ok && result.restored?.fileId) {
+        notify(
+          locale === 'zh'
+            ? '已在工作区生成 Markdown (.md) 副本，原原生文档已保留。'
+            : 'Saved a workspace Markdown (.md) copy. Original native document was preserved.',
+        );
+        return openFile(result.restored.fileId);
+      }
+      return undefined;
+    },
+    [session, locale, notify, openFile, applyWorkspaceAction],
+  );
+
   /**
    * Restore feeds for mounted document editors: each undo/redo (or
    * adopt-disk/external replay) bumps the file's revision so the editor
@@ -2451,10 +2630,9 @@ function WorkspaceAppShell({
 
   const saveStateFor = (entry: WorkspaceFileEntry): DocumentSaveState => {
     if (entry.conflicted) return 'conflicted';
-    const id =
-      entry.file.format === 'verd-document'
-        ? entry.file.id
-        : entry.file.frame.id;
+    const id = isTextDocumentFile(entry.file)
+      ? entry.file.id
+      : entry.file.frame.id;
     const status = persistenceForPage(id).status;
     return status === 'idle' ? 'unsaved' : status;
   };
@@ -2562,10 +2740,27 @@ function WorkspaceAppShell({
       const state = session.getState();
       const docEntry = state.documents.get(fileId);
       if (format === 'markdown' && docEntry) {
+        if (docEntry.file.format === 'verd-markdown') {
+          const { content, warnings } = serializeWorkspaceMarkdownFile(
+            docEntry.file,
+          );
+          if (warnings.length)
+            notify(
+              (locale === 'zh'
+                ? '部分格式无法导出为 Markdown：'
+                : 'Some formatting could not be exported to Markdown: ') +
+                warnings.map((item) => item.message).join('; '),
+            );
+          download(
+            `${docEntry.file.title || documentDisplayName(docEntry.path)}.md`,
+            new Blob([content], { type: 'text/markdown' }),
+          );
+          return;
+        }
         const file = (await inlineFileAssets(
           session,
           docEntry.file,
-        )) as DocumentFileV1;
+        )) as WorkspaceTextDocumentFile;
         const { markdown, warnings } = serializeTextDocumentToMarkdown(
           file.text,
         );
@@ -2701,7 +2896,7 @@ function WorkspaceAppShell({
           throw new Error('JSON import exceeds 384 MiB');
         const definition = await file.text();
         let resources: WorkspaceResource[] | undefined;
-        let imported: (FrameFileV2 | DocumentFileV1)[] | null = null;
+        let imported: WorkspaceFile[] | null = null;
         if (/\.(md|markdown)$/i.test(file.name)) {
           // Markdown imports become new standalone documents.
           const id = uuid();
@@ -3652,6 +3847,26 @@ function WorkspaceAppShell({
       void navigateTarget(target);
       return;
     }
+    const sourcePath = pathByFileId.get(sourceId);
+    if (sourcePath) {
+      const rel = resolveRelativeWorkspaceLink(href, sourcePath);
+      if (rel) {
+        const current = session?.getState();
+        const targetId = current?.fileIdByPath.get(rel.path);
+        if (targetId) {
+          void navigateTarget(
+            rel.slug
+              ? { kind: 'heading', fileId: targetId, slug: rel.slug }
+              : { kind: 'file', fileId: targetId },
+          );
+          return;
+        }
+        if (current?.entries.some((entry) => entry.path === rel.path)) {
+          void openOrdinaryResource(rel.path);
+          return;
+        }
+      }
+    }
     const external = parseExternalLink(href);
     if (external) {
       window.open(external, '_blank', 'noopener,noreferrer');
@@ -3722,6 +3937,7 @@ function WorkspaceAppShell({
     name: workspaceFileDisplayName(
       entry.file.title || entry.path.split('/').pop()!,
     ),
+    format: entry.file.format,
     dirty: entry.dirty,
     conflicted: entry.conflicted,
   }));
@@ -3915,7 +4131,7 @@ function WorkspaceAppShell({
   };
   const updateComments = async (
     fileId: string,
-    update: (file: WorkspaceFile) => CommentThread[],
+    update: (file: FrameFileV2 | DocumentFileV1) => CommentThread[],
   ) => {
     if (!session || presentationReadonly || session.getState().contentLocked)
       throw new Error('WORKSPACE_READ_ONLY');
@@ -3931,7 +4147,8 @@ function WorkspaceAppShell({
     const entry =
       session.getState().documents.get(fileId) ??
       session.getState().files.get(fileId);
-    if (!entry) throw new Error('TARGET_UNAVAILABLE');
+    if (!entry || entry.file.format === 'verd-markdown')
+      throw new Error('TARGET_UNAVAILABLE');
     const result = await session.apply({
       type: 'file',
       file: { ...entry.file, comments: update(entry.file) },
@@ -3943,10 +4160,11 @@ function WorkspaceAppShell({
         result.diagnostics.map(({ message }) => message).join('; '),
       );
   };
-  const commentsFor = (fileId: string): CommentSurfaceProps => {
+  const commentsFor = (fileId: string): CommentSurfaceProps | undefined => {
     const file =
       session!.getState().documents.get(fileId)?.file ??
       session!.getState().files.get(fileId)?.file;
+    if (file?.format === 'verd-markdown') return undefined;
     const updateThread = (
       threadId: string,
       update: (thread: CommentThread, current: WorkspaceFile) => CommentThread,
@@ -4172,7 +4390,7 @@ function WorkspaceAppShell({
             : 'Use the following VerdBoard context for the task I describe next.'),
         target,
       );
-      if (!localAgent || readDefaultAgent() !== 'codex') {
+      if (!localAgent) {
         const prompt =
           formatLocalAgentPrompt(request, focusPath) +
           '\n\nVerdBoard workspace: ' +
@@ -4481,6 +4699,14 @@ function WorkspaceAppShell({
           ? String(args.dirPath)
           : '',
       ),
+    'directory.create-markdown': (args) =>
+      createMarkdown(String(workspaceActionArgument(args, 'dirPath') ?? '')),
+    'create-markdown': (args) =>
+      createMarkdown(
+        args && typeof args === 'object' && 'dirPath' in args
+          ? String(args.dirPath)
+          : '',
+      ),
     import: () => importInput.current?.click(),
     library: () => {
       persistNav({ activeView: 'library' });
@@ -4541,12 +4767,16 @@ function WorkspaceAppShell({
     if (!entry) return null;
     const label = (id: string) => {
       const item = entryForTab(id);
-      return item?.file.format === 'verd-document'
+      return item && isTextDocumentFile(item.file)
         ? workspaceFileDisplayName(
             item.file.title || item.path.split('/').pop()!,
           )
         : workspaceFileDisplayName(
-            item?.file.frame.name || item?.path.split('/').pop() || id,
+            (item?.file.format === 'verd-frame'
+              ? item.file.frame.name
+              : undefined) ||
+              item?.path.split('/').pop() ||
+              id,
           );
     };
     const action = (id: string, args: unknown) =>
@@ -4568,7 +4798,7 @@ function WorkspaceAppShell({
         group = {
           fileId: location.sourceFileId,
           title: label(location.sourceFileId),
-          kind: source.file.format === 'verd-document' ? 'document' : 'canvas',
+          kind: isTextDocumentFile(source.file) ? 'document' : 'canvas',
           items: [],
         };
         grouped.set(location.sourceFileId, group);
@@ -4589,11 +4819,11 @@ function WorkspaceAppShell({
     }
     return (
       <div
-        className={`workspace-knowledge-navigation${entry.file.format === 'verd-document' ? ' is-document' : ''}`}
+        className={`workspace-knowledge-navigation${isTextDocumentFile(entry.file) ? ' is-document' : ''}`}
       >
         <WorkspaceFileNavigation
           status={
-            entry.file.format === 'verd-document' ? (
+            isTextDocumentFile(entry.file) ? (
               <DocumentSaveStatus state={saveStateFor(entry)} locale={locale} />
             ) : (
               <FrameSaveStatus
@@ -4742,10 +4972,9 @@ function WorkspaceAppShell({
                       )
                         throw new Error(changed);
                       const result = await session.apply({
-                        type:
-                          live.file.format === 'verd-document'
-                            ? 'rename-document'
-                            : 'rename-canvas',
+                        type: isTextDocumentFile(live.file)
+                          ? 'rename-document'
+                          : 'rename-canvas',
                         fileId,
                         title,
                         preserveSuffix: true,
@@ -5070,6 +5299,14 @@ function WorkspaceAppShell({
                     },
                   );
                 }}
+                onCreateMarkdown={(dirPath) => {
+                  void workspaceActions.executeAction(
+                    'workspace.create-markdown',
+                    {
+                      dirPath,
+                    },
+                  );
+                }}
                 onCreateFolder={(dirPath, name) => {
                   const trimmed = name.trim();
                   if (trimmed)
@@ -5330,7 +5567,7 @@ function WorkspaceAppShell({
                       return {
                         id: tab.fileId,
                         title: workspaceFileDisplayName(
-                          (file.format === 'verd-document'
+                          (isTextDocumentFile(file)
                             ? file.title
                             : file.frame.name) || entry.path.split('/').pop()!,
                         ),
@@ -5573,7 +5810,9 @@ function WorkspaceAppShell({
                           </div>
                         );
                       if (!entry) return null;
-                      if (entry.file.format === 'verd-document') {
+                      if (isTextDocumentFile(entry.file)) {
+                        const isMarkdown =
+                          entry.file.format === 'verd-markdown';
                         const restore = documentRestoreRef.current.get(
                           tab.fileId,
                         );
@@ -5675,78 +5914,121 @@ function WorkspaceAppShell({
                                     </button>
                                   </div>
                                 )}
-                                <WorkspaceDocumentPage
-                                  preview={previewOptions(tab.fileId)}
-                                  canUndo={snapshot.canUndo}
-                                  canRedo={snapshot.canRedo}
-                                  page={{
-                                    commentSurface: commentsFor(tab.fileId),
-                                    onStartAgent:
-                                      presenting || readonly
+                                <DocumentRelativeAssetScope
+                                  session={session}
+                                  sourcePath={entry.path}
+                                >
+                                  <WorkspaceDocumentPage
+                                    preview={previewOptions(tab.fileId)}
+                                    canUndo={snapshot.canUndo}
+                                    canRedo={snapshot.canRedo}
+                                    page={{
+                                      markdownMode: isMarkdown,
+                                      markdownWarnings:
+                                        entry.file.format === 'verd-markdown'
+                                          ? entry.file.markdown?.warnings.map(
+                                              (warning) => warning.message,
+                                            )
+                                          : undefined,
+                                      onUpgradeToNative:
+                                        isMarkdown && !presenting && !readonly
+                                          ? () =>
+                                              void upgradeMarkdownToNative(
+                                                tab.fileId,
+                                              )
+                                          : undefined,
+                                      onConvertToMarkdown:
+                                        !isMarkdown && !presenting && !readonly
+                                          ? () =>
+                                              void convertDocumentToMarkdown(
+                                                tab.fileId,
+                                              )
+                                          : undefined,
+                                      commentSurface: commentsFor(tab.fileId),
+                                      onStartAgent:
+                                        presenting || readonly
+                                          ? undefined
+                                          : () =>
+                                              openAgent({
+                                                fileId: tab.fileId,
+                                                page: true,
+                                              }),
+                                      onOptimize:
+                                        presenting || !optimizationAvailable
+                                          ? undefined
+                                          : (range) =>
+                                              optimize(tab.fileId, {
+                                                kind: 'document',
+                                                range,
+                                              }),
+                                      linkActivation: presenting
+                                        ? 'click'
+                                        : linkActivation,
+                                      onInsertionError: (message) =>
+                                        notify(message, 'error'),
+                                      onInsertImage: isMarkdown
+                                        ? (file) =>
+                                            storeWorkspaceMarkdownImage(
+                                              session,
+                                              entry.path,
+                                              file,
+                                            )
+                                        : async (file) =>
+                                            (
+                                              await storeAttachment(
+                                                session,
+                                                file,
+                                              )
+                                            ).src,
+                                      frameChoices: isMarkdown
                                         ? undefined
-                                        : () =>
-                                            openAgent({
-                                              fileId: tab.fileId,
-                                              page: true,
-                                            }),
-                                    onOptimize:
-                                      presenting || !optimizationAvailable
+                                        : documentFrameChoices,
+                                      linkChoices: isMarkdown
+                                        ? markdownLinkChoicesFor(entry.path)
+                                        : documentLinkChoices,
+                                      value: entry.file.text,
+                                      title:
+                                        entry.file.title ||
+                                        workspaceFileDisplayName(
+                                          entry.path.split('/').pop()!,
+                                        ),
+                                      readonly:
+                                        presenting ||
+                                        readonly ||
+                                        switchingWorkspace ||
+                                        snapshot.mutationsPaused,
+                                      locale,
+                                      saveState: saveStateFor(entry),
+                                      showSaveStatus: false,
+                                      onPresent: presenting
                                         ? undefined
-                                        : (range) =>
-                                            optimize(tab.fileId, {
-                                              kind: 'document',
-                                              range,
-                                            }),
-                                    linkActivation: presenting
-                                      ? 'click'
-                                      : linkActivation,
-                                    onInsertionError: (message) =>
-                                      notify(message, 'error'),
-                                    onInsertImage: async (file) =>
-                                      (await storeAttachment(session, file))
-                                        .src,
-                                    frameChoices: documentFrameChoices,
-                                    linkChoices: documentLinkChoices,
-                                    value: entry.file.text,
-                                    title:
-                                      entry.file.title ||
-                                      documentDisplayName(entry.path),
-                                    readonly:
-                                      presenting ||
-                                      readonly ||
-                                      switchingWorkspace ||
-                                      snapshot.mutationsPaused,
-                                    locale,
-                                    saveState: saveStateFor(entry),
-                                    showSaveStatus: false,
-                                    onPresent: presenting
-                                      ? undefined
-                                      : () => presentDocument(tab.fileId),
-                                    history: historyAdapter,
-                                    restore: restore
-                                      ? {
-                                          revision: restore.revision,
-                                          selection: restore.selection,
-                                        }
-                                      : undefined,
-                                    onChange: onDocumentChange(tab.fileId),
-                                    onReady: documentReady(tab.fileId),
-                                    navigation:
-                                      tab.fileId === activeTabId &&
-                                      navigationRequest?.target.fileId ===
-                                        tab.fileId
-                                        ? navigationRequest
+                                        : () => presentDocument(tab.fileId),
+                                      history: historyAdapter,
+                                      restore: restore
+                                        ? {
+                                            revision: restore.revision,
+                                            selection: restore.selection,
+                                          }
                                         : undefined,
-                                    onNavigationResult,
-                                    onOpenLink: (href) =>
-                                      openPreviewLink(href, tab.fileId),
-                                    onExport: (format) =>
-                                      void workspaceActions.executeAction(
-                                        'workspace.file.export',
-                                        { fileId: tab.fileId, format },
-                                      ),
-                                  }}
-                                />
+                                      onChange: onDocumentChange(tab.fileId),
+                                      onReady: documentReady(tab.fileId),
+                                      navigation:
+                                        tab.fileId === activeTabId &&
+                                        navigationRequest?.target.fileId ===
+                                          tab.fileId
+                                          ? navigationRequest
+                                          : undefined,
+                                      onNavigationResult,
+                                      onOpenLink: (href) =>
+                                        openPreviewLink(href, tab.fileId),
+                                      onExport: (format) =>
+                                        void workspaceActions.executeAction(
+                                          'workspace.file.export',
+                                          { fileId: tab.fileId, format },
+                                        ),
+                                    }}
+                                  />
+                                </DocumentRelativeAssetScope>
                               </div>
                             </div>
                           </WorkspaceContentBoundary>
@@ -6113,6 +6395,8 @@ function WorkspaceAppShell({
               {settingsView ? (
                 <SettingsCenter
                   onSetDefaultFileApplications={onSetDefaultFileApplications}
+                  localAgent={localAgent}
+                  workspaceHandle={activeWorkspace.current?.handle}
                   section={workspaceSettingsSection}
                   onSection={setWorkspaceSettingsSection}
                   onBack={closeMy}
@@ -6165,14 +6449,12 @@ function WorkspaceAppShell({
                       ...snapshot.documents.values(),
                       ...snapshot.files.values(),
                     ].map((e) => ({
-                      id:
-                        e.file.format === 'verd-document'
-                          ? e.file.id
-                          : e.file.frame.id,
-                      title:
-                        e.file.format === 'verd-document'
-                          ? e.file.title
-                          : (e.file.frame.name ?? e.path),
+                      id: isTextDocumentFile(e.file)
+                        ? e.file.id
+                        : e.file.frame.id,
+                      title: isTextDocumentFile(e.file)
+                        ? e.file.title
+                        : (e.file.frame.name ?? e.path),
                       path: e.path,
                     })),
                     storageLocation: workspaceLocation,

@@ -222,6 +222,9 @@ test('document toolbar, link preference and body focus work across container wid
     await expect(
       pane.getByPlaceholder('替换为…', { exact: true }),
     ).toBeInViewport({ ratio: 1 });
+    // An exiting tooltip still owns Escape until its closing animation ends.
+    await page.mouse.move(1, 1);
+    await expect(page.locator('.sue-tooltip:visible')).toHaveCount(0);
     await find.press('Escape');
     await expect(find).toBeHidden();
   }

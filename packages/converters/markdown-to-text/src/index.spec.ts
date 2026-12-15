@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyMarkdownTextLayout,
+  extractMarkdownFrontmatter,
+  extractMarkdownTextLayout,
   parseMarkdownClipboard,
   parseMarkdownToTextDocument,
+  rewriteMarkdownDocumentLinks,
   serializeTextDocumentToMarkdown,
 } from './index';
 import { Alignment } from '@w-sue/board-common';
@@ -124,14 +128,15 @@ describe('parseMarkdownToTextDocument', () => {
     expect(c[3].type).toBe('paragraph');
   });
 
-  it('imports GFM tables with a header row and warns on task lists and html', () => {
+  it('imports GFM tables with alignment, task lists losslessly, and warns on html', () => {
     const { document, warnings } = parseMarkdownToTextDocument(
       [
-        '| a | b |',
-        '| - | - |',
-        '| 1 | 2 |',
+        '| a | b | c |',
+        '| :- | :-: | -: |',
+        '| 1 | 2 | 3 |',
         '',
         '- [ ] todo',
+        '- [x] done',
         '',
         '<div>x</div>',
       ].join('\n'),
@@ -140,11 +145,94 @@ describe('parseMarkdownToTextDocument', () => {
     const table = c[0];
     expect(table.type).toBe('table');
     expect(table.content?.[0].content?.[0].type).toBe('tableHeader');
+    expect(table.content?.[0].content?.[0].content?.[0].attrs).toEqual({
+      textAlign: 'left',
+    });
+    expect(table.content?.[0].content?.[1].content?.[0].attrs).toEqual({
+      textAlign: 'center',
+    });
+    expect(table.content?.[0].content?.[2].content?.[0].attrs).toEqual({
+      textAlign: 'right',
+    });
     expect(table.content?.[1].content?.[0].type).toBe('tableCell');
-    const item = c[1].content?.[0];
-    expect(item?.content?.[0].content?.[0].text).toBe('[ ] ');
-    expect(warnings.some((w) => w.message.includes('Task list'))).toBe(true);
+    expect(c[1].type).toBe('taskList');
+    expect(c[1].content?.[0]).toMatchObject({
+      type: 'taskItem',
+      attrs: { checked: false },
+    });
+    expect(c[1].content?.[1]).toMatchObject({
+      type: 'taskItem',
+      attrs: { checked: true },
+    });
+    expect(warnings.some((w) => w.message.includes('Task list'))).toBe(false);
     expect(warnings.some((w) => w.message.includes('HTML'))).toBe(true);
+
+    const serialized = serializeTextDocumentToMarkdown(document);
+    expect(serialized.markdown).toContain('[ ] todo');
+    expect(serialized.markdown).toContain('[x] done');
+    expect(serialized.markdown).toMatch(/\| :[-]+ \| :[-]+: \| [-]+: \|/);
+  });
+
+  it('preserves YAML frontmatter verbatim without confusing horizontal rules', () => {
+    const source = [
+      '---',
+      'title: Spec',
+      'tags:',
+      '  - arch',
+      '---',
+      '',
+      '# Heading',
+      '',
+      'Body',
+    ].join('\n');
+    const parsed = parseMarkdownToTextDocument(source);
+    expect(parsed.frontmatter).toBe('---\ntitle: Spec\ntags:\n  - arch\n---\n');
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.document.content.content?.[0]).toMatchObject({
+      type: 'heading',
+      attrs: { level: 1 },
+    });
+    const serialized = serializeTextDocumentToMarkdown(parsed.document, {
+      frontmatter: parsed.frontmatter,
+    });
+    expect(
+      serialized.markdown.startsWith(
+        '---\ntitle: Spec\ntags:\n  - arch\n---\n\n# Heading',
+      ),
+    ).toBe(true);
+
+    const rulesOnly = '---\n\nJust text\n\n---\n';
+    expect(extractMarkdownFrontmatter(rulesOnly).frontmatter).toBeUndefined();
+  });
+
+  it('preserves BOM, CRLF, trailing newline and rewrites links/images', () => {
+    const raw =
+      '\uFEFF# Hi\r\n\r\nSee [doc](./a.md#s) and ![img](./assets/x.png)';
+    const { layout, content } = extractMarkdownTextLayout(raw);
+    expect(layout).toEqual({
+      bom: '\uFEFF',
+      newline: '\r\n',
+      trailingNewline: false,
+    });
+    const parsed = parseMarkdownToTextDocument(content);
+    const rewritten = rewriteMarkdownDocumentLinks(
+      parsed.document,
+      (href, kind) =>
+        kind === 'link' && href === './a.md#s'
+          ? './b.md#s'
+          : kind === 'image' && href === './assets/x.png'
+            ? '../assets/x.png'
+            : null,
+    );
+    expect(rewritten.changed).toBe(true);
+    const out = applyMarkdownTextLayout(
+      serializeTextDocumentToMarkdown(rewritten.document).markdown,
+      layout,
+    );
+    expect(out.startsWith('\uFEFF# Hi\r\n')).toBe(true);
+    expect(out.endsWith('\n')).toBe(false);
+    expect(out).toContain('[doc](./b.md#s)');
+    expect(out).toContain('![img](../assets/x.png)');
   });
 });
 

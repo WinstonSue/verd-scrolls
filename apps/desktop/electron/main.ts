@@ -19,12 +19,22 @@ import {
   setDefaultFileApplications,
 } from './file-associations';
 import type {
+  AgentProviderId,
+  AgentProvidersSettingsPatch,
+  CliAgentProviderId,
   LocalAgentRequest,
   QuickFileKind,
   WorkspaceFile,
 } from '@w-sue/verd-board-app/headless';
 import {
-  createLocalCodexRunner,
+  agentProviderLabel,
+  isAgentProviderId,
+  isCliAgentProviderId,
+} from '@w-sue/verd-board-app/headless';
+import {
+  createFileSecretStore,
+  createGlobalConfigAgentSettingsStore,
+  createLocalAgentRunner,
   createWorkspaceEditClientBindings,
   withWorkspaceLock,
   type NativeSnapshot,
@@ -33,6 +43,8 @@ import { realpath, stat } from 'node:fs/promises';
 import {
   normalizeWorkspacePath,
   isCanvasPath,
+  isMarkdownPath,
+  isWorkspaceContentPath,
   quickDiagramKinds,
   workspaceFileDisplayName,
 } from '@w-sue/verd-board-app/headless';
@@ -44,6 +56,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  safeStorage,
   session,
   shell,
   Tray,
@@ -149,11 +162,46 @@ const workspaceEditScope = (senderId: number, handleKey: string) =>
   JSON.stringify([senderId, handleKey]);
 const agentHandoffs = new Map<number, { key: string; url: string }>();
 let codexExecutable: string | undefined;
-const codex = createLocalCodexRunner({
-  executable: () => codexExecutable ?? process.env['VERDBOARD_CODEX_PATH'],
-});
 const codexSettingsPath = () =>
   path.join(app.getPath('userData'), 'codex-executable.json');
+const agentSecretsPath = () =>
+  path.join(app.getPath('userData'), 'agent-secrets.json');
+const canUseSafeStorage = () =>
+  Boolean(
+    safeStorage &&
+    typeof safeStorage.isEncryptionAvailable === 'function' &&
+    safeStorage.isEncryptionAvailable(),
+  );
+const agentSecretStore = createFileSecretStore(agentSecretsPath(), {
+  encrypt: (plaintext) => {
+    if (!canUseSafeStorage())
+      throw new Error('AGENT_SECRET_ENCRYPTION_UNAVAILABLE');
+    return safeStorage.encryptString(plaintext).toString('base64');
+  },
+  decrypt: (ciphertext) => {
+    if (!canUseSafeStorage())
+      throw new Error('AGENT_SECRET_DECRYPTION_UNAVAILABLE');
+    return safeStorage.decryptString(Buffer.from(ciphertext, 'base64'));
+  },
+  requireEncryption: true,
+});
+const agentSettingsStore = createGlobalConfigAgentSettingsStore({
+  readGlobalConfig: async () =>
+    (await workspaceHost.readGlobalConfig())?.value ?? {},
+  writeGlobalConfig: async (value) => {
+    const current = await workspaceHost.readGlobalConfig();
+    await workspaceHost.writeGlobalConfig(value, current?.version);
+  },
+  secretStore: agentSecretStore,
+  legacyCodexExecutablePath: codexSettingsPath,
+  legacyCodexExecutable: () =>
+    codexExecutable ?? process.env['VERDBOARD_CODEX_PATH'],
+});
+const codex = createLocalAgentRunner({
+  settingsStore: agentSettingsStore,
+  secretStore: agentSecretStore,
+  executable: () => codexExecutable ?? process.env['VERDBOARD_CODEX_PATH'],
+});
 const codexScope = (windowId: number, key: string) => windowId + ':' + key;
 const pendingFiles: string[] = [];
 let fileQueue: Promise<unknown> = Promise.resolve();
@@ -497,7 +545,11 @@ async function isQuickFile(source: string) {
 }
 
 async function findCanvasWorkspace(source: string) {
-  if (!isCanvasPath(source) || (await isQuickFile(source))) return null;
+  if (
+    (!isCanvasPath(source) && !isMarkdownPath(source)) ||
+    (await isQuickFile(source))
+  )
+    return null;
   const record = mainWindow && windows.get(mainWindow.webContents.id);
   if (record?.initialWorkspace) {
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -518,7 +570,10 @@ async function findCanvasWorkspace(source: string) {
   const root =
     record?.activeHandle &&
     workspaceHost.workspaces.get(record.activeHandle)?.root;
-  return workspaceManager.findFileOwner(source, root || undefined);
+  const owner = await workspaceManager.findFileOwner(source, root || undefined);
+  if (owner && isMarkdownPath(source) && !isWorkspaceContentPath(owner.path))
+    return null;
+  return owner;
 }
 
 function enqueueFileOperation<T>(task: () => T | Promise<T>): Promise<T> {
@@ -716,12 +771,18 @@ async function handOffWorkspaceFiles(root: string) {
         const source = record.external?.source;
         if (
           !source ||
-          !isCanvasPath(source) ||
+          (!isCanvasPath(source) && !isMarkdownPath(source)) ||
           !relativeChild(canonical, source)
         )
           return null;
         if (await isQuickFile(source)) return null;
         const owner = await workspaceManager.findFileOwner(source, canonical);
+        if (
+          owner &&
+          isMarkdownPath(source) &&
+          !isWorkspaceContentPath(owner.path)
+        )
+          return null;
         return owner?.root === canonical ? record : null;
       }),
     )
@@ -1526,20 +1587,65 @@ function registerWorkspaceHostIpc() {
       throw new Error('WORKSPACE_CHANGED');
     await shell.openExternal(handoff.url);
   });
-  handleTrusted('workspace-host:agent-choose', async (event) => {
-    const result = await dialog.showOpenDialog(
-      windows.get(event.sender.id)!.window,
-      {
-        properties: ['openFile'],
-        title: 'Codex CLI',
-      },
-    );
-    if (result.canceled || !result.filePaths[0]) return false;
-    codexExecutable = result.filePaths[0];
-    await fs.writeFile(codexSettingsPath(), JSON.stringify(codexExecutable), {
-      mode: 0o600,
-    });
-    return true;
+  handleTrusted(
+    'workspace-host:agent-choose',
+    async (event, requested?: CliAgentProviderId) => {
+      const provider: CliAgentProviderId = isCliAgentProviderId(requested)
+        ? requested
+        : 'codex';
+      const result = await dialog.showOpenDialog(
+        windows.get(event.sender.id)!.window,
+        {
+          properties: ['openFile'],
+          title: agentProviderLabel(provider, 'en'),
+        },
+      );
+      if (result.canceled || !result.filePaths[0]) return false;
+      const chosen = result.filePaths[0];
+      if (provider === 'codex') {
+        codexExecutable = chosen;
+        await fs.writeFile(codexSettingsPath(), JSON.stringify(chosen), {
+          mode: 0o600,
+        });
+      }
+      await codex.writeSettings({
+        providers: { [provider]: { executablePath: chosen } },
+      });
+      return true;
+    },
+  );
+  handleTrusted('workspace-host:agent-settings-read', () =>
+    codex.readSettings(),
+  );
+  handleTrusted(
+    'workspace-host:agent-settings-write',
+    (_event, patch: AgentProvidersSettingsPatch) => codex.writeSettings(patch),
+  );
+  handleTrusted('workspace-host:agent-status-list', (event) => {
+    const active = windows.get(event.sender.id)?.activeHandle;
+    const root = active
+      ? workspaceHost.workspaces.get(active)?.root
+      : undefined;
+    return codex.listProviderStatuses(root);
+  });
+  handleTrusted(
+    'workspace-host:agent-provider-test',
+    (event, provider: AgentProviderId) => {
+      if (!isAgentProviderId(provider))
+        throw new Error('INVALID_AGENT_PROVIDER');
+      const active = windows.get(event.sender.id)?.activeHandle;
+      const root = active
+        ? workspaceHost.workspaces.get(active)?.root
+        : undefined;
+      return codex.testProvider(provider, root);
+    },
+  );
+  handleTrusted('workspace-host:agent-mcp-setup', (event, handle) => {
+    const active = handle?.key ?? windows.get(event.sender.id)?.activeHandle;
+    const root = active
+      ? workspaceHost.workspaces.get(active)?.root
+      : undefined;
+    return codex.readMcpSetup(root);
   });
   handleTrusted('workspace-host:reveal-location', async (_, h) => {
     const error = await shell.openPath(workspaceRoot(h));

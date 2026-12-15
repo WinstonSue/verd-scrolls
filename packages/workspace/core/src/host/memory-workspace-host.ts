@@ -21,6 +21,8 @@ import {
   conflictCommit,
   isCanvasPath,
   isDocumentPath,
+  isMarkdownPath,
+  WORKSPACE_MARKDOWN_MAX_BYTES,
   normalizeWorkspacePath,
   normalizeTrashEntryId,
   parentWorkspacePath,
@@ -566,12 +568,18 @@ export const createMemoryWorkspaceHost = (
           ...(node.kind === 'directory' ? { folderId: folderId(path) } : {}),
           canvas: node.kind === 'file' && isCanvasPath(path),
           document: (node.kind === 'file' && isDocumentPath(path)) || undefined,
+          markdown:
+            (node.kind === 'file' &&
+              isMarkdownPath(path) &&
+              isWorkspaceContentPath(path)) ||
+            undefined,
           version: node.kind === 'file' ? node.version : undefined,
           size: node.kind === 'file' ? node.content.length : undefined,
         }))
         .sort((a, b) => a.path.localeCompare(b.path));
       const canvases: WorkspaceHostSnapshot['canvases'] = [];
       const documents: WorkspaceHostSnapshot['documents'] = [];
+      const markdowns: NonNullable<WorkspaceHostSnapshot['markdowns']> = [];
       const diagnostics: WorkspaceHostSnapshot['diagnostics'] = [];
       entries
         .filter(
@@ -653,6 +661,44 @@ export const createMemoryWorkspaceHost = (
             diagnostics.push({ path: entry.path, message });
           }
         });
+      const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+      entries
+        .filter(
+          (entry) =>
+            entry.markdown && isWorkspaceContentPath(entry.path, entries),
+        )
+        .forEach((entry) => {
+          const node = workspace.nodes.get(entry.path);
+          if (!node || node.kind !== 'file') return;
+          if (node.content.byteLength > WORKSPACE_MARKDOWN_MAX_BYTES) {
+            const message = 'Markdown file exceeds 2 MiB size limit';
+            markdowns.push({
+              path: entry.path,
+              version: node.version,
+              content: null,
+              diagnostic: message,
+            });
+            diagnostics.push({ path: entry.path, message });
+            return;
+          }
+          try {
+            markdowns.push({
+              path: entry.path,
+              version: node.version,
+              content: utf8.decode(node.content),
+            });
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            markdowns.push({
+              path: entry.path,
+              version: node.version,
+              content: null,
+              diagnostic: message,
+            });
+            diagnostics.push({ path: entry.path, message });
+          }
+        });
       return {
         config: workspace.config,
         session: workspace.session ? { ...workspace.session } : null,
@@ -670,6 +716,7 @@ export const createMemoryWorkspaceHost = (
         }),
         canvases,
         documents,
+        markdowns,
         trash: [...workspace.trash.values()].map((entry) => ({
           entryId: entry.entryId,
           originalPath: entry.originalPath,

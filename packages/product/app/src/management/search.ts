@@ -1,5 +1,12 @@
 import { cellSearchTexts } from '@w-sue/board-core';
 import type { WorkspaceFile } from '@w-sue/verd-board-workspace';
+
+const isTextFile = (
+  file: WorkspaceFile,
+): file is Extract<
+  WorkspaceFile,
+  { format: 'verd-document' | 'verd-markdown' }
+> => file.format === 'verd-document' || file.format === 'verd-markdown';
 export interface SearchFragment {
   text: string;
   normalized?: string;
@@ -37,13 +44,14 @@ export function extractSearchRecord(
   path: string,
 ): SearchRecord {
   const revision = searchRevision(file);
+  const props = file.format !== 'verd-markdown' ? file.properties : undefined;
   const metadata = [
-    ...(file.properties?.tags ?? []),
-    file.properties?.status ?? '',
-    file.properties?.source ?? '',
+    ...(props?.tags ?? []),
+    props?.status ?? '',
+    props?.source ?? '',
   ].join(' ');
   const fragments: SearchFragment[] = [];
-  if (file.format === 'verd-document') {
+  if (isTextFile(file)) {
     type TextNode = { type: string; text?: string; content?: TextNode[] };
     const leafNodes = new Set([
       'attachment',

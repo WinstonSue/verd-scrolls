@@ -64,6 +64,8 @@ import {
   conflictCommit,
   isCanvasPath,
   isDocumentPath,
+  isMarkdownPath,
+  WORKSPACE_MARKDOWN_MAX_BYTES,
   normalizeWorkspacePath,
   normalizeTrashEntryId,
   normalizeWorkspaceSessionState,
@@ -1676,6 +1678,10 @@ const createFsWorkspaceHostInner = (
           kind: 'file',
           canvas: isCanvasPath(relativePath),
           document: isDocumentPath(relativePath) || undefined,
+          markdown:
+            (isMarkdownPath(relativePath) &&
+              isWorkspaceContentPath(relativePath)) ||
+            undefined,
           version: deferred
             ? undefined
             : ((await versionAt(root, relativePath)) ?? undefined),
@@ -1896,6 +1902,55 @@ const createFsWorkspaceHostInner = (
           diagnostics.push({ path: entry.path, message });
         }
       }
+      const markdowns: NonNullable<WorkspaceHostSnapshot['markdowns']> = [];
+      const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+      for (const entry of entries) {
+        if (!entry.markdown || !isWorkspaceContentPath(entry.path, entries))
+          continue;
+        if (
+          entry.size !== undefined &&
+          entry.size > WORKSPACE_MARKDOWN_MAX_BYTES
+        ) {
+          const message = 'Markdown file exceeds 2 MiB size limit';
+          markdowns.push({
+            path: entry.path,
+            version: entry.version ?? entry.metadataRevision ?? '',
+            content: null,
+            diagnostic: message,
+          });
+          diagnostics.push({ path: entry.path, message });
+          continue;
+        }
+        try {
+          const raw = await fs.readFile(absolute(workspace.root, entry.path));
+          if (raw.byteLength > WORKSPACE_MARKDOWN_MAX_BYTES) {
+            const message = 'Markdown file exceeds 2 MiB size limit';
+            markdowns.push({
+              path: entry.path,
+              version: entry.version ?? sha256(raw),
+              content: null,
+              diagnostic: message,
+            });
+            diagnostics.push({ path: entry.path, message });
+            continue;
+          }
+          markdowns.push({
+            path: entry.path,
+            version: entry.version ?? sha256(raw),
+            content: utf8.decode(raw),
+          });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          markdowns.push({
+            path: entry.path,
+            version: entry.version ?? '',
+            content: null,
+            diagnostic: message,
+          });
+          diagnostics.push({ path: entry.path, message });
+        }
+      }
       const trashRoot = metaPath(workspace.root, TRASH_DIR);
       const trash: WorkspaceHostSnapshot['trash'] = [];
       for (const name of await fs
@@ -1942,6 +1997,7 @@ const createFsWorkspaceHostInner = (
         resources,
         canvases,
         documents,
+        markdowns,
         trash,
         diagnostics,
       };

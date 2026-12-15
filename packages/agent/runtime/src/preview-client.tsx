@@ -36,7 +36,7 @@ declare global {
 }
 window.renderAgentPreview = async (files, fileId, format) => {
   const file = files.find(
-    (f) => (f.format === 'verd-document' ? f.id : f.frame.id) === fileId,
+    (f) => (f.format === 'verd-frame' ? f.frame.id : f.id) === fileId,
   );
   if (!file) throw new Error('Unknown preview target');
   const pluginSet = createFramePluginSet([
@@ -53,7 +53,7 @@ window.renderAgentPreview = async (files, fileId, format) => {
   if (diagnostics.length) throw new Error(JSON.stringify(diagnostics));
   const snapshot = { store };
   const documents = new Map(
-    files.filter((f) => f.format === 'verd-document').map((d) => [d.id, d]),
+    files.filter((f) => f.format !== 'verd-frame').map((d) => [d.id, d]),
   );
   const renderDocument = (id: string, seen: string[]): React.ReactNode => {
     const doc = documents.get(id);
@@ -128,7 +128,7 @@ window.renderAgentPreview = async (files, fileId, format) => {
   });
   const references = makeReferences([fileId]);
   const warnings: { code: string; cellId?: string; message: string }[] = [];
-  if (file.format === 'verd-document') {
+  if (file.format !== 'verd-frame') {
     if (format !== 'png') throw new Error('Document preview supports PNG');
     const host = document.getElementById('root')!;
     host.style.cssText =

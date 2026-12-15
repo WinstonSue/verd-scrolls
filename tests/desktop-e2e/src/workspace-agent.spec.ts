@@ -198,12 +198,16 @@ test('optimizes a selection in a standalone Markdown window', async () => {
       .locator('.tiptap');
     await expect(editor).toHaveText('Target words stay');
     await editor.click();
-    await editor.press('Home');
-    for (let index = 0; index < 'Target'.length; index++)
-      await editor.press('Shift+ArrowRight');
-    await expect
-      .poll(() => standalone.evaluate(() => getSelection()?.toString()))
-      .toBe('Target');
+    await expect(editor).toBeFocused();
+    await standalone.keyboard.press('Home');
+    const selection = () =>
+      standalone.evaluate(() => getSelection()?.toString());
+    await expect.poll(selection).toBe('');
+    const word = 'Target';
+    for (let index = 0; index < word.length; index++) {
+      await standalone.keyboard.press('Shift+ArrowRight');
+      await expect.poll(selection).toBe(word.slice(0, index + 1));
+    }
     await standalone
       .getByRole('toolbar', { name: '文字格式' })
       .getByRole('button', { name: 'AI 优化', exact: true })

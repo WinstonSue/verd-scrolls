@@ -20,6 +20,8 @@ import {
   conflictCommit,
   isCanvasPath,
   isDocumentPath,
+  isMarkdownPath,
+  WORKSPACE_MARKDOWN_MAX_BYTES,
   normalizeWorkspacePath,
   normalizeTrashEntryId,
   parentWorkspacePath,
@@ -1078,12 +1080,18 @@ export const createWebWorkspaceHost = (
           canvas: node.kind === 'file' && isCanvasPath(node.path),
           document:
             (node.kind === 'file' && isDocumentPath(node.path)) || undefined,
+          markdown:
+            (node.kind === 'file' &&
+              isMarkdownPath(node.path) &&
+              isWorkspaceContentPath(node.path)) ||
+            undefined,
           version: node.kind === 'file' ? node.version : undefined,
           size: node.kind === 'file' ? node.size : undefined,
         }))
         .sort((a, b) => a.path.localeCompare(b.path));
       const canvases: WorkspaceHostSnapshot['canvases'] = [];
       const documents: WorkspaceHostSnapshot['documents'] = [];
+      const markdowns: NonNullable<WorkspaceHostSnapshot['markdowns']> = [];
       const diagnostics: WorkspaceHostSnapshot['diagnostics'] = [];
       if (
         stored.some(
@@ -1179,6 +1187,44 @@ export const createWebWorkspaceHost = (
           diagnostics.push({ path: node.path, message });
         }
       }
+      const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+      for (const node of stored) {
+        if (
+          node.kind !== 'file' ||
+          !isWorkspaceContentPath(node.path, entries) ||
+          !isMarkdownPath(node.path)
+        )
+          continue;
+        if (node.size > WORKSPACE_MARKDOWN_MAX_BYTES) {
+          const message = 'Markdown file exceeds 2 MiB size limit';
+          markdowns.push({
+            path: node.path,
+            version: node.version,
+            content: null,
+            diagnostic: message,
+          });
+          diagnostics.push({ path: node.path, message });
+          continue;
+        }
+        try {
+          const bytes = await decode(node.content);
+          markdowns.push({
+            path: node.path,
+            version: node.version,
+            content: utf8.decode(bytes),
+          });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          markdowns.push({
+            path: node.path,
+            version: node.version,
+            content: null,
+            diagnostic: message,
+          });
+          diagnostics.push({ path: node.path, message });
+        }
+      }
       return {
         config: meta.config,
         session: meta.session,
@@ -1196,6 +1242,7 @@ export const createWebWorkspaceHost = (
         }),
         canvases,
         documents,
+        markdowns,
         trash: trashed.map((entry) => ({
           entryId: entry.entryId,
           originalPath: entry.originalPath,

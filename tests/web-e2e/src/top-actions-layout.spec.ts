@@ -87,8 +87,12 @@ for (const width of [540, 800, 1440]) {
           `canvas-find-${collapsed ? 'collapsed' : 'expanded'}.png`,
         ),
       });
-      if (collapsed) await input.press('Escape');
-      else await close.click();
+      if (collapsed) {
+        // Keep the shortcut targeted at the search field, outside tooltip dismissal.
+        await page.mouse.move(1, 1);
+        await expect(page.locator('.sue-tooltip:visible')).toHaveCount(0);
+        await input.press('Escape');
+      } else await close.click();
       await expect(search).toHaveCount(0);
       await expect(canvas).toBeFocused();
       await expect(

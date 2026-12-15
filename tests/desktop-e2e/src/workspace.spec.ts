@@ -116,6 +116,7 @@ test('Desktop shows ordinary originals and migrates project resources without pa
     path.join(workspace, '.verd-resources/history/hidden.verd'),
     '{}',
   );
+  await seedEmptyCanvas(workspace);
   const page = await launch();
   const directory = directoryRow(page, '原件');
   await directory.locator('.file-tree-dir-toggle').click();

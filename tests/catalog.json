@@ -392,6 +392,7 @@
         "packages/workspace/core/src/session/workspace-git.spec.ts",
         "packages/workspace/core/src/session/workspace-navigation.spec.ts",
         "packages/workspace/core/src/session/workspace-session-documents.spec.ts",
+        "packages/workspace/core/src/session/workspace-session-markdown.spec.ts",
         "packages/workspace/core/src/session/workspace-session.spec.ts",
         "packages/workspace/core/src/session/workspace-snapshot-cache.spec.ts",
         "packages/workspace/core/src/workspace-skills.spec.ts"
@@ -428,8 +429,10 @@
         "packages/agent/runtime/src/architecture-authoring.spec.ts",
         "packages/agent/runtime/src/authoring.spec.ts",
         "packages/agent/runtime/src/comment-authoring.spec.ts",
+        "packages/agent/runtime/src/mcp/mcp-server.spec.ts",
         "packages/agent/runtime/src/node/agent-resources.spec.ts",
         "packages/agent/runtime/src/node/local-codex.spec.ts",
+        "packages/agent/runtime/src/node/providers/providers.spec.ts",
         "packages/agent/runtime/src/node/workspace-edit-clients.spec.ts",
         "packages/agent/runtime/src/node/workspace-edit-lease.spec.ts",
         "packages/agent/runtime/src/node/workspace-git.spec.ts",
@@ -1865,6 +1868,23 @@
         "web"
       ],
       "tests": ["tests/web-e2e/src/knowledge-links.spec.ts"],
+      "inputs": ["scripts/test-agent-resources.mjs"]
+    },
+    {
+      "id": "e2e:web:workspace-markdown",
+      "layer": "host",
+      "responsibility": "shared-product-browser",
+      "feature": "workspace-markdown",
+      "runner": "playwright",
+      "host": "web",
+      "runtime": "production",
+      "packages": [
+        "@w-sue/verd-board-app",
+        "@w-sue/verd-board-ui",
+        "service",
+        "web"
+      ],
+      "tests": ["tests/web-e2e/src/workspace-markdown.spec.ts"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },
     {

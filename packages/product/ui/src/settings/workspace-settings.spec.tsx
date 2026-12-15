@@ -12,6 +12,11 @@ import {
   WorkspaceSettings,
   type WorkspaceSettingsProps,
 } from './workspace-settings';
+import { SettingsCenter } from './settings-center';
+import type {
+  AgentProvidersSettingsView,
+  AgentSettingsHostClient,
+} from './agent-provider-settings';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -608,4 +613,111 @@ it('explains how to use ready external AI tools without empty diagnostics', asyn
   expect(status.textContent).toContain('External AI assistants');
   expect(status.textContent).toContain('Authoring tools ready');
   expect(status.textContent).toContain('ask it to read AGENTS.md');
+});
+
+it('configures BYOK Agent providers, tests connectivity, and shows MCP setup snippets in personal.agent', async () => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  let state: AgentProvidersSettingsView = {
+    version: 1,
+    activeProvider: 'openai-compatible',
+    codex: {},
+    claude: {},
+    gemini: {},
+    opencode: {},
+    'openai-compatible': {
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4.1',
+      apiKeyEnvVar: 'OPENAI_API_KEY',
+      maxToolSteps: 8,
+      hasApiKey: true,
+      apiKeyHint: 'sk-...7788',
+    },
+    'anthropic-compatible': {
+      baseUrl: 'https://api.anthropic.com',
+      model: 'claude-sonnet-4-20250514',
+      apiKeyEnvVar: 'ANTHROPIC_API_KEY',
+      maxToolSteps: 8,
+      hasApiKey: false,
+    },
+  };
+  const localAgent: AgentSettingsHostClient = {
+    readSettings: vi.fn(async () => state),
+    writeSettings: vi.fn(async (patch) => {
+      if (patch.activeProvider)
+        state = { ...state, activeProvider: patch.activeProvider };
+      if (patch.providers?.['openai-compatible']?.apiKey === null) {
+        state = {
+          ...state,
+          'openai-compatible': {
+            ...state['openai-compatible'],
+            hasApiKey: false,
+            apiKeyHint: undefined,
+          },
+        };
+      }
+      return state;
+    }),
+    listProviderStatuses: vi.fn(async () => [
+      {
+        provider: 'openai-compatible',
+        available: true,
+        configured: true,
+        model: 'gpt-4.1',
+        handoffMode: 'in-app',
+      },
+    ]),
+    testProvider: vi.fn(async () => ({
+      provider: 'openai-compatible',
+      available: true,
+      configured: true,
+      version: 'gpt-4.1',
+      handoffMode: 'in-app',
+    })),
+    readMcpSetup: vi.fn(async () => ({
+      command: '/ws/.verdscrolls/shared/bin/verd',
+      args: ['mcp', '--workspace', '/ws'],
+      workspaceRoot: '/ws',
+      ready: true,
+      snippets: {
+        claudeCode:
+          'claude mcp add verdboard -- /ws/.verdscrolls/shared/bin/verd mcp --workspace /ws',
+        codexCli:
+          '[mcp_servers.verdboard]\ncommand = "/ws/.verdscrolls/shared/bin/verd"',
+        cursor: '{"mcpServers":{"verdboard":{}}}',
+        geminiCli: '{"mcpServers":{"verdboard":{}}}',
+        openCode: '{"mcp":{"verdboard":{}}}',
+      },
+    })),
+  };
+  await act(async () => {
+    root.render(
+      <I18nProvider defaultLanguage="zh" persistLanguage={false}>
+        <WorkspaceDesignProvider>
+          <SettingsCenter
+            section="personal.agent"
+            onSection={() => {}}
+            onBack={() => {}}
+            localAgent={localAgent}
+          />
+        </WorkspaceDesignProvider>
+      </I18nProvider>,
+    );
+  });
+  await act(async () => {});
+  expect(testId('agent-byok-form')).toBeTruthy();
+  expect(testId('agent-provider-status-tag').textContent).toContain('已就绪');
+  await click(testId('agent-provider-test'));
+  expect(localAgent.testProvider).toHaveBeenCalledWith('openai-compatible');
+  expect(testId('agent-provider-feedback').textContent).toContain('连接正常');
+  expect(testId('agent-mcp-snippet').textContent).toContain('claude mcp add');
+  await click(testId('agent-mcp-tab-codexCli'));
+  expect(testId('agent-mcp-snippet').textContent).toContain(
+    '[mcp_servers.verdboard]',
+  );
+  await click(testId('agent-byok-clear-key'));
+  expect(localAgent.writeSettings).toHaveBeenCalledWith({
+    providers: { 'openai-compatible': { apiKey: null } },
+  });
 });

@@ -657,3 +657,42 @@ test('paused submit and wait never fetch, then resume the same ID through packag
     console.log = restore;
   }
 });
+
+test('deriveConfiguration resolves a linked Git worktree from its registered primary checkout', async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'verd-worktree-cfg-'));
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  const primary = path.join(base, 'repo');
+  const worktree = path.join(base, 'repo-feat');
+  const gitWorktreeDir = path.join(primary, '.git', 'worktrees', 'repo-feat');
+  await fs.mkdir(gitWorktreeDir, { recursive: true });
+  await fs.mkdir(worktree, { recursive: true });
+  await fs.writeFile(path.join(gitWorktreeDir, 'commondir'), '../..\n');
+  await fs.writeFile(
+    path.join(worktree, '.git'),
+    `gitdir: ${gitWorktreeDir}\n`,
+  );
+  const original = {
+    version: 1,
+    hosts: { host: { ssh: 'host', cacheDir: '~/cache' } },
+    projects: {
+      verd: {
+        root: primary,
+        host: 'host',
+        requiresGui: true,
+        prepare: [['pnpm', 'install']],
+      },
+    },
+  };
+  const before = structuredClone(original);
+  const { id, project, config } = deriveConfiguration(original, worktree);
+  assert.equal(id, 'verd');
+  assert.equal(project.root, path.resolve(worktree));
+  assert.equal(config.projects['verd-dev'].root, path.resolve(worktree));
+  assert.equal(config.projects['verd-web'].root, path.resolve(worktree));
+  assert.equal(config.projects['verd-units'].root, path.resolve(worktree));
+  assert.equal(
+    project.env.VERD_VERIFICATION_CACHE,
+    '~/cache/verd-verification/verd',
+  );
+  assert.deepEqual(original, before);
+});

@@ -23,9 +23,10 @@ import {
   type FrameFileV2,
 } from '@w-sue/verd-board-workspace';
 import {
+  isTextDocumentFile,
   isWorkspaceFile,
   workspaceFileId,
-  type DocumentFileV1,
+  type WorkspaceTextDocumentFile,
 } from '@w-sue/verd-board-workspace';
 import { buildWorkspaceReferenceGraph } from '@w-sue/verd-board-workspace';
 import { AttachmentCard, ResourceReader } from './resource-reader';
@@ -42,7 +43,10 @@ export function versionSnapshot(
   versionId: string,
 ): WorkspaceSessionSnapshot {
   const files = new Map<string, WorkspaceFileEntry<FrameFileV2>>();
-  const documents = new Map<string, WorkspaceFileEntry<DocumentFileV1>>();
+  const documents = new Map<
+    string,
+    WorkspaceFileEntry<WorkspaceTextDocumentFile>
+  >();
   const fileIdByPath = new Map<string, string>();
   for (const item of versionFiles) {
     if (!/\.verd(?:(?:-doc)?\.json)?$/.test(item.path)) continue;
@@ -368,7 +372,7 @@ export function ContentVersionPreview({
               )}
             </section>
           )}
-          {file?.format === 'verd-document' && (
+          {file && isTextDocumentFile(file) && (
             <DocumentPreview
               value={file.text}
               renderFrameReference={({ targetFrameId, instanceId }) => (

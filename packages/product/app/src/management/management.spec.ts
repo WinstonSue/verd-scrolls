@@ -3,7 +3,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, it, expect, vi } from 'vitest';
 import { captureTrashMove } from '../session/workspace-trash-feedback';
 import { createWebWorkspaceHost } from '../host/web-workspace-host';
-import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import {
+  createDocumentFile,
+  parseWorkspaceMarkdownFile,
+} from '@w-sue/verd-board-workspace';
 import { openWorkspaceSession } from '@w-sue/verd-board-workspace';
 import { extractSearchRecord, searchRecords } from './search';
 import {
@@ -492,4 +495,20 @@ it('undoing a move preserves favorites added after the move', async () => {
   } finally {
     session.dispose();
   }
+});
+
+it('indexes workspace Markdown files for full-text body search', () => {
+  const md = parseWorkspaceMarkdownFile(
+    'docs/guide.md',
+    '# Architecture\n\nThis paragraph contains SEARCHABLE_MD_BODY_TERM.\n',
+  );
+  const record = extractSearchRecord(md, 'docs/guide.md');
+  expect(record.title).toBe('guide');
+  const hits = searchRecords([record], 'searchable_md_body_term', 'body');
+  expect(hits).toHaveLength(1);
+  expect(hits[0]).toMatchObject({
+    id: md.id,
+    path: 'docs/guide.md',
+    source: 'content',
+  });
 });

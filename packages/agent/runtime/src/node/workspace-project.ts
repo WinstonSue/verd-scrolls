@@ -20,7 +20,7 @@ export const agentGuideBlock = `${START}
 
 Read \`.verdscrolls/shared/skills/verd-authoring/SKILL.md\` before editing native content.
 From this workspace root run \`.verdscrolls/shared/bin/verd context --json\`
-(Windows: \`.verdscrolls\\shared\\bin\\verd.cmd context --json\`).
+(Windows: \`.verdscrolls\\shared\\bin\\verd.cmd context --json\`), or connect via MCP using \`.verdscrolls/shared/bin/verd mcp --workspace .\`.
 Use that project context, rules and installed patterns to plan, validate, preview and apply edits.
 Before writing, acquire the workspace editing lease with \`verd edit-lock acquire\`.
 Renew it explicitly while working and pass its private credential file with \`--lease\`.
@@ -396,9 +396,9 @@ export const readWorkspaceProjectContext = (root: string) =>
                 path: e.path,
                 format: e.file.format,
                 title:
-                  e.file.format === 'verd-document'
-                    ? e.file.title
-                    : (e.file.frame.name ?? e.path),
+                  e.file.format === 'verd-frame'
+                    ? (e.file.frame.name ?? e.path)
+                    : e.file.title,
               },
             ]
           : [],

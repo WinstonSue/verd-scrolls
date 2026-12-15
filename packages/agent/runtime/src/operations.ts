@@ -143,9 +143,15 @@ export function runOperations(
         op.file.format !== e.file.format
       )
         throw new Error('Replacement must preserve file identity and kind');
-      const comments = e.file.comments;
+      const comments =
+        e.file.format !== 'verd-markdown' ? e.file.comments : undefined;
       e.file = clone(op.file);
-      if (e.file.comments === undefined && comments) e.file.comments = comments;
+      if (
+        e.file.format !== 'verd-markdown' &&
+        e.file.comments === undefined &&
+        comments
+      )
+        e.file.comments = comments;
       if (e.file.format === 'verd-document' && e.file.comments)
         e.file.comments = reconcileTextComments(
           e.file.text.content,
@@ -155,6 +161,8 @@ export function runOperations(
       continue;
     }
     if (op.type === 'comment.create') {
+      if (e.file.format === 'verd-markdown')
+        throw new Error('Comments require a native document or canvas');
       if (!op.body.trim()) throw new Error('Comment body must not be empty');
       const id = allocate(op.id);
       if (e.file.comments?.some((thread) => thread.id === id))
@@ -184,6 +192,8 @@ export function runOperations(
       op.type === 'comment.setKind' ||
       op.type === 'comment.setAnchor'
     ) {
+      if (e.file.format === 'verd-markdown')
+        throw new Error('Comments require a native document or canvas');
       const thread = e.file.comments?.find(
         (comment) => comment.id === op.commentId,
       );
@@ -231,11 +241,15 @@ export function runOperations(
       for (const [oldId, newId] of remapped.idMap) idMap[oldId] = newId;
       for (const file of remapped.files) {
         const name =
-          file.format === 'verd-document'
-            ? file.title
-            : (file.frame.name ?? 'Canvas');
+          file.format === 'verd-frame'
+            ? (file.frame.name ?? 'Canvas')
+            : file.title;
         const suffix =
-          file.format === 'verd-document' ? '.verd-doc.json' : '.verd';
+          file.format === 'verd-frame'
+            ? '.verd'
+            : file.format === 'verd-markdown'
+              ? '.md'
+              : '.verd-doc.json';
         const copiedId = workspaceFileId(file);
         entries.set(copiedId, {
           file,

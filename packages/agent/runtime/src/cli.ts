@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createFsWorkspaceHost } from './node/workspace-host-fs';
 import * as fs from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -14,20 +13,12 @@ import {
 } from '@w-sue/verd-board-agent-patterns/agent';
 import {
   isWorkspaceFile,
-  isFrameFileV2,
-  cellOwnerIndex,
-  storeAttachment,
-  openWorkspaceSession,
-  workspaceFileId,
-  validateNativeWorkspace,
   WORKSPACE_RULES,
   type WorkspaceEditCredential,
   type WorkspaceEditLockRequest,
 } from '@w-sue/verd-board-workspace';
-import { canonicalRoot } from '@w-sue/verd-board-file-workspace';
 import { describeAuthoring, prepareAuthoringBatch } from './authoring';
 import { applyPreparedBatch } from './apply';
-import { inspectComments } from './comment-context';
 import {
   checkedAuthoringLease,
   editWorkspaceLease,
@@ -40,34 +31,22 @@ import {
   inspectWorkspaceAgent,
 } from './node/workspace-project';
 import { initializeWorkspaceProject } from './node/workspace-init';
-import type { PreparedBatch } from './types';
 import {
-  deriveBoardTextPlainText,
-  parseWorkspaceLink,
-} from '@w-sue/board-common';
+  applyPlanOverlay,
+  checkedOutputPath,
+  commentOperation,
+  importWorkspaceResource,
+  inspectWorkspace,
+  validateWorkspace,
+} from './node/workspace-operations';
+import type { PreparedBatch } from './types';
+import type { CommentAnchor, CommentStatus } from '@w-sue/board-common';
 
 async function readJson(input: string) {
   if (input !== '-') return JSON.parse(await fs.readFile(input, 'utf8'));
   let source = '';
   for await (const chunk of process.stdin) source += chunk;
   return JSON.parse(source);
-}
-async function checkedOutput(root: string, output: string) {
-  const [workspaceRoot, destination] = await Promise.all([
-    canonicalRoot(root),
-    canonicalRoot(path.resolve(output)),
-  ]);
-  const relative = path.relative(workspaceRoot, destination);
-  if (
-    !relative ||
-    (!relative.startsWith('..' + path.sep) &&
-      relative !== '..' &&
-      !path.isAbsolute(relative))
-  )
-    throw new Error(
-      'INVALID_OUTPUT: write plans, credentials and previews outside the workspace',
-    );
-  return destination;
 }
 export async function runCli(
   args: string[],
@@ -109,6 +88,16 @@ export async function runCli(
     init: ['shared', 'name', 'lease'],
     doctor: ['repair', 'shared', 'lease'],
     'edit-lock': ['owner', 'label', 'lease', 'out'],
+    comment: [
+      'file',
+      'cell',
+      'comment',
+      'anchor',
+      'body',
+      'status',
+      'id',
+      'lease',
+    ],
   };
   const allowed = new Set(['workspace', 'json', ...(extras[command] ?? [])]);
   for (const key of flags.keys())
@@ -154,6 +143,11 @@ export async function runCli(
           'edit-lock acquire --owner ID [--label TEXT] [--out CREDENTIAL.json]',
           'edit-lock renew|release --lease CREDENTIAL.json',
           'edit-lock status',
+          'comment list --file FILE_ID [--cell CELL_ID]',
+          'comment create --file FILE_ID --anchor JSON --body TEXT --lease CREDENTIAL.json',
+          'comment reply --file FILE_ID --comment ID --body TEXT --lease CREDENTIAL.json',
+          'comment set-status --file FILE_ID --comment ID --status open|resolved --lease CREDENTIAL.json',
+          'mcp [--workspace PATH]',
         ],
         common: '--workspace PATH --json',
       },
@@ -184,7 +178,7 @@ export async function runCli(
             : undefined;
     if (!request) throw new Error('Unknown edit-lock action');
     const output = flags.has('out')
-      ? await checkedOutput(root, option('out'))
+      ? await checkedOutputPath(root, option('out'))
       : undefined;
     if (
       output &&
@@ -277,57 +271,77 @@ export async function runCli(
       'preview',
       'apply',
       'resource-import',
+      'comment',
     ].includes(command)
   )
     throw new Error('Unknown command: ' + command);
   const root = await discoverWorkspace(process.cwd(), workspace);
   if (command === 'resource-import') {
-    const source = path.resolve(option('input'));
-    const name = path.basename(source);
-    const extension = path.extname(name).toLowerCase();
-    const mime =
-      flags.get('mime') ||
-      (
-        {
-          '.pdf': 'application/pdf',
-          '.mp3': 'audio/mpeg',
-          '.mp4': 'video/mp4',
-          '.webm': 'video/webm',
-          '.wav': 'audio/wav',
-          '.png': 'image/png',
-          '.jpg': 'image/jpeg',
-          '.jpeg': 'image/jpeg',
-          '.webp': 'image/webp',
-          '.gif': 'image/gif',
-        } as Record<string, string>
-      )[extension] ||
-      'application/octet-stream';
-    const limit =
-      (/^image\//.test(mime) ? 10 : /^(audio|video)\//.test(mime) ? 100 : 50) *
-      1024 *
-      1024;
-    if ((await fs.stat(source)).size > limit)
-      throw new Error('Attachment exceeds size limit');
-    const lease = await credential();
-    await checkedAuthoringLease(root, lease);
-    const host = createFsWorkspaceHost({
-      defaultRoot: () => root,
-      editActor: 'agent',
-      editLease: () => lease,
-    });
-    const handle = await host.openWorkspace({ path: root });
-    if (!handle) throw new Error('Workspace could not be opened');
-    const session = await openWorkspaceSession(host, handle);
-    try {
+    return {
+      result: await importWorkspaceResource(root, {
+        inputPath: option('input'),
+        mime: flags.get('mime'),
+        credential: await credential(),
+      }),
+    };
+  }
+  if (command === 'comment') {
+    const action = positional[0] ?? 'list';
+    const fileId = option('file');
+    if (action === 'list') {
       return {
-        result: await storeAttachment(
-          session,
-          new File([await fs.readFile(source)], name, { type: mime }),
-        ),
+        result: await commentOperation(root, {
+          action: 'list',
+          fileId,
+          cellId: flags.get('cell'),
+        }),
       };
-    } finally {
-      await host.closeWorkspace(handle);
     }
+    if (action === 'create') {
+      const anchor = JSON.parse(option('anchor')) as CommentAnchor;
+      const result = await commentOperation(root, {
+        action: 'create',
+        fileId,
+        id: flags.get('id'),
+        anchor,
+        body: option('body'),
+        credential: await credential(),
+      });
+      return {
+        result,
+        exitCode: result.applied ? 0 : 1,
+      };
+    }
+    if (action === 'reply') {
+      const result = await commentOperation(root, {
+        action: 'reply',
+        fileId,
+        commentId: option('comment'),
+        body: option('body'),
+        credential: await credential(),
+      });
+      return {
+        result,
+        exitCode: result.applied ? 0 : 1,
+      };
+    }
+    if (action === 'set-status' || action === 'set_status') {
+      const status = option('status') as CommentStatus;
+      if (status !== 'open' && status !== 'resolved')
+        throw new Error('Invalid comment status: ' + status);
+      const result = await commentOperation(root, {
+        action: 'set_status',
+        fileId,
+        commentId: option('comment'),
+        status,
+        credential: await credential(),
+      });
+      return {
+        result,
+        exitCode: result.applied ? 0 : 1,
+      };
+    }
+    throw new Error('Unknown comment action: ' + action);
   }
   if (command === 'context')
     return { result: await readWorkspaceProjectContext(root) };
@@ -343,108 +357,7 @@ export async function runCli(
     throw new Error('Unknown command: ' + command);
   const snapshot = await readNativeSnapshot(root);
   if (command === 'inspect') {
-    const link = positional[0] ? parseWorkspaceLink(positional[0]) : null;
-    if (link?.kind === 'cell') {
-      const frames = snapshot.entries.flatMap((entry) =>
-        isFrameFileV2(entry.file) ? [{ ...entry, file: entry.file }] : [],
-      );
-      const owner = cellOwnerIndex(frames.map((entry) => entry.file)).get(
-        link.cellId,
-      );
-      const matching = frames.filter((entry) => entry.file.frame.id === owner);
-      if (!owner || matching.length !== 1) {
-        const ambiguous = owner === null || matching.length > 1;
-        return {
-          exitCode: 2,
-          result: {
-            code: ambiguous ? 'ambiguous-cell' : 'missing-cell',
-            cellId: link.cellId,
-            error: ambiguous
-              ? 'The node identity is ambiguous'
-              : 'The node does not exist',
-          },
-        };
-      }
-      const entry = matching[0];
-      const isRoot = entry.file.frame.id === link.cellId;
-      return {
-        result: {
-          fileId: owner,
-          path: entry.path,
-          fileVersion: entry.version,
-          pointer: isRoot
-            ? '/frame'
-            : '/cells/' + link.cellId.replace(/~/g, '~0').replace(/\//g, '~1'),
-          node: isRoot ? entry.file.frame : entry.file.cells[link.cellId],
-          ...(entry.file.comments?.length
-            ? { comments: inspectComments(entry.file, link.cellId) }
-            : {}),
-        },
-      };
-    }
-    const query = link?.kind === 'file' ? link.fileId : positional[0];
-    const entries = query
-      ? snapshot.entries.filter(
-          (e) =>
-            (isWorkspaceFile(e.file) && workspaceFileId(e.file) === query) ||
-            e.path === query,
-        )
-      : snapshot.entries;
-    if (query && !entries.length) throw new Error('Unknown file');
-    return {
-      result: {
-        root: snapshot.root,
-        version: snapshot.version,
-        entries: entries.map((e) => {
-          if (!isWorkspaceFile(e.file))
-            return { path: e.path, version: e.version, invalid: true };
-          const file = e.file;
-          const metadata = {
-            path: e.path,
-            version: e.version,
-            fileId: workspaceFileId(file),
-            format: file.format,
-            title:
-              file.format === 'verd-document' ? file.title : file.frame.name,
-            ...(file.comments?.length
-              ? {
-                  commentCount: file.comments.length,
-                  openCommentCount: file.comments.filter(
-                    (thread) => thread.status === 'open',
-                  ).length,
-                }
-              : {}),
-          };
-          return query
-            ? {
-                ...metadata,
-                file,
-                ...(file.comments?.length
-                  ? { comments: inspectComments(file) }
-                  : {}),
-                ...(file.format === 'verd-document'
-                  ? {
-                      blocks: file.text.content.content?.map((b, index) => ({
-                        index,
-                        type: b.type,
-                        ...(typeof b.attrs?.blockId === 'string'
-                          ? { blockId: b.attrs.blockId }
-                          : {}),
-                        text: deriveBoardTextPlainText(b).slice(0, 200),
-                      })),
-                    }
-                  : {}),
-              }
-            : metadata;
-        }),
-        diagnostics: [
-          ...snapshot.diagnostics,
-          ...validateNativeWorkspace(snapshot.entries, {
-            folderIds: snapshot.folderIds,
-          }),
-        ],
-      },
-    };
+    return await inspectWorkspace(root, positional[0], { snapshot });
   }
   if (command === 'plan') {
     if (flags.has('lease'))
@@ -455,7 +368,7 @@ export async function runCli(
       Array.isArray(input) ? input : input.operations,
     );
     if (flags.has('out')) {
-      const output = await checkedOutput(root, option('out'));
+      const output = await checkedOutputPath(root, option('out'));
       await fs.writeFile(output, JSON.stringify(result, null, 2) + '\n');
     }
     return {
@@ -472,50 +385,18 @@ export async function runCli(
       exitCode: result.diagnostics.some((d) => d.severity === 'error') ? 1 : 0,
     };
   }
-  let entries = snapshot.entries;
-  if (flags.has('plan')) {
-    const plan = (await readJson(option('plan'))) as PreparedBatch;
-    if (
-      plan.workspaceVersion !== snapshot.version ||
-      (plan.resourceId ?? null) !== (snapshot.resourceId ?? null)
-    )
-      throw new Error(
-        'VERSION_CONFLICT: workspace or shared tool/specification version changed; prepare again',
-      );
-    const removed = new Set([
-      ...plan.removeIds,
-      ...plan.files.map((e) => workspaceFileId(e.file)),
-    ]);
-    entries = [
-      ...entries.filter(
-        (e) =>
-          !isWorkspaceFile(e.file) || !removed.has(workspaceFileId(e.file)),
-      ),
-      ...plan.files.map((e) => ({ ...e, source: '', version: '' })),
-    ];
-  }
+  const plan = flags.has('plan')
+    ? ((await readJson(option('plan'))) as PreparedBatch)
+    : undefined;
   if (command === 'validate') {
-    const profile = flags.get('profile') ?? 'authoring';
-    if (profile !== 'runtime' && profile !== 'authoring')
-      throw new Error('Unknown validation profile');
-    const diagnostics = [
-      ...snapshot.diagnostics,
-      ...validateNativeWorkspace(entries, {
-        profile,
-        folderIds: snapshot.folderIds,
-      }),
-    ];
-    return {
-      result: {
-        valid: !diagnostics.some((d) => d.severity === 'error'),
-        diagnostics,
-      },
-      exitCode: diagnostics.some((d) => d.severity === 'error') ? 1 : 0,
-    };
+    const profile = (flags.get('profile') ?? 'authoring') as
+      'authoring' | 'runtime';
+    return await validateWorkspace(root, { plan, profile, snapshot });
   }
+  const entries = applyPlanOverlay(snapshot, plan);
   const { previewAuthoring } = await import('./preview');
   if (!positional[0]) throw new Error('Missing preview file ID');
-  const previewOutput = await checkedOutput(root, option('out'));
+  const previewOutput = await checkedOutputPath(root, option('out'));
   return {
     result: await previewAuthoring(
       entries
@@ -531,19 +412,30 @@ if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  runCli(process.argv.slice(2)).then(
-    ({ result, exitCode }) => {
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-      process.exitCode = exitCode ?? 0;
-    },
-    (error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(JSON.stringify({ error: message }) + '\n');
-      process.exitCode = message.startsWith('VERSION_CONFLICT')
-        ? 3
-        : message.startsWith('VALIDATION_FAILED')
-          ? 1
-          : 2;
-    },
-  );
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs[0] === 'mcp') {
+    import('./mcp/server')
+      .then(({ runMcpStdioServer }) => runMcpStdioServer(cliArgs.slice(1)))
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        process.stderr.write(`[verd-mcp] fatal: ${message}\n`);
+        process.exitCode = 2;
+      });
+  } else {
+    runCli(cliArgs).then(
+      ({ result, exitCode }) => {
+        process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+        process.exitCode = exitCode ?? 0;
+      },
+      (error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        process.stderr.write(JSON.stringify({ error: message }) + '\n');
+        process.exitCode = message.startsWith('VERSION_CONFLICT')
+          ? 3
+          : message.startsWith('VALIDATION_FAILED')
+            ? 1
+            : 2;
+      },
+    );
+  }
 }

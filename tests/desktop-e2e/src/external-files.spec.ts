@@ -914,6 +914,7 @@ test('opens Markdown in its own editor, preserves untouched bytes and saves back
     const original = [
       '---\ntitle: Note\n---',
       '# 原标题',
+      '<div>原始 HTML 提示</div>',
       ...Array.from({ length: 40 }, (_, index) => `正文第 ${index + 1} 段。`),
       '## 文档末尾',
       '最后一段正文。\n',
@@ -992,6 +993,9 @@ test('opens Markdown in its own editor, preserves untouched bytes and saves back
     await page.keyboard.insertText('已编辑');
     await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => readFile(source, 'utf8')).toContain('已编辑');
+    expect(await readFile(source, 'utf8')).toMatch(
+      /^---\ntitle: Note\n---\n\n/,
+    );
     await desktop!.close();
     desktop = undefined;
     page = await launch();

@@ -29,7 +29,7 @@ export function WorkspaceComments({
   files: readonly CommentFile[];
   locale: 'zh' | 'en';
   readonly: boolean;
-  commentsFor(fileId: string): CommentSurfaceProps;
+  commentsFor(fileId: string): CommentSurfaceProps | undefined;
   onOpen(fileId: string, threadId: string): void;
 }) {
   const t = (cn: string, en: string) => (locale === 'zh' ? cn : en);
@@ -76,6 +76,7 @@ export function WorkspaceComments({
     let surface = surfaces.get(file.id);
     if (!surface) {
       surface = commentsFor(file.id);
+      if (!surface) return [];
       surfaces.set(file.id, surface);
     }
     if (location && surface.location?.(thread) !== location) return [];

@@ -33,6 +33,12 @@
       "types": "./src/cli.ts",
       "import": "./dist/cli.js",
       "require": "./dist/cli.cjs"
+    },
+    "./mcp": {
+      "development": "./src/mcp.ts",
+      "types": "./src/mcp.ts",
+      "import": "./dist/mcp.js",
+      "require": "./dist/mcp.cjs"
     }
   },
   "publishConfig": {
@@ -54,6 +60,11 @@
         "types": "./dist/cli.d.ts",
         "import": "./dist/cli.js",
         "require": "./dist/cli.cjs"
+      },
+      "./mcp": {
+        "types": "./dist/mcp.d.ts",
+        "import": "./dist/mcp.js",
+        "require": "./dist/mcp.cjs"
       }
     },
     "registry": "https://registry.npmjs.org/",
@@ -65,16 +76,16 @@
     "directory": "packages/agent/runtime"
   },
   "devDependencies": {
-    "vite": "^6.2.2",
-    "vitest": "^3.0.8",
-    "eslint": "^9.22.0",
-    "@vitejs/plugin-react": "^4.2.0",
     "@w-sue/board-react": "workspace:*",
+    "@w-sue/board-react-architecture": "workspace:*",
     "@w-sue/board-react-draw": "workspace:*",
     "@w-sue/board-react-mind": "workspace:*",
+    "@w-sue/board-react-uml": "workspace:*",
     "@w-sue/board-react-workflow": "workspace:*",
-    "@w-sue/board-react-architecture": "workspace:*",
-    "@w-sue/board-react-uml": "workspace:*"
+    "@vitejs/plugin-react": "^4.2.0",
+    "eslint": "^9.22.0",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.8"
   },
   "bin": {
     "verd": "./dist/cli.js"
@@ -83,23 +94,24 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@w-sue/verd-board-agent-patterns": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@w-sue/board-architecture": "workspace:*",
     "@w-sue/board-common": "workspace:*",
     "@w-sue/board-core": "workspace:*",
     "@w-sue/board-draw": "workspace:*",
-    "@w-sue/board-mind": "workspace:*",
-    "@w-sue/board-workflow": "workspace:*",
-    "@w-sue/board-architecture": "workspace:*",
-    "@w-sue/board-uml": "workspace:*",
     "@w-sue/board-layouts": "workspace:*",
     "@w-sue/board-markdown-to-text": "workspace:*",
     "@w-sue/board-mermaid-to-board": "workspace:*",
+    "@w-sue/board-mind": "workspace:*",
     "@w-sue/board-react-text": "workspace:*",
+    "@w-sue/board-uml": "workspace:*",
+    "@w-sue/board-workflow": "workspace:*",
+    "@w-sue/verd-board-agent-patterns": "workspace:*",
+    "@w-sue/verd-board-file-workspace": "workspace:*",
+    "@w-sue/verd-board-workspace": "workspace:*",
+    "jsdom": "22.1.0",
     "playwright": "1.58.2",
     "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "jsdom": "22.1.0",
-    "@w-sue/verd-board-file-workspace": "workspace:*",
-    "@w-sue/verd-board-workspace": "workspace:*"
+    "react-dom": "19.2.0"
   }
 }

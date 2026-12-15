@@ -85,6 +85,50 @@ it('requires a trusted origin and the caller workspace lease', async () => {
       prompt: expect.stringContaining('Summarize this'),
       url: expect.stringContaining('codex://threads/new?'),
     });
+
+    // Multi-provider settings, masked secrets, status & MCP setup over trusted RPC
+    const written = await decode(
+      await call(
+        a,
+        'agentSettingsWrite',
+        [
+          {
+            activeProvider: 'openai-compatible',
+            providers: {
+              'openai-compatible': {
+                baseUrl: 'http://127.0.0.1:11434/v1',
+                model: 'qwen2.5',
+                apiKey: 'sk-never-return-plaintext-4321',
+              },
+            },
+          },
+        ],
+        origin,
+      ),
+    );
+    expect(written.value).toMatchObject({
+      activeProvider: 'openai-compatible',
+      'openai-compatible': {
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        model: 'qwen2.5',
+        hasApiKey: true,
+        apiKeyHint: 'sk-...4321',
+      },
+    });
+    expect(JSON.stringify(written.value)).not.toContain(
+      'sk-never-return-plaintext-4321',
+    );
+    const mcp = await decode(await call(a, 'agentMcpSetup', [handle], origin));
+    expect(mcp.value).toMatchObject({
+      snippets: {
+        claudeCode: expect.stringContaining('claude mcp add verdboard'),
+        codexCli: expect.stringContaining('[mcp_servers.verdboard]'),
+        cursor: expect.stringContaining('"verdboard"'),
+      },
+    });
+    expect(
+      (await decode(await call(a, 'agentSettingsRead', []))).error,
+    ).toMatchObject({ message: 'Unknown service method' });
   } finally {
     await service.close();
     await fs.rm(root, { recursive: true, force: true });

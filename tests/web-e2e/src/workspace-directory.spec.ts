@@ -181,7 +181,7 @@ test('ordinary originals are visible, preview without copies and keep their byte
             expectedVersion: null,
           },
           {
-            path: '资源/notes.md',
+            path: '资源/notes.txt',
             content: '# original bytes',
             expectedVersion: null,
           },
@@ -244,47 +244,47 @@ test('ordinary originals are visible, preview without copies and keep their byte
     reader.getByRole('button', { name: '复制页码引用', exact: true }),
   ).toHaveCount(0);
   await reader.getByRole('button', { name: '关闭', exact: true }).click();
-  const raw = page.locator('.file-tree-row[data-entry-path="资源/notes.md"]');
+  const raw = page.locator('.file-tree-row[data-entry-path="资源/notes.txt"]');
   await raw.locator('.file-tree-name').click();
   await expect
     .poll(() =>
       serviceFixture(page).openedPaths.some((location) =>
-        location.endsWith('/资源/notes.md'),
+        location.endsWith('/资源/notes.txt'),
       ),
     )
     .toBe(true);
   expect(
     await readFile(
-      path.join(serviceFixture(page).workspace, '资源/notes.md'),
+      path.join(serviceFixture(page).workspace, '资源/notes.txt'),
       'utf8',
     ),
   ).toBe('# original bytes');
   await action(page, raw, '重命名');
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill('renamed.md');
+  await dialog.getByRole('textbox').fill('renamed.txt');
   await dialog.getByRole('button', { name: '确定', exact: true }).click();
   const renamed = page.locator(
-    '.file-tree-row[data-entry-path="资源/renamed.md"]',
+    '.file-tree-row[data-entry-path="资源/renamed.txt"]',
   );
   await expect(renamed).toBeVisible();
   await action(page, renamed, '移入回收站');
   await expect(renamed).toHaveCount(0);
   await openTrash(page);
   await page
-    .getByRole('button', { name: '还原 renamed.md', exact: true })
+    .getByRole('button', { name: '还原 renamed.txt', exact: true })
     .click();
   await page.getByTestId('workspace-settings-back').click();
   await renamed.locator('.file-tree-name').click();
   await expect
     .poll(() =>
       serviceFixture(page).openedPaths.some((location) =>
-        location.endsWith('/资源/renamed.md'),
+        location.endsWith('/资源/renamed.txt'),
       ),
     )
     .toBe(true);
   expect(
     await readFile(
-      path.join(serviceFixture(page).workspace, '资源/renamed.md'),
+      path.join(serviceFixture(page).workspace, '资源/renamed.txt'),
       'utf8',
     ),
   ).toBe('# original bytes');

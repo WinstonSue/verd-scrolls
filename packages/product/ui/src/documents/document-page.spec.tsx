@@ -511,4 +511,46 @@ describe('document navigation', () => {
       container.querySelector('.document-page__notice')?.textContent,
     ).toContain('未找到目标章节');
   });
+
+  it('shows Markdown warnings and progressive upgrade/conversion triggers', async () => {
+    const onUpgradeToNative = vi.fn();
+    await render({
+      markdownMode: true,
+      markdownWarnings: ['部分 HTML 块已转换为纯文本'],
+      onUpgradeToNative,
+    });
+    expect(
+      container.querySelector('[data-testid="document-markdown-warnings"]')
+        ?.textContent,
+    ).toContain('部分 HTML 块已转换为纯文本');
+    const upgradeIcon = container.querySelector<HTMLButtonElement>(
+      '[data-testid="document-markdown-upgrade-comments"]',
+    )!;
+    expect(upgradeIcon).toBeTruthy();
+    await click(upgradeIcon);
+    expect(onUpgradeToNative).toHaveBeenCalledTimes(1);
+
+    const onConvertToMarkdown = vi.fn();
+    await render({
+      markdownMode: false,
+      onConvertToMarkdown,
+    });
+    expect(
+      container.querySelector(
+        '[data-testid="document-markdown-upgrade-comments"]',
+      ),
+    ).toBeNull();
+    const more = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="更多操作"], button[title="更多操作"]',
+    );
+    if (more) {
+      await click(more);
+      const convert = document.querySelector<HTMLButtonElement>(
+        '[data-testid="document-convert-to-markdown"]',
+      );
+      expect(convert).toBeTruthy();
+      await click(convert!);
+      expect(onConvertToMarkdown).toHaveBeenCalledTimes(1);
+    }
+  });
 });

@@ -1,6 +1,7 @@
 /** Shared native workspace model, hosts, sessions and validation. */
 export * from './documents/content-properties';
 export * from './documents/document-files';
+export * from './documents/markdown-links';
 export * from './documents/workspace-package';
 export * from './documents/workspace-references';
 export * from './documents/workspace-resources';
@@ -32,5 +33,6 @@ export * from './session/organization';
 export * from './session/save-status';
 
 export * from './host/service-protocol';
+export * from './host/agent-providers';
 export * from './host/local-agent';
 export * from './host/edit-lease';

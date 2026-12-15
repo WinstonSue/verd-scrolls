@@ -137,3 +137,100 @@ export function parseExternalLink(href: string): string | null {
     return null;
   }
 }
+
+export interface RelativeWorkspaceLink {
+  /** Normalized workspace-relative POSIX path (e.g. "docs/design.md"). */
+  path: string;
+  /** Optional decoded heading slug without leading "#". */
+  slug?: string;
+}
+
+const SCHEME_PREFIX = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const INTERNAL_ROOT_SEGMENTS = new Set([
+  '.git',
+  '.verdscrolls',
+  '.verdboard',
+  '.verd-resources',
+]);
+
+/**
+ * Resolves a standard relative Markdown href (e.g. `./design.md#overview`,
+ * `../diagrams/arch.verd`, `assets/pic.png`) relative to `sourcePath` inside
+ * a workspace. Returns null for URLs with schemes, pure `#hash` anchors,
+ * query-only links, or paths escaping the workspace root / entering internal dirs.
+ */
+export function resolveRelativeWorkspaceLink(
+  href: string,
+  sourcePath: string,
+): RelativeWorkspaceLink | null {
+  if (!href || href.trim() !== href || !valid(href)) return null;
+  if (
+    href.startsWith('#') ||
+    href.startsWith('//') ||
+    href.startsWith('/') ||
+    SCHEME_PREFIX.test(href)
+  )
+    return null;
+  const hashIndex = href.indexOf('#');
+  const rawPath = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+  const rawFragment = hashIndex >= 0 ? href.slice(hashIndex + 1) : '';
+  const queryIndex = rawPath.indexOf('?');
+  const pathWithoutQuery =
+    queryIndex >= 0 ? rawPath.slice(0, queryIndex) : rawPath;
+  if (!pathWithoutQuery) return null;
+  const decodedPath = decode(pathWithoutQuery);
+  if (!decodedPath || decodedPath.includes('\\')) return null;
+  const fragment = rawFragment ? decode(rawFragment) : '';
+  if (fragment === null) return null;
+
+  const baseSegments = sourcePath.split('/').filter(Boolean);
+  baseSegments.pop(); // drop source file name
+  const combined = [...baseSegments];
+  for (const part of decodedPath.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (!combined.length) return null;
+      combined.pop();
+      continue;
+    }
+    if (part.includes('\0') || part.includes('\\')) return null;
+    combined.push(part);
+  }
+  if (!combined.length) return null;
+  if (
+    combined.some((seg) => INTERNAL_ROOT_SEGMENTS.has(seg.toLowerCase())) ||
+    combined[0].includes(':')
+  )
+    return null;
+  const resolved = combined.join('/');
+  return fragment ? { path: resolved, slug: fragment } : { path: resolved };
+}
+
+const encodeRelativeSegment = (segment: string) =>
+  segment.replace(/[\s%#?()<>"'\\]/g, (char) => encodeURIComponent(char));
+
+/**
+ * Computes a clean POSIX relative Markdown link from `sourcePath` to
+ * `targetPath` (e.g. `./guide.md#intro`, `../assets/diagram.png`).
+ */
+export function createRelativeWorkspaceLink(
+  sourcePath: string,
+  targetPath: string,
+  slug?: string,
+): string {
+  const fromDir = sourcePath.split('/').filter(Boolean);
+  fromDir.pop();
+  const toParts = targetPath.split('/').filter(Boolean);
+  let common = 0;
+  while (
+    common < fromDir.length &&
+    common < toParts.length &&
+    fromDir[common] === toParts[common]
+  )
+    common += 1;
+  const up = Array.from({ length: fromDir.length - common }, () => '..');
+  const down = toParts.slice(common).map(encodeRelativeSegment);
+  const rel = [...up, ...down];
+  const joined = up.length ? rel.join('/') : `./${down.join('/')}`;
+  return slug ? `${joined}#${encodeRelativeSegment(slug)}` : joined;
+}

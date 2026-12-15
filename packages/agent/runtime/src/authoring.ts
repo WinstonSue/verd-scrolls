@@ -108,8 +108,8 @@ export async function expandPatterns(
         workspaceFileId(file) === idMap.get(pattern.rootFileId) &&
         op.parameters?.title
       ) {
-        if (file.format === 'verd-document') file.title = op.parameters.title;
-        else file.frame.name = op.parameters.title;
+        if (file.format === 'verd-frame') file.frame.name = op.parameters.title;
+        else file.title = op.parameters.title;
       }
       const base = path.posix.basename(pattern.templatePaths[i]);
       expanded.push({

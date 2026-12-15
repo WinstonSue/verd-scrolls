@@ -23,6 +23,7 @@ const cellText = (cell: Cell | undefined) => {
 
 /** Reference data for both CLI inspection and Agent handoffs. */
 export function inspectComments(file: WorkspaceFile, cellId?: string) {
+  if (file.format === 'verd-markdown') return [];
   return (file.comments ?? [])
     .filter(
       (thread) =>
@@ -79,6 +80,7 @@ export function selectedComments(
   file: WorkspaceFile,
   ids: readonly string[],
 ): CommentThread[] {
+  if (file.format === 'verd-markdown') throw new Error('TARGET_CHANGED');
   if (!ids.length || new Set(ids).size !== ids.length)
     throw new Error('INVALID_TARGET');
   return ids.map((id) => {

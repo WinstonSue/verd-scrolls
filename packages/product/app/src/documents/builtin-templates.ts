@@ -17,9 +17,9 @@ export async function instantiateTemplate(patternId: string, title?: string) {
   )) as WorkspaceFile[];
   const ids = new Set(
     files.flatMap((file) =>
-      file.format === 'verd-document'
-        ? [file.id]
-        : [file.frame.id, ...Object.keys(file.cells)],
+      file.format === 'verd-frame'
+        ? [file.frame.id, ...Object.keys(file.cells)]
+        : [file.id],
     ),
   );
   const remapped = remapWorkspaceFiles(
@@ -32,8 +32,8 @@ export async function instantiateTemplate(patternId: string, title?: string) {
   );
   const root = remapped[rootIndex];
   if (root && title?.trim()) {
-    if (root.format === 'verd-document') root.title = title.trim();
-    else root.frame.name = title.trim();
+    if (root.format === 'verd-frame') root.frame.name = title.trim();
+    else root.title = title.trim();
   }
   return { files: remapped, rootId: root ? workspaceFileId(root) : undefined };
 }

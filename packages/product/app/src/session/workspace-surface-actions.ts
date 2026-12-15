@@ -25,6 +25,7 @@ import {
 export const WORKSPACE_UI_ACTION_IDS = [
   'create-canvas',
   'create-document',
+  'create-markdown',
   'import',
   'library',
   'settings',
@@ -66,6 +67,7 @@ export const WORKSPACE_UI_ACTION_IDS = [
   'file.trash',
   'directory.create-canvas',
   'directory.create-document',
+  'directory.create-markdown',
   'directory.new',
   'directory.new-here',
   'directory.confirm-trash',
@@ -284,8 +286,14 @@ export function createWorkspaceSurfaceActions(options: {
   for (const [id, zh, en] of [
     ['create-canvas', '新建画布', 'New canvas'],
     ['create-document', '新建文档', 'New document'],
+    ['create-markdown', '新建 Markdown (.md)', 'New Markdown (.md)'],
     ['directory.create-canvas', '在此新建画布', 'New canvas here'],
     ['directory.create-document', '在此新建文档', 'New document here'],
+    [
+      'directory.create-markdown',
+      '在此新建 Markdown (.md)',
+      'New Markdown (.md) here',
+    ],
   ])
     add(
       id,

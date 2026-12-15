@@ -832,5 +832,86 @@ export const describeWorkspaceHostContract = (
         expect(git.reason).toBe('invalid');
       }
     });
+
+    it('tracks workspace Markdown content files across writes, moves, trash, restore and excludes agent instructions', async () => {
+      const { host, open } = await createContext();
+      const handle = await open();
+      applied(
+        await host.commit(handle, {
+          transactionId: tx(),
+          writes: [
+            {
+              path: 'docs/guide.md',
+              content: '---\ntitle: Guide\n---\n\n# Guide\n',
+              expectedVersion: null,
+            },
+            {
+              path: 'AGENTS.md',
+              content: '# Agent instructions\n',
+              expectedVersion: null,
+            },
+            {
+              path: '.agents/skills/demo/SKILL.md',
+              content: '# Skill\n',
+              expectedVersion: null,
+            },
+          ],
+        }),
+      );
+      const initial = await host.readSnapshot(handle);
+      expect(fileEntry(initial, 'docs/guide.md')?.markdown).toBe(true);
+      expect(fileEntry(initial, 'AGENTS.md')?.markdown).toBeUndefined();
+      expect(
+        fileEntry(initial, '.agents/skills/demo/SKILL.md')?.markdown,
+      ).toBeUndefined();
+      expect(initial.markdowns).toEqual([
+        expect.objectContaining({
+          path: 'docs/guide.md',
+          content: '---\ntitle: Guide\n---\n\n# Guide\n',
+        }),
+      ]);
+      applied(
+        await host.commit(handle, {
+          transactionId: tx(),
+          moves: [
+            {
+              from: 'docs/guide.md',
+              to: 'docs/renamed.markdown',
+              expectedVersion: fileVersion(initial, 'docs/guide.md'),
+            },
+          ],
+        }),
+      );
+      const moved = await host.readSnapshot(handle);
+      expect(moved.markdowns?.map((item) => item.path)).toEqual([
+        'docs/renamed.markdown',
+      ]);
+      const removed = applied(
+        await host.commit(handle, {
+          transactionId: tx(),
+          trash: [
+            {
+              path: 'docs/renamed.markdown',
+              expectedVersion: fileVersion(moved, 'docs/renamed.markdown'),
+            },
+          ],
+        }),
+      );
+      expect((await host.readSnapshot(handle)).markdowns).toEqual([]);
+      applied(
+        await host.commit(handle, {
+          transactionId: tx(),
+          restore: [{ entryId: removed.trashEntries![0].entryId }],
+        }),
+      );
+      const restored = await host.readSnapshot(handle);
+      expect(restored.markdowns).toEqual([
+        expect.objectContaining({
+          path: 'docs/renamed.markdown',
+          content: '---\ntitle: Guide\n---\n\n# Guide\n',
+        }),
+      ]);
+      await host.closeWorkspace(handle);
+    });
   });
 };

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createRelativeWorkspaceLink,
   createWorkspaceLink,
   parseWorkspaceLink,
   remapWorkspaceLink,
   parseExternalLink,
+  resolveRelativeWorkspaceLink,
   type WorkspaceTarget,
 } from './workspace-links';
 import { mapBoardTextLinks } from './text/map-links';
@@ -158,5 +160,35 @@ describe('workspace target protocol', () => {
       'https://example.com',
     );
     expect(next.content.content?.[1]).toBe(text.content.content![1]);
+  });
+
+  it('resolves and creates clean relative workspace Markdown links while rejecting escapes', () => {
+    expect(
+      resolveRelativeWorkspaceLink('./design.md#架构', 'docs/readme.md'),
+    ).toEqual({ path: 'docs/design.md', slug: '架构' });
+    expect(
+      resolveRelativeWorkspaceLink('../diagrams/arch.verd', 'docs/sub/a.md'),
+    ).toEqual({ path: 'docs/diagrams/arch.verd' });
+    expect(
+      resolveRelativeWorkspaceLink('../assets/my%20pic.png', 'docs/readme.md'),
+    ).toEqual({ path: 'assets/my pic.png' });
+    expect(
+      resolveRelativeWorkspaceLink('../../escape.md', 'docs/a.md'),
+    ).toBeNull();
+    expect(
+      resolveRelativeWorkspaceLink('./.verdscrolls/config.json', 'a.md'),
+    ).toBeNull();
+    expect(resolveRelativeWorkspaceLink('./.git/HEAD', 'a.md')).toBeNull();
+    expect(
+      resolveRelativeWorkspaceLink('https://example.com/a.md', 'a.md'),
+    ).toBeNull();
+    expect(resolveRelativeWorkspaceLink('#local', 'a.md')).toBeNull();
+
+    expect(
+      createRelativeWorkspaceLink('docs/readme.md', 'docs/design.md', '架构'),
+    ).toBe('./design.md#架构');
+    expect(
+      createRelativeWorkspaceLink('docs/sub/a.md', 'assets/my pic.png'),
+    ).toBe('../../assets/my%20pic.png');
   });
 });

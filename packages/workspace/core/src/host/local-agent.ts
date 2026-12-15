@@ -1,6 +1,14 @@
 import { createWorkspaceLink } from '@w-sue/board-common';
 import type { WorkspaceFile } from '../documents/document-files';
 import type { AuthoringDiagnostic } from '../workspace-validation';
+import type {
+  AgentProviderId,
+  AgentProvidersSettings,
+  AgentProvidersSettingsPatch,
+  AgentProviderStatus,
+  CliAgentProviderId,
+  McpSetupInfo,
+} from './agent-providers';
 import type { WorkspaceHandle } from './workspace-host';
 
 export type LocalAgentTarget =
@@ -107,16 +115,26 @@ export interface LocalAgentReview {
 export interface LocalAgentHandoff {
   prompt: string;
   url?: string;
+  provider?: AgentProviderId;
+  mode?: 'deeplink' | 'cli-command' | 'in-app' | 'clipboard';
+  command?: string;
+  cwd?: string;
 }
 
 export type LocalAgentRequest =
-  | { type: 'handoff'; task: LocalAgentTask }
-  | { type: 'start'; task: LocalAgentTask; requestId: string }
+  | { type: 'handoff'; task: LocalAgentTask; provider?: AgentProviderId }
+  | {
+      type: 'start';
+      task: LocalAgentTask;
+      requestId: string;
+      provider?: AgentProviderId;
+    }
   | {
       type: 'optimize';
       target: LocalOptimizationTarget;
       locale: 'zh' | 'en';
       requestId: string;
+      provider?: AgentProviderId;
     }
   | { type: 'status' | 'cancel'; requestId: string }
   | { type: 'review'; requestId: string; fileId: string }
@@ -131,5 +149,12 @@ export interface LocalAgentClient {
     request: LocalAgentRequest,
   ): Promise<LocalAgentResponse>;
   openHandoff?(url: string): Promise<void>;
-  chooseExecutable?(): Promise<boolean>;
+  chooseExecutable?(provider?: CliAgentProviderId): Promise<boolean>;
+  readSettings?(): Promise<AgentProvidersSettings>;
+  writeSettings?(
+    patch: AgentProvidersSettingsPatch,
+  ): Promise<AgentProvidersSettings>;
+  listProviderStatuses?(): Promise<AgentProviderStatus[]>;
+  testProvider?(provider: AgentProviderId): Promise<AgentProviderStatus>;
+  readMcpSetup?(handle?: WorkspaceHandle): Promise<McpSetupInfo>;
 }
