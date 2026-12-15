@@ -16,7 +16,14 @@ import type {
 } from '@sue/verd-board-workspace';
 import type { ProductNavigationHost } from '../product-navigation';
 
-type RequestApi = ServiceHostApi & { localAgent: LocalAgentClient['request'] };
+type RequestApi = ServiceHostApi & {
+  localAgent: LocalAgentClient['request'];
+  agentSettingsRead: NonNullable<LocalAgentClient['readSettings']>;
+  agentSettingsWrite: NonNullable<LocalAgentClient['writeSettings']>;
+  agentStatusList: NonNullable<LocalAgentClient['listProviderStatuses']>;
+  agentProviderTest: NonNullable<LocalAgentClient['testProvider']>;
+  agentMcpSetup: NonNullable<LocalAgentClient['readMcpSetup']>;
+};
 
 export interface ServiceHostOptions {
   baseUrl?: string;
@@ -377,6 +384,27 @@ export function createServiceWorkspaceHost(options: ServiceHostOptions = {}) {
         await recover(error.expiredToken);
         return { state: 'missing' };
       }
+    },
+    async readSettings() {
+      if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
+      return await raw('agentSettingsRead', []);
+    },
+    async writeSettings(patch) {
+      if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
+      return await raw('agentSettingsWrite', [patch]);
+    },
+    async listProviderStatuses() {
+      if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
+      return await raw('agentStatusList', []);
+    },
+    async testProvider(provider) {
+      if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
+      return await raw('agentProviderTest', [provider]);
+    },
+    async readMcpSetup(handle) {
+      if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
+      const item = handle ? opened.get(handle.key) : undefined;
+      return await raw('agentMcpSetup', [item?.remote]);
     },
   };
   return Object.assign(host, {

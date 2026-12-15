@@ -7,7 +7,9 @@ import {
   createFsWorkspaceHost,
   createLocalWorkspaceManager,
   createBuiltinWorkspaceUpdater,
-  createLocalCodexRunner,
+  createLocalAgentRunner,
+  createFileSecretStore,
+  createGlobalConfigAgentSettingsStore,
 } from '@sue/verd-board-agent/node';
 import {
   normalizeWorkspacePath,
@@ -30,6 +32,8 @@ export interface LocalServiceOptions {
   /** Optional filesystem boundary, used by isolated test and embedded hosts. */
   workspaceBoundary?: string;
   openPath?: (location: string) => Promise<void>;
+  localAgent?: boolean;
+  /** @deprecated Use `localAgent`. */
   localCodex?: boolean;
 }
 
@@ -233,11 +237,30 @@ export async function createLocalService(options: LocalServiceOptions) {
       );
     },
   };
-  const codex = options.localCodex
-    ? createLocalCodexRunner({
-        executable: () => process.env['VERDBOARD_CODEX_PATH'],
-      })
+  const enableLocalAgent = options.localAgent ?? options.localCodex;
+  const agentSecretStore = enableLocalAgent
+    ? createFileSecretStore(path.join(options.dataRoot, 'agent-secrets.json'))
     : undefined;
+  const agentSettingsStore =
+    enableLocalAgent && agentSecretStore
+      ? createGlobalConfigAgentSettingsStore({
+          readGlobalConfig: async () => (await host.readGlobalConfig()).value,
+          writeGlobalConfig: async (value) => {
+            const current = await host.readGlobalConfig();
+            await host.writeGlobalConfig(value, current.version);
+          },
+          secretStore: agentSecretStore,
+          legacyCodexExecutable: () => process.env['VERDBOARD_CODEX_PATH'],
+        })
+      : undefined;
+  const localAgent =
+    enableLocalAgent && agentSecretStore && agentSettingsStore
+      ? createLocalAgentRunner({
+          settingsStore: agentSettingsStore,
+          secretStore: agentSecretStore,
+          executable: () => process.env['VERDBOARD_CODEX_PATH'],
+        })
+      : undefined;
   const transport = createWorkspaceServiceTransport({
     host,
     methods,
@@ -246,12 +269,18 @@ export async function createLocalService(options: LocalServiceOptions) {
     leaseMs: options.leaseMs,
     waitIdle: () => host.waitIdle(),
     restoreWorkspace,
-    localAgent: codex && {
+    localAgent: localAgent && {
       request: (scope, handle, input) => {
         host.assertWritable(handle);
-        return codex.request(scope, rootFor(handle), input);
+        return localAgent.request(scope, rootFor(handle), input);
       },
-      release: codex.release,
+      release: localAgent.release,
+      readSettings: () => localAgent.readSettings(),
+      writeSettings: (patch) => localAgent.writeSettings(patch),
+      listProviderStatuses: () => localAgent.listProviderStatuses(),
+      testProvider: (provider) => localAgent.testProvider(provider),
+      readMcpSetup: (handle) =>
+        localAgent.readMcpSetup(handle ? rootFor(handle) : undefined),
     },
   });
   return {

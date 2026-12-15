@@ -145,7 +145,18 @@ if (process.isMainFrame)
         ipcRenderer.invoke('workspace-host:agent', handle, request),
       openHandoff: (url: string) =>
         ipcRenderer.invoke('workspace-host:agent-open', url),
-      chooseExecutable: () => ipcRenderer.invoke('workspace-host:agent-choose'),
+      chooseExecutable: (provider?: unknown) =>
+        ipcRenderer.invoke('workspace-host:agent-choose', provider),
+      readSettings: () =>
+        ipcRenderer.invoke('workspace-host:agent-settings-read'),
+      writeSettings: (patch: unknown) =>
+        ipcRenderer.invoke('workspace-host:agent-settings-write', patch),
+      listProviderStatuses: () =>
+        ipcRenderer.invoke('workspace-host:agent-status-list'),
+      testProvider: (provider: unknown) =>
+        ipcRenderer.invoke('workspace-host:agent-provider-test', provider),
+      readMcpSetup: (handle?: unknown) =>
+        ipcRenderer.invoke('workspace-host:agent-mcp-setup', handle),
     },
     onShutdown: (flush: () => Promise<void>, onCancelled?: () => void) => {
       const handler = { flush, resume: onCancelled };

@@ -7,6 +7,7 @@ import {
   WorkspaceButton,
 } from '@sue/verd-board-ui';
 import {
+  agentProviderLabel,
   workspaceFileId,
   type LocalAgentClient,
   type LocalAgentHandoff,
@@ -120,6 +121,62 @@ export function knownAgentError(locale: Locale, message: string) {
       'Codex 输出过长。可缩小任务范围后重试。',
       'The Codex output was too large. Try a smaller task.',
     ],
+    AGENT_CLI_NOT_FOUND: [
+      '找不到所选 Agent CLI。请在设置中确认本机安装或选择可执行文件。',
+      'The selected Agent CLI was not found. Install it locally or select its executable in settings.',
+    ],
+    AGENT_CLI_UNSUPPORTED: [
+      '当前 Agent CLI 版本不支持所需的非交互参数，请升级后重试。',
+      'This Agent CLI version does not support the required non-interactive flags.',
+    ],
+    AGENT_AUTH_REQUIRED: [
+      'Agent 认证未完成。请在设置中填写 API Key 或在终端完成 CLI 登录。',
+      'Agent authentication is required. Configure an API key in settings or sign in via CLI.',
+    ],
+    AGENT_RATE_LIMITED: [
+      '模型接口触发频率限制，请稍后重试。',
+      'The model API rate limit was reached. Try again later.',
+    ],
+    AGENT_TIMEOUT: [
+      '任务超过运行时间限制。',
+      'The task reached its time limit.',
+    ],
+    AGENT_EXECUTION_FAILED: [
+      'Agent CLI 运行失败，请检查本机 CLI 与设置。',
+      'Agent CLI execution failed. Check the local CLI and settings.',
+    ],
+    AGENT_API_ERROR: [
+      '模型 API 调用失败，请检查 Base URL、模型名与网络连通性。',
+      'Model API request failed. Check the Base URL, model name, and connectivity.',
+    ],
+    AGENT_INVALID_BASE_URL: [
+      'API Base URL 无效，请填写有效的 http(s) 地址。',
+      'Invalid API Base URL. Provide a valid http(s) URL.',
+    ],
+    AGENT_MODEL_REQUIRED: [
+      '请先在 Agent 设置中填写模型名称。',
+      'Specify a model name in Agent settings first.',
+    ],
+    AGENT_INVALID_RESULT: [
+      'Agent 返回的答复格式有误，可重新执行。',
+      'The Agent returned an invalid response format. You can retry.',
+    ],
+    AGENT_INVALID_OPERATIONS: [
+      'Agent 返回的修改建议格式有误，可重新生成。',
+      'The Agent returned an invalid proposal format. You can generate it again.',
+    ],
+    AGENT_OUTPUT_LIMIT: [
+      'Agent 输出过长，请缩小任务范围后重试。',
+      'The Agent output exceeded the size limit. Try a smaller scope.',
+    ],
+    AGENT_SECRET_ENCRYPTION_UNAVAILABLE: [
+      '当前系统无法使用安全加密存储，请改用环境变量配置 API Key。',
+      'OS credential encryption is unavailable. Configure the API key via environment variable instead.',
+    ],
+    AGENT_SECRET_DECRYPTION_UNAVAILABLE: [
+      '无法解密已保存的 API Key，请重新保存或改用环境变量。',
+      'Saved API key could not be decrypted. Re-enter it or use an environment variable.',
+    ],
     OPTIMIZATION_EMPTY_SCOPE: [
       '当前范围没有可优化的内容。',
       'There is no optimizable content in this scope.',
@@ -191,8 +248,11 @@ export function AgentHandoffDialog({
   onClose(): void;
 }) {
   const t = (zh: string, en: string) => text(locale, zh, en);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'prompt' | 'command' | null>(null);
   const [showPrompt, setShowPrompt] = useState(!handoff.url);
+  const providerName = handoff.provider
+    ? agentProviderLabel(handoff.provider, locale)
+    : 'Codex';
   return (
     <VmDialog
       title={agentLaunchLabel(locale)}
@@ -203,13 +263,27 @@ export function AgentHandoffDialog({
       footer={
         <>
           {handoff.url && (
-            <a href={handoff.url}>{t('打开 Codex', 'Open Codex')}</a>
+            <a href={handoff.url}>
+              {t(`打开 ${providerName}`, `Open ${providerName}`)}
+            </a>
+          )}
+          {handoff.command && (
+            <WorkspaceButton
+              onClick={() => {
+                if (navigator.clipboard)
+                  void navigator.clipboard
+                    .writeText(handoff.command!)
+                    .then(() => setCopied('command'));
+              }}
+            >
+              {t('复制启动命令', 'Copy launch command')}
+            </WorkspaceButton>
           )}
           <WorkspaceButton
             onClick={() => {
               if (navigator.clipboard)
                 void navigator.clipboard.writeText(handoff.prompt).then(
-                  () => setCopied(true),
+                  () => setCopied('prompt'),
                   () => setShowPrompt(true),
                 );
               else setShowPrompt(true);
@@ -220,6 +294,15 @@ export function AgentHandoffDialog({
         </>
       }
     >
+      {handoff.command && (
+        <textarea
+          className="vm-input"
+          aria-label={t('终端启动命令', 'Terminal launch command')}
+          rows={2}
+          readOnly
+          value={handoff.command}
+        />
+      )}
       {showPrompt && (
         <textarea
           className="vm-input"
@@ -230,12 +313,24 @@ export function AgentHandoffDialog({
         />
       )}
       <p role="status">
-        {copied
+        {copied === 'prompt'
           ? t('上下文已复制。', 'Context copied.')
-          : t(
-              '在 Codex 中补充任务并发送。',
-              'Add your instructions in Codex and send.',
-            )}
+          : copied === 'command'
+            ? t('启动命令已复制。', 'Launch command copied.')
+            : handoff.mode === 'cli-command'
+              ? t(
+                  `在终端启动 ${providerName}，再粘贴下方上下文继续任务。`,
+                  `Launch ${providerName} in your terminal and paste the context below.`,
+                )
+              : handoff.mode === 'in-app'
+                ? t(
+                    `当前默认 Provider 为 ${providerName}，可直接在应用内使用「AI 优化」或「按注释修改」，也可复制下方上下文。`,
+                    `Active provider is ${providerName}. Run AI Optimize or Comment tasks directly in-app, or copy the context below.`,
+                  )
+                : t(
+                    `在 ${providerName} 中补充任务并发送。`,
+                    `Add your instructions in ${providerName} and send.`,
+                  )}
       </p>
     </VmDialog>
   );
@@ -509,13 +604,17 @@ export function WorkspaceOptimizationDialog({
       )}
       {state.state === 'failed' &&
         onSettings &&
-        state.message.includes('AGENT_TOOLS_REQUIRED') && (
+        /AGENT_TOOLS_REQUIRED|AGENT_CLI_NOT_FOUND|AGENT_AUTH_REQUIRED|AGENT_INVALID_BASE_URL|AGENT_MODEL_REQUIRED/.test(
+          state.message,
+        ) && (
           <WorkspaceButton onClick={onSettings}>
             {t('打开 Agent 设置', 'Open Agent settings')}
           </WorkspaceButton>
         )}
       {state.state === 'failed' &&
-        /CODEX_NOT_FOUND|CODEX_UNSUPPORTED/.test(state.message) &&
+        /CODEX_NOT_FOUND|CODEX_UNSUPPORTED|AGENT_CLI_NOT_FOUND|AGENT_CLI_UNSUPPORTED/.test(
+          state.message,
+        ) &&
         client.chooseExecutable && (
           <WorkspaceButton
             onClick={() =>
@@ -524,7 +623,9 @@ export function WorkspaceOptimizationDialog({
               })
             }
           >
-            {t('选择 Codex CLI', 'Choose Codex CLI')}
+            {/CODEX_/.test(state.message)
+              ? t('选择 Codex CLI', 'Choose Codex CLI')
+              : t('选择 Agent CLI', 'Choose Agent CLI')}
           </WorkspaceButton>
         )}
       {error && <p role="alert">{error}</p>}

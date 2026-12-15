@@ -19,4 +19,8 @@ export * from './node/workspace-edit-clients';
 export { discoverWorkspaceRepository } from './node/workspace-git';
 export * from './node/workspace-context';
 export * from './node/project-workspace-service';
+export * from './node/workspace-operations';
+export * from './node/mcp-setup';
+export * from './node/providers';
+export * from './node/local-agent-runner';
 export * from './node/local-codex';

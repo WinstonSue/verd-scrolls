@@ -54,10 +54,7 @@ import {
 } from './management/workspace-management';
 import { readOrganization } from '@sue/verd-board-workspace';
 import { searchRevision, type SearchHit } from './management/search';
-import {
-  readDefaultAgent,
-  useInteractionPreferences,
-} from '@sue/verd-board-ui';
+import { useInteractionPreferences } from '@sue/verd-board-ui';
 import {
   FrameAutoCalculationProvider,
   createFrameAutoCalculationSession,
@@ -4111,7 +4108,7 @@ function WorkspaceAppShell({
             : 'Use the following VerdBoard context for the task I describe next.'),
         target,
       );
-      if (!localAgent || readDefaultAgent() !== 'codex') {
+      if (!localAgent) {
         const prompt =
           formatLocalAgentPrompt(request, focusPath) +
           '\n\nVerdBoard workspace: ' +
@@ -6045,6 +6042,8 @@ function WorkspaceAppShell({
               {settingsView ? (
                 <SettingsCenter
                   onSetDefaultFileApplications={onSetDefaultFileApplications}
+                  localAgent={localAgent}
+                  workspaceHandle={activeWorkspace.current?.handle}
                   section={workspaceSettingsSection}
                   onSection={setWorkspaceSettingsSection}
                   onBack={closeMy}

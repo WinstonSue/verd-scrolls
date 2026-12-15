@@ -31,12 +31,10 @@ import { BuiltinWorkspaceSettings } from './builtin-workspace-settings';
 import { WorkspaceTrash } from '../workspace/workspace-trash';
 import { WorkspaceSkillsSettings } from './workspace-skills-settings';
 import { useMindMaxWidth } from '../shared/preferences/mind-preferences';
-import { SettingsSelect } from '../shared/settings-select';
 import {
-  agentNames,
-  readDefaultAgent,
-  setDefaultAgent,
-} from '../shared/preferences/agent-preferences';
+  AgentProviderSettings,
+  type AgentSettingsHostClient,
+} from './agent-provider-settings';
 import './settings-sections.scss';
 
 export interface SettingsCenterProps {
@@ -44,6 +42,8 @@ export interface SettingsCenterProps {
   onSection(section: string): void;
   onBack(): void;
   onSetDefaultFileApplications?(): Promise<void>;
+  localAgent?: AgentSettingsHostClient;
+  workspaceHandle?: { key: string; name: string };
   workspace?: WorkspaceSettingsProps;
   testId?: string;
   backTestId?: string;
@@ -55,6 +55,8 @@ function SettingsCenterContent({
   onSection,
   onBack,
   onSetDefaultFileApplications,
+  localAgent,
+  workspaceHandle,
   workspace,
   testId = 'settings-center',
   backTestId = 'settings-center-back',
@@ -539,21 +541,11 @@ function SettingsCenterContent({
             />
           )}
           {selected === 'personal.agent' && (
-            <div className="vm-settings-section">
-              <div
-                className="settings-form-row"
-                data-setting-key="defaultAgent"
-              >
-                <span>{defaultAgentLabel}</span>
-                <SettingsSelect
-                  aria-label={defaultAgentLabel}
-                  data-testid="settings-default-agent"
-                  value={readDefaultAgent()}
-                  options={[{ value: 'codex', label: agentNames.codex }]}
-                  onChange={setDefaultAgent}
-                />
-              </div>
-            </div>
+            <AgentProviderSettings
+              locale={zh ? 'zh' : 'en'}
+              localAgent={localAgent}
+              workspaceHandle={workspaceHandle}
+            />
           )}
           {selected === 'personal.general' && onSetDefaultFileApplications && (
             <SettingsSection title={zh ? '文件打开方式' : 'File associations'}>

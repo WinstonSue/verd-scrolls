@@ -352,3 +352,80 @@
   outline: 2px solid var(--vm-focus);
   outline-offset: -2px;
 }
+
+.agent-provider-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-provider-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agent-provider-inline-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-provider-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.agent-provider-preset-label {
+  font-size: var(--vm-text-xs);
+  color: var(--vm-foreground-secondary);
+}
+
+.agent-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.agent-provider-feedback {
+  margin-top: 12px;
+}
+
+.agent-mcp-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agent-mcp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-mcp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agent-mcp-snippet {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--vm-border);
+  border-radius: var(--vm-radius-sm);
+  background: var(--vm-background-subtle);
+  font-family: var(--vm-font-mono);
+  font-size: var(--vm-text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}

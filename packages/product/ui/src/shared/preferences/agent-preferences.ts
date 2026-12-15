@@ -1,6 +1,26 @@
 export const agentPreferencesKey = 'verdboard.agent-settings';
-export const agentNames = { codex: 'Codex' } as const;
+
+export const agentNames = {
+  codex: 'Codex CLI',
+  claude: 'Claude Code',
+  gemini: 'Gemini CLI',
+  opencode: 'OpenCode',
+  'openai-compatible': 'OpenAI-compatible API',
+  'anthropic-compatible': 'Anthropic-compatible API',
+} as const;
+
 export type AgentId = keyof typeof agentNames;
+
+export const agentProviderDisplayName = (
+  id: AgentId,
+  locale: 'zh' | 'en' = 'zh',
+) => {
+  if (id === 'openai-compatible')
+    return locale === 'zh' ? 'OpenAI 兼容 API' : 'OpenAI-compatible API';
+  if (id === 'anthropic-compatible')
+    return locale === 'zh' ? 'Anthropic 兼容 API' : 'Anthropic-compatible API';
+  return agentNames[id];
+};
 
 export function readDefaultAgent(): AgentId {
   try {

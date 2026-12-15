@@ -1,0 +1,446 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
+import * as fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createBlockText } from '@sue/board-common';
+import { createDocumentFile } from '@sue/verd-board-workspace';
+import { createFsWorkspaceHost } from '../workspace-host-fs';
+import {
+  AGENT_OUTPUT_SCHEMA,
+  createAnthropicCompatibleProvider,
+  createClaudeCliProvider,
+  createFileSecretStore,
+  createGeminiCliProvider,
+  createGlobalConfigAgentSettingsStore,
+  createMemorySecretStore,
+  createOpenAiCompatibleProvider,
+  createOpenCodeCliProvider,
+  createReadOnlyWorkspaceToolSet,
+  maskApiKey,
+} from './index';
+
+const tempDirs: string[] = [];
+
+async function makeTempDir(prefix: string) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function writeMockCli(dir: string, name: string, scriptBody: string) {
+  const file = path.join(dir, name);
+  await fs.writeFile(file, `#!/usr/bin/env node\n${scriptBody}\n`, {
+    mode: 0o755,
+  });
+  return file;
+}
+
+async function startHttpStub(
+  handler: (
+    req: IncomingMessage,
+    body: unknown,
+    res: ServerResponse,
+  ) => void | Promise<void>,
+) {
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      raw += chunk;
+    });
+    req.on('end', () => {
+      let parsed: unknown = undefined;
+      if (raw.trim()) {
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          parsed = raw;
+        }
+      }
+      void Promise.resolve(handler(req, parsed, res));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+afterEach(async () => {
+  await Promise.all(
+    tempDirs
+      .splice(0)
+      .map((dir) => fs.rm(dir, { recursive: true, force: true })),
+  );
+});
+
+describe('AgentSecretStore & AgentSettingsStore', () => {
+  it('encrypts secrets with 0o600 permissions, masks hints, migrates legacy codex path, and never stores raw keys in global config', async () => {
+    const dir = await makeTempDir('verd-secret-store-');
+    const secretFile = path.join(dir, 'agent-secrets.json');
+    const legacyCodex = path.join(dir, 'codex-executable.json');
+    await fs.writeFile(legacyCodex, JSON.stringify('/usr/local/bin/codex'));
+
+    const secretStore = createFileSecretStore(secretFile, {
+      encrypt: (plain) => Buffer.from(`enc:${plain}`).toString('base64'),
+      decrypt: (cipher) => {
+        const decoded = Buffer.from(cipher, 'base64').toString('utf8');
+        return decoded.replace(/^enc:/, '');
+      },
+      requireEncryption: true,
+    });
+    let globalConfig: Record<string, unknown> = {};
+    const settingsStore = createGlobalConfigAgentSettingsStore({
+      readGlobalConfig: async () => structuredClone(globalConfig),
+      writeGlobalConfig: async (next) => {
+        globalConfig = structuredClone(next);
+      },
+      secretStore,
+      legacyCodexExecutablePath: () => legacyCodex,
+    });
+
+    const initial = await settingsStore.read();
+    expect(initial.activeProvider).toBe('codex');
+    expect(initial.codex.executablePath).toBe('/usr/local/bin/codex');
+    expect(initial['openai-compatible'].hasApiKey).toBe(false);
+
+    const updated = await settingsStore.write({
+      activeProvider: 'openai-compatible',
+      providers: {
+        'openai-compatible': {
+          baseUrl: 'https://example.invalid/v1',
+          model: 'gpt-test',
+          apiKey: 'sk-super-secret-value-9876',
+        },
+      },
+    });
+    expect(updated.activeProvider).toBe('openai-compatible');
+    expect(updated['openai-compatible'].hasApiKey).toBe(true);
+    expect(updated['openai-compatible'].apiKeyHint).toBe(
+      maskApiKey('sk-super-secret-value-9876'),
+    );
+    expect(JSON.stringify(updated)).not.toContain('sk-super-secret-value-9876');
+    expect(JSON.stringify(globalConfig)).not.toContain(
+      'sk-super-secret-value-9876',
+    );
+    expect(await secretStore.get('openai-compatible')).toBe(
+      'sk-super-secret-value-9876',
+    );
+    const stat = await fs.stat(secretFile);
+    expect(stat.mode & 0o777).toBe(0o600);
+    const rawSecretFile = await fs.readFile(secretFile, 'utf8');
+    expect(rawSecretFile).not.toContain('sk-super-secret-value-9876');
+
+    const cleared = await settingsStore.write({
+      providers: { 'openai-compatible': { apiKey: null } },
+    });
+    expect(cleared['openai-compatible'].hasApiKey).toBe(false);
+    expect(await secretStore.get('openai-compatible')).toBeUndefined();
+  });
+});
+
+describe('CLI Agent Providers (Claude / Gemini / OpenCode)', () => {
+  it('probes, builds handoffs, and executes Claude Code in read-only plan mode', async () => {
+    const dir = await makeTempDir('verd-claude-cli-');
+    const bin = await writeMockCli(
+      dir,
+      'mock-claude',
+      `
+      const args = process.argv.slice(2);
+      if (args.includes('--version')) {
+        console.log('2.1.42 (Claude Code)');
+        process.exit(0);
+      }
+      if (!args.includes('--permission-mode') || args[args.indexOf('--permission-mode') + 1] !== 'plan') {
+        console.error('missing plan mode');
+        process.exit(1);
+      }
+      console.log(JSON.stringify({
+        is_error: false,
+        structured_output: { answer: 'Claude ok', operationsJson: null }
+      }));
+      `,
+    );
+    const provider = createClaudeCliProvider({
+      executablePath: bin,
+      model: 'claude-sonnet-4',
+    });
+    const status = await provider.probe(dir);
+    expect(status.available).toBe(true);
+    expect(status.version).toContain('2.1.42');
+    expect(status.handoffMode).toBe('cli-command');
+
+    const handoff = provider.buildHandoff(dir, 'Inspect doc');
+    expect(handoff.mode).toBe('cli-command');
+    expect(handoff.command).toContain('--model claude-sonnet-4');
+
+    const result = await provider.execute({
+      mode: 'optimize',
+      root: dir,
+      prompt: 'Polish paragraph',
+      schema: AGENT_OUTPUT_SCHEMA,
+      signal: new AbortController().signal,
+      timeoutMs: 10_000,
+    });
+    expect(result).toEqual({ answer: 'Claude ok', operationsJson: null });
+  });
+
+  it('probes and executes Gemini CLI with JSON envelope parsing', async () => {
+    const dir = await makeTempDir('verd-gemini-cli-');
+    const bin = await writeMockCli(
+      dir,
+      'mock-gemini',
+      `
+      const args = process.argv.slice(2);
+      if (args.includes('--version')) {
+        console.log('gemini-cli 0.9.1');
+        process.exit(0);
+      }
+      console.log(JSON.stringify({
+        response: JSON.stringify({ answer: 'Gemini ok', operationsJson: '[]' })
+      }));
+      `,
+    );
+    const provider = createGeminiCliProvider({ executablePath: bin });
+    expect((await provider.probe(dir)).available).toBe(true);
+    const result = await provider.execute({
+      mode: 'optimize',
+      root: dir,
+      prompt: 'Review diagram',
+      schema: AGENT_OUTPUT_SCHEMA,
+      signal: new AbortController().signal,
+      timeoutMs: 10_000,
+    });
+    expect(result).toEqual({ answer: 'Gemini ok', operationsJson: '[]' });
+  });
+
+  it('probes and executes OpenCode with denied edit/write/bash permissions', async () => {
+    const dir = await makeTempDir('verd-opencode-cli-');
+    const bin = await writeMockCli(
+      dir,
+      'mock-opencode',
+      `
+      const args = process.argv.slice(2);
+      if (args.includes('--version')) {
+        console.log('opencode 1.2.3');
+        process.exit(0);
+      }
+      const cfg = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}');
+      if (cfg.permission?.edit !== 'deny' || cfg.permission?.write !== 'deny' || cfg.permission?.bash !== 'deny') {
+        console.error('missing read-only permission deny');
+        process.exit(1);
+      }
+      console.log(JSON.stringify({ type: 'text', text: JSON.stringify({ answer: 'OpenCode ok', operationsJson: null }) }));
+      `,
+    );
+    const provider = createOpenCodeCliProvider({ executablePath: bin });
+    expect((await provider.probe(dir)).available).toBe(true);
+    const result = await provider.execute({
+      mode: 'start',
+      root: dir,
+      prompt: 'Check workspace',
+      schema: AGENT_OUTPUT_SCHEMA,
+      signal: new AbortController().signal,
+      timeoutMs: 10_000,
+    });
+    expect(result).toEqual({ answer: 'OpenCode ok', operationsJson: null });
+  });
+});
+
+describe('BYOK HTTP API Providers (OpenAI & Anthropic compatible)', () => {
+  it('supports OpenAI-compatible json_schema fallback and read-only tool loop', async () => {
+    const workspace = await makeTempDir('verd-openai-ws-');
+    const host = createFsWorkspaceHost({ defaultRoot: () => workspace });
+    const handle = (await host.openWorkspace({ path: workspace }))!;
+    const doc = {
+      ...createDocumentFile('doc-1', 'Architecture'),
+      text: createBlockText('Service A calls B', 'doc-1'),
+    };
+    await host.commit(handle, {
+      transactionId: 'seed-doc',
+      writes: [
+        {
+          path: 'Architecture.verd-doc.json',
+          content: JSON.stringify(doc, null, 2),
+          expectedVersion: null,
+        },
+      ],
+    });
+    await host.closeWorkspace(handle);
+
+    let turns = 0;
+    const seenFormats: string[] = [];
+    const stub = await startHttpStub((req, body, res) => {
+      if (req.url === '/v1/models') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: 'test-model' }] }));
+        return;
+      }
+      const payload = body as {
+        response_format?: { type?: string };
+        messages: Array<{ role: string; content?: string }>;
+      };
+      seenFormats.push(payload.response_format?.type ?? 'none');
+      if (payload.response_format?.type === 'json_schema') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({ error: { message: 'json_schema unsupported' } }),
+        );
+        return;
+      }
+      turns += 1;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (turns === 1) {
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: 'call_1',
+                      type: 'function',
+                      function: {
+                        name: 'verd_inspect',
+                        arguments: JSON.stringify({ query: 'doc-1' }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      const toolReply =
+        payload.messages.find((m) => m.role === 'tool')?.content ?? '';
+      expect(toolReply).toContain('Service A calls B');
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  answer: 'Inspected doc-1 successfully',
+                  operationsJson: null,
+                }),
+              },
+            },
+          ],
+        }),
+      );
+    });
+    try {
+      const secrets = createMemorySecretStore({
+        'openai-compatible': 'sk-test-1234567890',
+      });
+      const provider = createOpenAiCompatibleProvider(
+        { baseUrl: `${stub.baseUrl}/v1`, model: 'test-model', maxToolSteps: 4 },
+        secrets,
+      );
+      expect((await provider.probe()).available).toBe(true);
+      const result = await provider.execute({
+        mode: 'start',
+        root: workspace,
+        prompt: 'Inspect Architecture doc',
+        schema: AGENT_OUTPUT_SCHEMA,
+        signal: new AbortController().signal,
+        timeoutMs: 10_000,
+        readOnlyTools: createReadOnlyWorkspaceToolSet(workspace, {
+          maxSteps: 4,
+        }),
+      });
+      expect(seenFormats).toContain('json_schema');
+      expect(seenFormats).toContain('json_object');
+      expect(result).toEqual({
+        answer: 'Inspected doc-1 successfully',
+        operationsJson: null,
+      });
+    } finally {
+      await stub.close();
+    }
+  });
+
+  it('supports Anthropic-compatible tool loop ending in submit_verd_result', async () => {
+    const workspace = await makeTempDir('verd-anthropic-ws-');
+    let turns = 0;
+    const stub = await startHttpStub((req, body, res) => {
+      if (req.url === '/v1/models') {
+        expect(req.headers['x-api-key']).toBe('sk-ant-secret-9999');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [] }));
+        return;
+      }
+      turns += 1;
+      void body;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (turns === 1) {
+        res.end(
+          JSON.stringify({
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu_1',
+                name: 'verd_patterns',
+                input: {},
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      res.end(
+        JSON.stringify({
+          content: [
+            {
+              type: 'tool_use',
+              id: 'tu_2',
+              name: 'submit_verd_result',
+              input: {
+                answer: 'Anthropic complete',
+                operationsJson: null,
+              },
+            },
+          ],
+        }),
+      );
+    });
+    try {
+      const secrets = createMemorySecretStore({
+        'anthropic-compatible': 'sk-ant-secret-9999',
+      });
+      const provider = createAnthropicCompatibleProvider(
+        { baseUrl: stub.baseUrl, model: 'claude-test', maxToolSteps: 4 },
+        secrets,
+      );
+      expect((await provider.probe()).available).toBe(true);
+      const result = await provider.execute({
+        mode: 'start',
+        root: workspace,
+        prompt: 'Check patterns',
+        schema: AGENT_OUTPUT_SCHEMA,
+        signal: new AbortController().signal,
+        timeoutMs: 10_000,
+        readOnlyTools: createReadOnlyWorkspaceToolSet(workspace, {
+          maxSteps: 4,
+        }),
+      });
+      expect(result).toEqual({
+        answer: 'Anthropic complete',
+        operationsJson: null,
+      });
+    } finally {
+      await stub.close();
+    }
+  });
+});

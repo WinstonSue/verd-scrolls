@@ -10,6 +10,10 @@ import { createWorkspaceEditClientBindings } from './workspace-edit-clients';
 import {
   decodeServiceValue,
   encodeServiceValue,
+  type AgentProviderId,
+  type AgentProvidersSettings,
+  type AgentProvidersSettingsPatch,
+  type AgentProviderStatus,
   type WorkspaceHost,
   type WorkspaceHandle,
   type ServiceHostApi,
@@ -17,6 +21,7 @@ import {
   type ServiceValue,
   type LocalAgentRequest,
   type LocalAgentResponse,
+  type McpSetupInfo,
   type WorkspaceEditLockRequest,
   type CommitRequest,
 } from '@sue/verd-board-workspace';
@@ -37,6 +42,13 @@ export interface WorkspaceServiceTransportOptions {
       input: LocalAgentRequest,
     ): Promise<LocalAgentResponse>;
     release(scope: string): Promise<void>;
+    readSettings?(): Promise<AgentProvidersSettings>;
+    writeSettings?(
+      patch: AgentProvidersSettingsPatch,
+    ): Promise<AgentProvidersSettings>;
+    listProviderStatuses?(): Promise<AgentProviderStatus[]>;
+    testProvider?(provider: AgentProviderId): Promise<AgentProviderStatus>;
+    readMcpSetup?(handle?: WorkspaceHandle): Promise<McpSetupInfo>;
   };
 }
 
@@ -165,6 +177,37 @@ export function createWorkspaceServiceTransport(
       const lease = client.handles.get(handle?.key);
       if (!lease) throw new Error('Unknown workspace handle');
       return options.localAgent.request(lease.agentScope, lease.actual, input);
+    }
+    if (request.method === 'agentSettingsRead') {
+      if (!options.localAgent?.readSettings || !origin)
+        throw new Error('Unknown service method');
+      return options.localAgent.readSettings();
+    }
+    if (request.method === 'agentSettingsWrite') {
+      if (!options.localAgent?.writeSettings || !origin)
+        throw new Error('Unknown service method');
+      const [patch] = request.args as [AgentProvidersSettingsPatch];
+      return options.localAgent.writeSettings(patch);
+    }
+    if (request.method === 'agentStatusList') {
+      if (!options.localAgent?.listProviderStatuses || !origin)
+        throw new Error('Unknown service method');
+      return options.localAgent.listProviderStatuses();
+    }
+    if (request.method === 'agentProviderTest') {
+      if (!options.localAgent?.testProvider || !origin)
+        throw new Error('Unknown service method');
+      const [provider] = request.args as [AgentProviderId];
+      return options.localAgent.testProvider(provider);
+    }
+    if (request.method === 'agentMcpSetup') {
+      if (!options.localAgent?.readMcpSetup || !origin)
+        throw new Error('Unknown service method');
+      const [handle] = request.args as [WorkspaceHandle | undefined];
+      if (!handle) return options.localAgent.readMcpSetup(undefined);
+      const lease = client.handles.get(handle.key);
+      if (!lease) throw new Error('Unknown workspace handle');
+      return options.localAgent.readMcpSetup(lease.actual);
     }
     if (!Object.hasOwn(methods, request.method) || !Array.isArray(request.args))
       throw new Error('Unknown service method');

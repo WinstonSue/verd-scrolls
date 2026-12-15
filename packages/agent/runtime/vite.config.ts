@@ -7,9 +7,16 @@ export default createLibViteConfig({
   extraEntries: {
     node: 'src/node.ts',
     cli: 'src/cli.ts',
+    mcp: 'src/mcp.ts',
     'mermaid-worker': 'src/mermaid-worker.mjs',
   },
   cacheDir: '../../../node_modules/.vite/agent',
   testEnvironment: 'node',
-  externals: [...builtinModules, /^node:/, 'playwright', 'jsdom'],
+  externals: [
+    ...builtinModules,
+    /^node:/,
+    'playwright',
+    'jsdom',
+    /^@modelcontextprotocol\/sdk(?:\/.*)?$/,
+  ],
 });

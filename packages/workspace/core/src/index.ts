@@ -32,5 +32,6 @@ export * from './session/organization';
 export * from './session/save-status';
 
 export * from './host/service-protocol';
+export * from './host/agent-providers';
 export * from './host/local-agent';
 export * from './host/edit-lease';
