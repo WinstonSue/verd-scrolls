@@ -41,6 +41,7 @@ for (const width of [540, 800, 1440]) {
       const search = page.getByRole('search', { name: '查找画布' });
       const input = search.getByRole('textbox', { name: '查找', exact: true });
       const close = actions.getByRole('button', { name: '关闭查找' });
+      await page.mouse.move(1, 1);
       await expect(input).toBeFocused();
       await expect(actions.getByRole('search')).toHaveCount(1);
       await expect(
@@ -88,9 +89,10 @@ for (const width of [540, 800, 1440]) {
         ),
       });
       if (collapsed) {
-        // Keep the shortcut targeted at the search field, outside tooltip dismissal.
-        await page.mouse.move(1, 1);
-        await expect(page.locator('.sue-tooltip:visible')).toHaveCount(0);
+        // The popup owns Escape even during its zero-size enter/leave frames.
+        await expect(
+          page.locator('.sue-tooltip:not(.sue-tooltip-hidden)'),
+        ).toHaveCount(0);
         await input.press('Escape');
       } else await close.click();
       await expect(search).toHaveCount(0);
