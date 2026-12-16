@@ -104,3 +104,48 @@ describe('provider-independent history', () => {
     }
   });
 });
+
+it('publishes history atomically and reuses only the same workspace while refreshing', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const status = { enabled: true, changes: [], capabilities: {} };
+  let finish!: () => void;
+  const session = {
+    versions: async ({ type }: VersionRequest) => {
+      if (type === 'list')
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      return {
+        status,
+        versions: [{ id: 'rev', message: 'Last revision', author: 'A', at: 1 }],
+      };
+    },
+  } as unknown as WorkspaceSession;
+  const show = (current: WorkspaceSession) =>
+    act(async () => {
+      root.render(
+        <VersionHistoryPanel
+          session={current}
+          scope={{ kind: 'workspace' }}
+          locale="en"
+          onSettings={() => {}}
+        />,
+      );
+    });
+  try {
+    await show(session);
+    expect(container.textContent).toContain('Loading versions');
+    expect(container.textContent).not.toContain('Open version settings');
+    await act(async () => finish());
+    expect(container.textContent).toContain('Last revision');
+    await act(async () => root.render(null));
+    await show(session);
+    expect(container.textContent).toContain('Last revision');
+    await show({ ...session } as WorkspaceSession);
+    expect(container.textContent).not.toContain('Last revision');
+    await act(async () => finish());
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

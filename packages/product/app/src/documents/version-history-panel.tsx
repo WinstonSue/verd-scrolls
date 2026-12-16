@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   WorkspaceAlert,
   WorkspaceButton,
@@ -25,6 +25,9 @@ export interface VersionHistoryPanelProps {
   onBusyChange?(busy: boolean): void;
   purgeEntryIds?: string[];
 }
+type HistorySnapshot = { status: VersionStatus; versions: ContentVersion[] };
+const workspaceHistory = new WeakMap<WorkspaceSession, HistorySnapshot>();
+
 export function VersionHistoryPanel({
   session,
   scope,
@@ -35,11 +38,14 @@ export function VersionHistoryPanel({
   purgeEntryIds,
 }: VersionHistoryPanelProps) {
   const t = (zh: string, en: string) => (locale === 'zh' ? zh : en);
-  const [status, setStatus] = useState<VersionStatus>();
-  const [versions, setVersions] = useState<ContentVersion[]>([]);
+  const cached =
+    scope.kind === 'workspace' ? workspaceHistory.get(session) : undefined;
+  const [snapshot, setSnapshot] = useState(cached);
+  const status = snapshot?.status;
+  const versions = snapshot?.versions ?? [];
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [plan, setPlan] = useState<VersionPlan>();
@@ -54,15 +60,19 @@ export function VersionHistoryPanel({
   const load = async (epoch: number) => {
     const result = await session.versions({ type: 'status' });
     if (generation.current !== epoch) return;
-    setStatus(result.status);
+    let rows: ContentVersion[] = [];
     if (result.status.enabled) {
       const history = await session.versions({
         type: 'list',
         scope,
         limit: 30,
       });
-      if (generation.current === epoch) setVersions(history.versions ?? []);
-    } else setVersions([]);
+      if (generation.current !== epoch) return;
+      rows = history.versions ?? [];
+    }
+    const next = { status: result.status, versions: rows };
+    if (scope.kind === 'workspace') workspaceHistory.set(session, next);
+    setSnapshot(next);
   };
   const perform = (action: (epoch: number) => Promise<void>): Promise<void> => {
     if (running.current) return pending.current;
@@ -123,10 +133,10 @@ export function VersionHistoryPanel({
     pending.current = operation;
     return operation;
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const epoch = ++generation.current;
-    setStatus(undefined);
-    setVersions([]);
+    setSnapshot(cached);
+    setBusy(true);
     setPlan(undefined);
     setPreview(undefined);
     setSelected([]);
@@ -155,7 +165,7 @@ export function VersionHistoryPanel({
   const changes = status?.changes.filter((c) => inScope(c.path)) ?? [];
   const locked = readonly || busy;
   const executePlan = async (next: VersionPlan, epoch: number) => {
-    const result = await session.versions({
+    await session.versions({
       type:
         next.kind === 'create'
           ? 'create'
@@ -166,12 +176,13 @@ export function VersionHistoryPanel({
       expectedToken: next.token,
     });
     if (epoch !== generation.current) return;
-    setStatus(result.status);
+    workspaceHistory.delete(session);
     setPlan(undefined);
     setPreview(undefined);
     setMessage('');
     setSelected([]);
     await load(epoch);
+    if (epoch !== generation.current) return;
     setNotice(
       next.kind === 'create'
         ? t('版本已创建', 'Version created')
@@ -212,17 +223,15 @@ export function VersionHistoryPanel({
       </div>
       {error && <WorkspaceAlert type="error" title={error} role="alert" />}
       {notice && <p role="status">{notice}</p>}
-      {(!status?.enabled || status.attention || error) && (
+      {!status && !error && (
+        <p role="status">{t('正在加载版本…', 'Loading versions…')}</p>
+      )}
+      {((status && (!status.enabled || status.attention)) || error) && (
         <div>
           <p>
-            {!status
-              ? t('正在加载版本…', 'Loading versions…')
-              : !status.enabled
-                ? t(
-                    '尚未启用版本历史。',
-                    'Version history has not been enabled.',
-                  )
-                : t('版本服务需要处理。', 'Version service needs attention.')}
+            {status && !status.enabled
+              ? t('尚未启用版本历史。', 'Version history has not been enabled.')
+              : t('版本服务需要处理。', 'Version service needs attention.')}
           </p>
           {onSettings && (
             <WorkspaceButton disabled={busy} onClick={onSettings}>
@@ -364,13 +373,16 @@ export function VersionHistoryPanel({
                     cursor: versions.at(-1)?.id,
                     limit: 30,
                   });
-                  if (epoch === generation.current)
-                    setVersions((old) => [
-                      ...old,
-                      ...(result.versions ?? []).filter(
-                        (v) => !old.some((o) => o.id === v.id),
-                      ),
-                    ]);
+                  if (epoch === generation.current && snapshot)
+                    setSnapshot({
+                      ...snapshot,
+                      versions: [
+                        ...versions,
+                        ...(result.versions ?? []).filter(
+                          (v) => !versions.some((o) => o.id === v.id),
+                        ),
+                      ],
+                    });
                 })
               }
             >
