@@ -277,8 +277,10 @@ export async function createLocalService(options: LocalServiceOptions) {
       release: localAgent.release,
       readSettings: () => localAgent.readSettings(),
       writeSettings: (patch) => localAgent.writeSettings(patch),
-      listProviderStatuses: () => localAgent.listProviderStatuses(),
-      testProvider: (provider) => localAgent.testProvider(provider),
+      listProviderStatuses: (handle) =>
+        localAgent.listProviderStatuses(handle ? rootFor(handle) : undefined),
+      testProvider: (provider, handle) =>
+        localAgent.testProvider(provider, handle ? rootFor(handle) : undefined),
       readMcpSetup: (handle) =>
         localAgent.readMcpSetup(handle ? rootFor(handle) : undefined),
     },

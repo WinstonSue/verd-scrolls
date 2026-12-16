@@ -1,3 +1,4 @@
+import { createT3CodeProvider } from './t3-code';
 import type {
   AgentProviderId,
   AgentProvidersSettings,
@@ -16,6 +17,8 @@ export function createAgentProvider(
   secretStore: AgentSecretStore,
 ): AgentProvider {
   switch (providerId) {
+    case 't3-code':
+      return createT3CodeProvider(settings['t3-code']);
     case 'codex':
       return createCodexCliProvider(settings.codex);
     case 'claude':
@@ -38,6 +41,7 @@ export function createAgentProvider(
 }
 
 export * from './types';
+export * from './t3-code';
 export * from './secret-store';
 export * from './settings-store';
 export * from './read-only-tools';

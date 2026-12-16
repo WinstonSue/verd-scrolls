@@ -4413,6 +4413,14 @@ function WorkspaceAppShell({
       });
       if (activeWorkspace.current !== active || switchingRef.current) return;
       if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
+      if (result.mode === 'started') {
+        notify(
+          locale === 'zh'
+            ? '已在 T3 Code 创建线程'
+            : 'Thread started in T3 Code',
+        );
+        return;
+      }
       if (result.url && localAgent.openHandoff) {
         try {
           await localAgent.openHandoff(result.url);

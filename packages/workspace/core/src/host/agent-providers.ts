@@ -1,4 +1,5 @@
 export const CLI_AGENT_PROVIDER_IDS = [
+  't3-code',
   'codex',
   'claude',
   'gemini',
@@ -20,6 +21,8 @@ export type ByokAgentProviderId = (typeof BYOK_AGENT_PROVIDER_IDS)[number];
 export type AgentProviderId = (typeof AGENT_PROVIDER_IDS)[number];
 
 export interface CliProviderConfig {
+  provider?: string;
+  projects?: Record<string, string>;
   executablePath?: string;
   model?: string;
 }
@@ -38,6 +41,7 @@ export interface ByokProviderConfig {
 export interface AgentProvidersSettings {
   version: 1;
   activeProvider: AgentProviderId;
+  't3-code': CliProviderConfig;
   codex: CliProviderConfig;
   claude: CliProviderConfig;
   gemini: CliProviderConfig;
@@ -94,6 +98,7 @@ export const AGENT_PROVIDER_LABELS: Record<
   AgentProviderId,
   { zh: string; en: string }
 > = {
+  't3-code': { zh: 'T3 Code', en: 'T3 Code' },
   codex: { zh: 'Codex CLI', en: 'Codex CLI' },
   claude: { zh: 'Claude Code', en: 'Claude Code' },
   gemini: { zh: 'Gemini CLI', en: 'Gemini CLI' },
@@ -140,7 +145,8 @@ export function isAgentProviderId(value: unknown): value is AgentProviderId {
 export function defaultAgentProvidersSettings(): AgentProvidersSettings {
   return {
     version: 1,
-    activeProvider: 'codex',
+    activeProvider: 't3-code',
+    't3-code': {},
     codex: {},
     claude: {},
     gemini: {},
@@ -185,6 +191,25 @@ const normalizeCliConfig = (value: unknown): CliProviderConfig => {
   };
 };
 
+function normalizeT3Config(value: unknown): CliProviderConfig {
+  const record = value as Record<string, unknown> | null;
+  const provider = optionalTrimmed(record?.['provider']);
+  const projects = record?.['projects'];
+  return {
+    ...normalizeCliConfig(value),
+    ...(provider ? { provider } : {}),
+    ...(projects && typeof projects === 'object' && !Array.isArray(projects)
+      ? {
+          projects: Object.fromEntries(
+            Object.entries(projects).flatMap(([key, id]) =>
+              typeof id === 'string' && id.trim() ? [[key, id.trim()]] : [],
+            ),
+          ),
+        }
+      : {}),
+  };
+}
+
 const normalizeByokConfig = (
   value: unknown,
   fallback: ByokProviderConfig,
@@ -222,6 +247,7 @@ export function normalizeAgentProvidersSettings(
     activeProvider: isAgentProviderId(record['activeProvider'])
       ? record['activeProvider']
       : defaults.activeProvider,
+    't3-code': normalizeT3Config(record['t3-code']),
     codex: normalizeCliConfig(record['codex']),
     claude: normalizeCliConfig(record['claude']),
     gemini: normalizeCliConfig(record['gemini']),

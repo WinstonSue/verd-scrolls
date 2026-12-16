@@ -46,8 +46,13 @@ export interface WorkspaceServiceTransportOptions {
     writeSettings?(
       patch: AgentProvidersSettingsPatch,
     ): Promise<AgentProvidersSettings>;
-    listProviderStatuses?(): Promise<AgentProviderStatus[]>;
-    testProvider?(provider: AgentProviderId): Promise<AgentProviderStatus>;
+    listProviderStatuses?(
+      handle?: WorkspaceHandle,
+    ): Promise<AgentProviderStatus[]>;
+    testProvider?(
+      provider: AgentProviderId,
+      handle?: WorkspaceHandle,
+    ): Promise<AgentProviderStatus>;
     readMcpSetup?(handle?: WorkspaceHandle): Promise<McpSetupInfo>;
   };
 }
@@ -192,13 +197,19 @@ export function createWorkspaceServiceTransport(
     if (request.method === 'agentStatusList') {
       if (!options.localAgent?.listProviderStatuses || !origin)
         throw new Error('Unknown service method');
-      return options.localAgent.listProviderStatuses();
+      const handle = request.args[0] as WorkspaceHandle | undefined;
+      const lease = handle ? client.handles.get(handle.key) : undefined;
+      if (handle && !lease) throw new Error('Unknown workspace handle');
+      return options.localAgent.listProviderStatuses(lease?.actual);
     }
     if (request.method === 'agentProviderTest') {
       if (!options.localAgent?.testProvider || !origin)
         throw new Error('Unknown service method');
       const [provider] = request.args as [AgentProviderId];
-      return options.localAgent.testProvider(provider);
+      const handle = request.args[1] as WorkspaceHandle | undefined;
+      const lease = handle ? client.handles.get(handle.key) : undefined;
+      if (handle && !lease) throw new Error('Unknown workspace handle');
+      return options.localAgent.testProvider(provider, lease?.actual);
     }
     if (request.method === 'agentMcpSetup') {
       if (!options.localAgent?.readMcpSetup || !origin)

@@ -393,13 +393,18 @@ export function createServiceWorkspaceHost(options: ServiceHostOptions = {}) {
       if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
       return await raw('agentSettingsWrite', [patch]);
     },
-    async listProviderStatuses() {
+    async listProviderStatuses(handle) {
       if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
-      return await raw('agentStatusList', []);
+      return await raw('agentStatusList', [
+        handle ? opened.get(handle.key)?.remote : undefined,
+      ]);
     },
-    async testProvider(provider) {
+    async testProvider(provider, handle) {
       if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');
-      return await raw('agentProviderTest', [provider]);
+      return await raw('agentProviderTest', [
+        provider,
+        handle ? opened.get(handle.key)?.remote : undefined,
+      ]);
     },
     async readMcpSetup(handle) {
       if (!canRunLocalAgent) throw new Error('AGENT_UNAVAILABLE');

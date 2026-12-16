@@ -91,8 +91,10 @@ export function createGlobalConfigAgentSettingsStore(
           (await readLegacyCodexExecutable(
             options.legacyCodexExecutablePath?.(),
           ));
-        if (legacy)
+        if (legacy) {
           settings.codex = { ...settings.codex, executablePath: legacy };
+          if (!raw) settings.activeProvider = 'codex';
+        }
       }
       return attachSecretSummaries(settings);
     },
@@ -112,6 +114,16 @@ export function createGlobalConfigAgentSettingsStore(
         for (const provider of CLI_AGENT_PROVIDER_IDS) {
           const update = patch.providers[provider];
           if (!update) continue;
+          if (provider === 't3-code') {
+            next[provider] = normalizeAgentProvidersSettings({
+              't3-code': {
+                ...next[provider],
+                ...update,
+                projects: { ...next[provider].projects, ...update.projects },
+              },
+            })['t3-code'];
+            continue;
+          }
           next[provider] = {
             ...next[provider],
             ...(update.executablePath !== undefined
