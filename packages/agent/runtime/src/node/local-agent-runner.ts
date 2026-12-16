@@ -283,7 +283,11 @@ export function createLocalAgentRunner(
 ): LocalAgentRunner {
   const secretStore = options.secretStore ?? createMemorySecretStore();
   const settingsStore =
-    options.settingsStore ?? createMemoryAgentSettingsStore({}, secretStore);
+    options.settingsStore ??
+    createMemoryAgentSettingsStore(
+      options.executable ? { activeProvider: 'codex' } : {},
+      secretStore,
+    );
   const scopes = new Map<string, Map<string, Run>>();
   const busyRoots = new Set<string>();
   const pendingReleases = new Set<Promise<unknown>>();

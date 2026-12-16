@@ -17,10 +17,11 @@ import {
   WorkspaceTag,
 } from '../shared/workspace-design';
 
-type CliAgentId = 'codex' | 'claude' | 'gemini' | 'opencode';
+type CliAgentId = 't3-code' | 'codex' | 'claude' | 'gemini' | 'opencode';
 type ByokAgentId = 'openai-compatible' | 'anthropic-compatible';
 
 const ALL_PROVIDERS: readonly AgentId[] = [
+  't3-code',
   'codex',
   'claude',
   'gemini',
@@ -30,9 +31,15 @@ const ALL_PROVIDERS: readonly AgentId[] = [
 ];
 
 const isCliProvider = (id: AgentId): id is CliAgentId =>
-  id === 'codex' || id === 'claude' || id === 'gemini' || id === 'opencode';
+  id === 't3-code' ||
+  id === 'codex' ||
+  id === 'claude' ||
+  id === 'gemini' ||
+  id === 'opencode';
 
 export interface AgentCliConfigView {
+  provider?: string;
+  projects?: Record<string, string>;
   executablePath?: string;
   model?: string;
 }
@@ -50,6 +57,7 @@ export interface AgentByokConfigView {
 export interface AgentProvidersSettingsView {
   version: 1;
   activeProvider: AgentId;
+  't3-code': AgentCliConfigView;
   codex: AgentCliConfigView;
   claude: AgentCliConfigView;
   gemini: AgentCliConfigView;
@@ -103,8 +111,14 @@ export interface AgentSettingsHostClient {
   writeSettings?(
     patch: AgentProvidersSettingsPatchView,
   ): Promise<AgentProvidersSettingsView>;
-  listProviderStatuses?(): Promise<AgentProviderStatusView[]>;
-  testProvider?(provider: AgentId): Promise<AgentProviderStatusView>;
+  listProviderStatuses?(handle?: {
+    key: string;
+    name: string;
+  }): Promise<AgentProviderStatusView[]>;
+  testProvider?(
+    provider: AgentId,
+    handle?: { key: string; name: string },
+  ): Promise<AgentProviderStatusView>;
   readMcpSetup?(handle?: {
     key: string;
     name: string;
@@ -187,6 +201,16 @@ export function AgentProviderSettings({
   const [mcpTab, setMcpTab] = useState<McpClientTab>('claudeCode');
   const [copiedMcp, setCopiedMcp] = useState(false);
 
+  const [project, setProject] = useState('');
+  const [t3Provider, setT3Provider] = useState('');
+  const workspaceRoot = mcpSetup?.workspaceRoot;
+  useEffect(() => {
+    setProject(
+      workspaceRoot
+        ? (settings?.['t3-code']?.projects?.[workspaceRoot] ?? '')
+        : '',
+    );
+  }, [settings, workspaceRoot]);
   const [cliPathDraft, setCliPathDraft] = useState('');
   const [cliModelDraft, setCliModelDraft] = useState('');
   const [byokBaseUrl, setByokBaseUrl] = useState('');
@@ -205,6 +229,7 @@ export function AgentProviderSettings({
   const syncDrafts = useCallback(
     (next: AgentProvidersSettingsView, provider: AgentId) => {
       if (isCliProvider(provider)) {
+        setT3Provider(next[provider].provider ?? '');
         setCliPathDraft(next[provider].executablePath ?? '');
         setCliModelDraft(next[provider].model ?? '');
       } else {
@@ -233,7 +258,7 @@ export function AgentProviderSettings({
     }
     if (localAgent.listProviderStatuses) {
       void localAgent
-        .listProviderStatuses()
+        .listProviderStatuses(workspaceHandle)
         .then((list) => {
           const map: Partial<Record<AgentId, AgentProviderStatusView>> = {};
           list.forEach((item) => {
@@ -288,6 +313,16 @@ export function AgentProviderSettings({
     setBusy(true);
     setFeedback(null);
     try {
+      if (
+        activeProvider === 't3-code' &&
+        t3Provider.trim() &&
+        !cliModelDraft.trim()
+      )
+        throw new Error(
+          zh
+            ? '指定 Provider 时需要填写模型。'
+            : 'A provider override requires a model.',
+        );
       let patch: AgentProvidersSettingsPatchView;
       if (isCliProvider(activeProvider)) {
         patch = {
@@ -295,6 +330,18 @@ export function AgentProviderSettings({
             [activeProvider]: {
               executablePath: cliPathDraft.trim(),
               model: cliModelDraft.trim(),
+              ...(activeProvider === 't3-code'
+                ? {
+                    provider: t3Provider.trim(),
+                    ...(workspaceRoot
+                      ? {
+                          projects: {
+                            [workspaceRoot]: project.trim(),
+                          },
+                        }
+                      : {}),
+                  }
+                : {}),
             },
           },
         };
@@ -381,7 +428,27 @@ export function AgentProviderSettings({
     setTesting(true);
     setFeedback(null);
     try {
-      const status = await localAgent.testProvider(activeProvider);
+      const status =
+        activeProvider === 't3-code'
+          ? await localAgent.testProvider(activeProvider, workspaceHandle)
+          : await localAgent.testProvider(activeProvider);
+      const connectionErrors: Record<string, string> = {
+        AGENT_CLI_NOT_FOUND: zh
+          ? '找不到 t3，请安装 T3 Code CLI 或选择可执行文件。'
+          : 'Install the T3 Code CLI or choose the t3 executable.',
+        T3_PROJECT_MISSING: zh
+          ? '请先在 T3 Code 中添加当前目录，或指定已有项目。'
+          : 'Add the current folder to T3 Code or enter an existing project.',
+        T3_UNAVAILABLE: zh
+          ? '无法连接，请确认 T3 Code 正在运行。'
+          : 'Check that T3 Code is running.',
+        T3_INVALID_CONFIG: zh
+          ? '请检查项目、Provider 和模型。'
+          : 'Check the project, provider and model.',
+        AGENT_MODEL_REQUIRED: zh
+          ? '指定 Provider 时需要填写模型。'
+          : 'A provider override requires a model.',
+      };
       setStatuses((prev) => ({ ...prev, [activeProvider]: status }));
       setFeedback(
         status.available
@@ -394,6 +461,9 @@ export function AgentProviderSettings({
           : {
               type: 'error',
               message:
+                (activeProvider === 't3-code'
+                  ? connectionErrors[status.code ?? '']
+                  : undefined) ??
                 status.message ??
                 status.code ??
                 (zh ? '连接失败' : 'Connection failed'),
@@ -502,6 +572,46 @@ export function AgentProviderSettings({
                 )}
               </div>
             </SettingsRow>
+            {activeProvider === 't3-code' && (
+              <>
+                <SettingsRow
+                  label={
+                    zh
+                      ? '当前工作区的 T3 项目'
+                      : 'T3 project for this workspace'
+                  }
+                >
+                  <WorkspaceInput
+                    data-testid="agent-t3-project"
+                    disabled={!workspaceRoot}
+                    value={project}
+                    onChange={(e) => setProject(e.target.value)}
+                    placeholder={
+                      zh
+                        ? '自动匹配，可填写项目 ID 或绝对路径'
+                        : 'Auto-match, project ID or absolute path'
+                    }
+                  />
+                </SettingsRow>
+                <SettingsRow label="T3 Provider">
+                  <WorkspaceInput
+                    data-testid="agent-t3-provider"
+                    value={t3Provider}
+                    onChange={(e) => setT3Provider(e.target.value)}
+                    placeholder={
+                      zh
+                        ? '项目默认值，指定时需同时填写模型'
+                        : 'Project default, requires model if set'
+                    }
+                  />
+                </SettingsRow>
+                <p>
+                  {zh
+                    ? '保存后可检测项目连接。模型在发起任务时验证。任务将遵循 T3 项目权限，停止等待不会终止远端线程。'
+                    : 'Save before testing the project connection. Models are checked on execution. T3 project permissions apply. Stopping the wait does not stop the thread.'}
+                </p>
+              </>
+            )}
             <SettingsRow
               label={zh ? '默认模型（可选）' : 'Default model (optional)'}
             >

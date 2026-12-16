@@ -65,7 +65,14 @@ it('requires a trusted origin and the caller workspace lease', async () => {
     );
     const handle = result.value as WorkspaceHandle;
     expect(handle.key).toBeTruthy();
-    const request = { type: 'handoff', task: { task: 'Summarize this' } };
+    expect(
+      (await decode(await call(a, 'agentSettingsRead', [], origin))).value,
+    ).toMatchObject({ activeProvider: 't3-code' });
+    const request = {
+      type: 'handoff',
+      provider: 'codex',
+      task: { task: 'Summarize this' },
+    };
     const args = [handle, request];
     expect(
       (await decode(await call(b, 'localAgent', args, origin))).error,

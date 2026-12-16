@@ -13,6 +13,8 @@ import { createFsWorkspaceHost } from '../workspace-host-fs';
 import {
   AGENT_OUTPUT_SCHEMA,
   createAnthropicCompatibleProvider,
+  createT3CodeProvider,
+  createMemoryAgentSettingsStore,
   createClaudeCliProvider,
   createFileSecretStore,
   createGeminiCliProvider,
@@ -178,7 +180,7 @@ describe('CLI Agent Providers (Claude / Gemini / OpenCode)', () => {
     expect(status.version).toContain('2.1.42');
     expect(status.handoffMode).toBe('cli-command');
 
-    const handoff = provider.buildHandoff(dir, 'Inspect doc');
+    const handoff = await provider.buildHandoff(dir, 'Inspect doc');
     expect(handoff.mode).toBe('cli-command');
     expect(handoff.command).toContain('--model claude-sonnet-4');
 
@@ -443,4 +445,84 @@ describe('BYOK HTTP API Providers (OpenAI & Anthropic compatible)', () => {
       await stub.close();
     }
   });
+});
+
+it('defaults to T3, preserves explicit defaults and keeps project overrides scoped', async () => {
+  const store = createMemoryAgentSettingsStore();
+  expect((await store.read()).activeProvider).toBe('t3-code');
+  await store.write({ activeProvider: 'codex' });
+  await store.write({
+    providers: {
+      't3-code': {
+        provider: 'custom',
+        model: 'one',
+        projects: { '/a': 'alpha', '/b': 'beta' },
+      },
+    },
+  });
+  await store.write({
+    providers: { 't3-code': { projects: { '/a': 'alpha-2' } } },
+  });
+  expect(await store.read()).toMatchObject({
+    activeProvider: 'codex',
+    't3-code': {
+      provider: 'custom',
+      model: 'one',
+      projects: { '/a': 'alpha-2', '/b': 'beta' },
+    },
+  });
+});
+it('passes T3 prompts over stdin, selects projects and checks structured replies', async () => {
+  const dir = await makeTempDir('verd-t3-');
+  const bin = await writeMockCli(
+    dir,
+    't3',
+    `
+ const args=process.argv.slice(2);
+ if(args[0]==='--version'){console.log('t3 v0.1');process.exit(0)}
+ if(args[1]==='list'){console.log('[]');process.exit(0)}
+ if(args[0]==='app'){require('node:fs').writeFileSync('opened',args[1]);process.exit(0)}
+ const prompt=require('node:fs').readFileSync(0,'utf8');
+ if(prompt==='wait')process.exit(2);
+ if(prompt==='bad'){console.log('{}');process.exit(0)}
+ if(args.at(-1)!=='-'||args.includes(prompt))process.exit(1);
+ if(!args.includes('--wait')){console.log('{"threadId":"test"}');process.exit(0)}
+ const schema=JSON.parse(require('node:fs').readFileSync(args[args.indexOf('--output-schema')+1]));
+ if(!schema.required.includes('answer'))process.exit(1);
+ console.log(JSON.stringify({output:{answer:args.at(-2)+' '+prompt,operationsJson:null}}));
+ `,
+  );
+  const provider = createT3CodeProvider({
+    executablePath: bin,
+    projects: { [dir]: 'alpha' },
+    provider: 'p',
+    model: 'm',
+  });
+  expect((await provider.probe(dir)).available).toBe(true);
+  expect(await provider.buildHandoff(dir, 'handoff')).toMatchObject({
+    mode: 'started',
+  });
+  await createT3CodeProvider({ executablePath: bin }).buildHandoff(dir, 'open');
+  expect(await fs.readFile(path.join(dir, 'opened'), 'utf8')).toBe(dir);
+  const req = {
+    mode: 'optimize' as const,
+    root: dir,
+    prompt: 'hello',
+    schema: AGENT_OUTPUT_SCHEMA,
+    signal: new AbortController().signal,
+    timeoutMs: 5000,
+  };
+  await expect(provider.execute(req)).resolves.toEqual({
+    answer: 'alpha hello',
+    operationsJson: null,
+  });
+  await expect(provider.execute({ ...req, prompt: 'wait' })).rejects.toThrow(
+    'T3_INPUT_REQUIRED',
+  );
+  await expect(provider.execute({ ...req, prompt: 'bad' })).rejects.toThrow(
+    'T3_INVALID_OUTPUT',
+  );
+  await expect(
+    createT3CodeProvider({ executablePath: bin }).execute(req),
+  ).resolves.toMatchObject({ answer: dir + ' hello' });
 });

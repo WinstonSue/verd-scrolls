@@ -53,7 +53,10 @@ export interface AgentProvider {
   probe(root?: string, signal?: AbortSignal): Promise<AgentProviderStatus>;
   /** Fast local readiness check (executable lookup / config validation) before workspace inspection. */
   preflight?(root: string, signal?: AbortSignal): Promise<void>;
-  buildHandoff(root: string, prompt: string): LocalAgentHandoff;
+  buildHandoff(
+    root: string,
+    prompt: string,
+  ): LocalAgentHandoff | Promise<LocalAgentHandoff>;
   execute(request: AgentExecutionRequest): Promise<AgentExecutionResult>;
 }
 

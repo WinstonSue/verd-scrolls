@@ -619,6 +619,14 @@ function ExternalFileEditor({
       });
       assertAgentEditor();
       if (!('prompt' in result)) throw new Error('WORKSPACE_CHANGED');
+      if (result.mode === 'started') {
+        void message.success(
+          locale === 'zh'
+            ? '已在 T3 Code 创建线程'
+            : 'Thread started in T3 Code',
+        );
+        return;
+      }
       if (result.url && agent.openHandoff) {
         try {
           await agent.openHandoff(result.url);

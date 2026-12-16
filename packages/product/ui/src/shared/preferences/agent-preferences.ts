@@ -1,6 +1,7 @@
 export const agentPreferencesKey = 'verdboard.agent-settings';
 
 export const agentNames = {
+  't3-code': 'T3 Code',
   codex: 'Codex CLI',
   claude: 'Claude Code',
   gemini: 'Gemini CLI',
@@ -33,7 +34,7 @@ export function readDefaultAgent(): AgentId {
   } catch {
     // Missing storage or invalid preferences use the built-in default.
   }
-  return 'codex';
+  return 't3-code';
 }
 
 export function setDefaultAgent(defaultAgent: AgentId) {

@@ -45,6 +45,34 @@ const text = (locale: Locale, zh: string, en: string) =>
 
 export function knownAgentError(locale: Locale, message: string) {
   const messages: Record<string, [string, string]> = {
+    T3_PROJECT_MISSING: [
+      '请在 T3 Code 中添加当前工作区，或在 Agent 设置中指定项目。',
+      'Add this workspace in T3 Code or specify a project in Agent settings.',
+    ],
+    T3_INPUT_REQUIRED: [
+      '请在 T3 Code 线程中回答问题。当前预览已停止。',
+      'Answer the question in T3 Code. This preview has stopped.',
+    ],
+    T3_TIMEOUT: [
+      '等待超时，请在 T3 Code 中检查线程状态。',
+      'Timed out. Check the thread in T3 Code.',
+    ],
+    T3_RUN_FAILED: [
+      '请检查 T3 Code 项目、Provider 和模型配置。',
+      'Check the T3 Code project, provider and model.',
+    ],
+    T3_UNAVAILABLE: [
+      '请启动 T3 Code 并检查项目连接。',
+      'Start T3 Code and check the project connection.',
+    ],
+    T3_INVALID_OUTPUT: [
+      'T3 Code 未返回有效的结构化结果。',
+      'T3 Code returned invalid structured output.',
+    ],
+    T3_INVALID_CONFIG: [
+      '请检查 T3 Code 配置。',
+      'Check your T3 Code settings.',
+    ],
     VERSION_CONFLICT: [
       '原内容已变化。请重新发起优化。',
       'The original content changed. Start optimization again.',

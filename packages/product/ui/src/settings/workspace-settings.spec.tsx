@@ -112,16 +112,16 @@ it('shows a left menu, defaults to settings and keeps an empty workspace trash a
   expect(props.onBack).toHaveBeenCalledOnce();
 });
 
-it('shows Codex as the default Agent and reads persisted and invalid preferences', async () => {
+it('shows T3 Code as the default Agent and reads persisted and invalid preferences', async () => {
   localStorage.removeItem(agentPreferencesKey);
   try {
-    expect(readDefaultAgent()).toBe('codex');
+    expect(readDefaultAgent()).toBe('t3-code');
     localStorage.setItem(agentPreferencesKey, '{"defaultAgent":"legacy"}');
     await setup();
     await click(testId('settings-nav-personal.agent'));
     const select = testId('settings-default-agent');
-    expect(select.getAttribute('data-setting-value')).toBe('codex');
-    expect(select.textContent).toContain('Codex');
+    expect(select.getAttribute('data-setting-value')).toBe('t3-code');
+    expect(select.textContent).toContain('T3 Code');
     setDefaultAgent('codex');
     expect(JSON.parse(localStorage.getItem(agentPreferencesKey)!)).toEqual({
       defaultAgent: 'codex',
@@ -622,6 +622,7 @@ it('configures BYOK Agent providers, tests connectivity, and shows MCP setup sni
   let state: AgentProvidersSettingsView = {
     version: 1,
     activeProvider: 'openai-compatible',
+    't3-code': {},
     codex: {},
     claude: {},
     gemini: {},
@@ -720,4 +721,45 @@ it('configures BYOK Agent providers, tests connectivity, and shows MCP setup sni
   expect(localAgent.writeSettings).toHaveBeenCalledWith({
     providers: { 'openai-compatible': { apiKey: null } },
   });
+  state = {
+    ...state,
+    activeProvider: 't3-code',
+    't3-code': {
+      projects: { '/ws': 'my-project', '/other': 'other' },
+      provider: 'instance',
+      model: 'my-model',
+    },
+  };
+  const handle = { key: 'workspace', name: 'Example' };
+  await act(async () =>
+    root.render(
+      <I18nProvider defaultLanguage="zh" persistLanguage={false}>
+        <WorkspaceDesignProvider>
+          <SettingsCenter
+            key="t3"
+            section="personal.agent"
+            onSection={() => {}}
+            onBack={() => {}}
+            localAgent={localAgent}
+            workspaceHandle={handle}
+          />
+        </WorkspaceDesignProvider>
+      </I18nProvider>,
+    ),
+  );
+  expect(testId<HTMLInputElement>('agent-t3-project').value).toBe('my-project');
+  expect(testId<HTMLInputElement>('agent-t3-provider').value).toBe('instance');
+  await click(testId('agent-provider-save'));
+  expect(localAgent.writeSettings).toHaveBeenCalledWith({
+    providers: {
+      't3-code': {
+        projects: { '/ws': 'my-project' },
+        provider: 'instance',
+        model: 'my-model',
+        executablePath: '',
+      },
+    },
+  });
+  await click(testId('agent-provider-test'));
+  expect(localAgent.testProvider).toHaveBeenCalledWith('t3-code', handle);
 });

@@ -116,7 +116,7 @@ export interface LocalAgentHandoff {
   prompt: string;
   url?: string;
   provider?: AgentProviderId;
-  mode?: 'deeplink' | 'cli-command' | 'in-app' | 'clipboard';
+  mode?: 'deeplink' | 'cli-command' | 'in-app' | 'clipboard' | 'started';
   command?: string;
   cwd?: string;
 }
@@ -154,7 +154,12 @@ export interface LocalAgentClient {
   writeSettings?(
     patch: AgentProvidersSettingsPatch,
   ): Promise<AgentProvidersSettings>;
-  listProviderStatuses?(): Promise<AgentProviderStatus[]>;
-  testProvider?(provider: AgentProviderId): Promise<AgentProviderStatus>;
+  listProviderStatuses?(
+    handle?: WorkspaceHandle,
+  ): Promise<AgentProviderStatus[]>;
+  testProvider?(
+    provider: AgentProviderId,
+    handle?: WorkspaceHandle,
+  ): Promise<AgentProviderStatus>;
   readMcpSetup?(handle?: WorkspaceHandle): Promise<McpSetupInfo>;
 }
