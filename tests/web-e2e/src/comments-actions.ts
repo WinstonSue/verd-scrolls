@@ -132,7 +132,39 @@ export async function moveCommentTextCursor(
   edge: 'start' | 'end',
 ) {
   await editor.press('ControlOrMeta+a');
+  await expect
+    .poll(() =>
+      editor.evaluate((el) => {
+        const selection = el.ownerDocument.getSelection();
+        return (
+          selection &&
+          !selection.isCollapsed &&
+          el.contains(selection.anchorNode) &&
+          el.contains(selection.focusNode)
+        );
+      }),
+    )
+    .toBe(true);
   await editor.press(edge === 'start' ? 'ArrowLeft' : 'ArrowRight');
+  await expect
+    .poll(() =>
+      editor.evaluate((el, edge) => {
+        const selection = el.ownerDocument.getSelection();
+        if (
+          !selection?.isCollapsed ||
+          !selection.anchorNode ||
+          !el.contains(selection.anchorNode)
+        )
+          return false;
+        const remaining = el.ownerDocument.createRange();
+        remaining.selectNodeContents(el);
+        if (edge === 'start')
+          remaining.setEnd(selection.anchorNode, selection.anchorOffset);
+        else remaining.setStart(selection.anchorNode, selection.anchorOffset);
+        return remaining.toString() === '';
+      }, edge),
+    )
+    .toBe(true);
 }
 
 /** Exercise the browser selection and the standard floating-toolbar entry. */

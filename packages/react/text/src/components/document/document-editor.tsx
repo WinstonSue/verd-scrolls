@@ -877,19 +877,23 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({
           commentsRef.current !== undefined &&
           !view.composing &&
           !composingRef.current &&
-          state.selection instanceof TextSelection &&
-          !state.selection.empty
+          state.selection instanceof TextSelection
         ) {
-          // The composer can take focus before ProseMirror observes a click
-          // that collapsed the document selection.
-          const caret = readDomTextSelection(editor_);
+          // Focus can leave before ProseMirror observes either a new range
+          // or a collapsed caret. Keep the final native selection for comments.
+          const range = readDomTextSelection(editor_);
           if (
-            caret?.collapsed &&
-            state.doc.resolve(caret.from).parent.inlineContent
+            range &&
+            (range.from !== state.selection.from ||
+              range.to !== state.selection.to) &&
+            state.doc.resolve(range.from).parent.inlineContent &&
+            state.doc.resolve(range.to).parent.inlineContent
           )
             view.dispatch(
               state.tr
-                .setSelection(TextSelection.create(state.doc, caret.from))
+                .setSelection(
+                  TextSelection.create(state.doc, range.from, range.to),
+                )
                 .setMeta('addToHistory', false),
             );
         }

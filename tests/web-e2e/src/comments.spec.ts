@@ -757,7 +757,7 @@ test('each new comment uses the current selection and can be opened from the wor
   await expect
     .poll(() => page.evaluate(() => getSelection()?.toString()))
     .toBe('A');
-  await postComment(panel, '同一文字的另一条评论');
+  await postComment(panel, '同一文字的另一条评论', 'A');
   await editor
     .locator('.document-comment-range')
     .filter({ hasText: /^A$/ })
