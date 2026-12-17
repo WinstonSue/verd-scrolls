@@ -13,12 +13,18 @@ export function framePaintOrder(
   selection: readonly string[],
   isBackground: (cell: Cell) => boolean,
   isForegroundEdge: (cell: Cell) => boolean = () => false,
+  focus: readonly string[] = [],
 ) {
   const selected = new Set(
     selection.flatMap((id) =>
       isGroupCell(store.cells[id]) ? groupLeafMembers(store, id) : [id],
     ),
   );
+  // Drill-down selects a member, but the entire stack must move together.
+  // Raising only its backing shape would cover sibling text and hit targets.
+  const group =
+    selection.length && focus.find((id) => isGroupCell(store.cells[id]));
+  const stack = group ? new Set(groupLeafMembers(store, group)) : selected;
   const backgrounds: string[] = [],
     edges: string[] = [],
     foregroundEdges: string[] = [],
@@ -36,7 +42,7 @@ export function framePaintOrder(
           : edges
         : nodes;
     band.push(id);
-    if (band !== backgrounds && selected.has(id)) raised.push(id);
+    if (band !== backgrounds && stack.has(id)) raised.push(id);
     else if (
       (band === edges || band === foregroundEdges) &&
       isEdgeCell(cell) &&

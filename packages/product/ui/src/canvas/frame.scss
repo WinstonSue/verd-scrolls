@@ -12,6 +12,11 @@
 
   display: flex;
 }
+.frame-selection-toolbar {
+  display: flex;
+  gap: 2px;
+}
+.frame-selection-toolbar,
 .frame-tools,
 .frame-recenter-control,
 .frame-status-bar {

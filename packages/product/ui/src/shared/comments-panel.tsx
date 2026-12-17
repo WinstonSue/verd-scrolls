@@ -1,4 +1,4 @@
-import { ArrowUp, MoreHorizontal, X } from 'lucide-react';
+import { MoreHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   commentKind,
@@ -301,7 +301,7 @@ export function CommentCard({
           <>
             <WorkspaceButton
               size="small"
-              intent="primary"
+              intent="secondary"
               disabled={readonly || busy || !reply.trim()}
               onClick={sendReply}
             >
@@ -678,15 +678,14 @@ export function CommentsPanel({
             </WorkspaceButton>
           )}
           <WorkspaceButton
-            intent="primary"
+            intent="secondary"
             size="small"
             aria-label={zh ? '提交评论' : 'Submit comment'}
-            title={zh ? '发送 (⌘/Ctrl + Enter)' : 'Send (⌘/Ctrl + Enter)'}
+            title={zh ? '提交 (⌘/Ctrl + Enter)' : 'Submit (⌘/Ctrl + Enter)'}
             disabled={readonly || busy || !draft.trim() || !draftAnchor}
             onClick={() => void submit()}
           >
-            {zh ? '发送' : 'Send'}
-            <ArrowUp size={14} aria-hidden="true" />
+            {zh ? '提交' : 'Submit'}
           </WorkspaceButton>
         </div>
         {error && <p role="alert">{error}</p>}

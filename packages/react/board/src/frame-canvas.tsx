@@ -382,6 +382,7 @@ export interface FrameCanvasViewState {
   readonly: boolean;
   zoom: number;
   dragging: boolean;
+  editing?: boolean;
   selectionScreenBounds: {
     x: number;
     y: number;
@@ -3564,6 +3565,12 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
       readonly: !editable,
       zoom: paintedCameraRef.current.zoom ?? 1,
       dragging,
+      editing: !!(
+        editing ||
+        labelEditing ||
+        documentEditing ||
+        activeReferenceId
+      ),
       selectionScreenBounds: projectSelectionBounds(paintedCameraRef.current),
     };
     const key = JSON.stringify(next);
@@ -4355,6 +4362,9 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
               !!frameCellUI(propsRef.current.extensions, cell.kind)
                 .background ||
               !!runtime.registry.get(cell.kind)?.lanes?.(cell)?.length,
+            (cell) =>
+              !!frameCellUI(propsRef.current.extensions, cell.kind).foreground,
+            runtime.selection.focus,
           );
           const rank = new Map(order.ids.map((id, index) => [id, index]));
           return [...base.query(bounds)].sort(
@@ -7953,6 +7963,7 @@ export const FrameCanvas = forwardRef(function FrameCanvas<T>(
           : [],
         isBackgroundCell,
         (cell) => !!frameCellUI(props.extensions, cell.kind).foreground,
+        runtime.selection.focus,
       );
       return (
         <FrameThemeGroup

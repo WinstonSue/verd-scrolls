@@ -80,7 +80,7 @@ it('preserves a failed draft and its original target until explicitly attached t
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await render(current);
-    await act(async () => button('发送').click());
+    await act(async () => button('提交').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       original,
       'Keep this unsent draft',
