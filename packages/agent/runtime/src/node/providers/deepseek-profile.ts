@@ -27,9 +27,9 @@ function desktopModel(source: string) {
   if (!Array.isArray(entries)) throw new Error('DSH_INVALID_PROFILE');
   const plugins = entries.map(object).reverse();
   function config(id: string) {
-    const entry = plugins.find((item) => item.id === id);
-    return entry && entry.disabled !== true
-      ? object(entry.config ?? {})
+    const entry = plugins.find((item) => item['id'] === id);
+    return entry && entry['disabled'] !== true
+      ? object(entry['config'] ?? {})
       : undefined;
   }
   const selected = config('agent-default-model');
@@ -42,7 +42,7 @@ function desktopModel(source: string) {
     !model.trim()
   )
     throw new Error('DSH_INVALID_PROFILE');
-  const routes = object(config('llm-pi-ai')?.providers ?? {});
+  const routes = object(config('llm-pi-ai')?.['providers'] ?? {});
   const route = Object.hasOwn(routes, provider)
     ? pick(routes[provider], [
         'displayName',
@@ -53,10 +53,10 @@ function desktopModel(source: string) {
         'models',
       ])
     : undefined;
-  if (route?.models !== undefined) {
-    if (!Array.isArray(route.models)) throw new Error('DSH_INVALID_PROFILE');
-    route.models = route.models
-      .filter((item) => object(item).id === model)
+  if (route?.['models'] !== undefined) {
+    if (!Array.isArray(route['models'])) throw new Error('DSH_INVALID_PROFILE');
+    route['models'] = route['models']
+      .filter((item) => object(item)['id'] === model)
       .map((item) =>
         pick(item, [
           'id',
