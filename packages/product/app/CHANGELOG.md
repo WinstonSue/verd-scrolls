@@ -1,9 +1,15 @@
-# @sue/verd-board-app
+# @w-sue/verd-board-app
 
 ## 0.2.3
 
 ### Patch Changes
 
+- Edit, search and link Markdown files directly in a workspace.
+- Choose an Agent provider per workspace, including T3 Code and DeepSeek Harness. Test the selected model connection before starting a task.
+- Review long quotes in a quieter comment composer and submit with the button or Cmd/Ctrl+Enter. Delete discussion threads from the comment menu.
+- Open node tools from a canvas selection. Drilling into a group preserves the order of text and background shapes.
+- View version status alongside history and retain results when switching workspaces.
+- Test macOS release candidates in the separate VerdBoard Test app with isolated data.
 - Support file-level and anchored comments in documents and canvases. Review replies, resolve or reopen threads, and preserve comments through workspace saves and history. Coordinate external editing with a workspace-wide lease.
 - Updated dependencies
 - Updated dependencies

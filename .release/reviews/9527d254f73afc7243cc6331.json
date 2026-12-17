@@ -133,7 +133,7 @@
   ],
   "previous": "33bc17a0a9fc0ef3e73357cf.json",
   "previousDigest": "5333c352516a330df2145f05e42a77496e446a8b378cb68ec220ac2857118923",
-  "sourceDigest": "7566c160e412f628626ef8daf8e80fd74f26e4d40307f66a6d8de7ab587e088d",
+  "sourceDigest": "494adc812ea68a264f72be569bc996ede48a6c47eac4cfd98f4ee950d9cff027",
   "versions": {
     "@w-sue/board-architecture": "0.2.2",
     "@w-sue/board-common": "0.2.1",
@@ -187,31 +187,29 @@
     "project-doc:packages/react/README": "80458948588e9676a4eb2faa6c12eeba0ae3981605244190cf28b2b1cfd81bf6",
     "project-doc:packages/README": "46a4505aa62865035b0b293c29c0f104484b38f6484e8451308036e08b16995e",
     "project-doc:packages/release-2": "281724540df969fcbc1912fbefeb984b0fb58abfc8e7cb3993340d15b617597f",
-    "project-doc:product/产品概览": "a9da68515043b4d009ee375ec5c5f01af86010c80e9885b1fe66291b042a189a",
+    "project-doc:product/产品概览": "872c42628ab09cecad4d6aab445a3a1e9700ac43ec908421f6bb310d1af15fd4",
     "project-doc:README": "caf500c83d56b4366577acde02a8b5c3dbe8ee3d516d4be5b7815636fc3b318d",
     "project-doc:README_en": "cd0c0e711b99fbe3399a912d235b425817b9420614ef2e2ddd4763037f353cdb"
   },
   "reviews": {
     "agent": {
       "status": "updated",
-      "reason": "同步了评论与待办的 Agent 创建、处理和重新关联契约及操作指引。",
+      "reason": "核对了 verd mcp 的工作区入口、评论处理权限和 Agent 编写指引。DeepSeek Harness 接入沿用工作区的模型与凭据设置。",
       "files": [
-        "packages/agent/runtime/src/schema.ts",
+        "packages/agent/runtime/src/mcp.ts",
+        "packages/agent/runtime/src/node/providers/deepseek-harness.ts",
         "packages/agent/patterns/agent/skills/verd-authoring/SKILL.md"
       ]
     },
     "recommendations": {
       "status": "reviewed",
-      "reason": "核对了公开的原生文档编写范式。本轮调整的是评论处理、SDK 包名和测试交付，现有范式的正文结构与示例仍适用。",
+      "reason": "已核对推荐库的工作区编写说明。此次变更涉及编辑入口、评论交互和服务选择，现有文档结构及编写示例仍适用。",
       "files": ["packages/agent/patterns/workspace/AGENTS.md"]
     },
     "introduction": {
       "status": "updated",
-      "reason": "更新了评论、待办和公开 SDK 的相关说明，补充了 macOS 测试包的身份与数据隔离以及候选验收入口。",
-      "files": [
-        "workspace/文档/产品/产品概览.verd-doc.json",
-        "workspace/文档/开发/开发指南.verd-doc.json"
-      ]
+      "reason": "产品概览补充了 Markdown 原文件编辑、评论提交、节点工具与分组层级，以及 T3 Code 和 DeepSeek Harness 的设置要求。",
+      "files": ["workspace/文档/产品/产品概览.verd-doc.json"]
     }
   }
 }
