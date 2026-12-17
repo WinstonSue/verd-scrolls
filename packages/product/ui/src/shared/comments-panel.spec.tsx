@@ -68,9 +68,10 @@ it('preserves a failed draft and its original target until explicitly attached t
   };
   try {
     await render(original);
-    await act(async () => button('新建评论').click());
+    expect(container.textContent).not.toContain('新建评论');
     const input =
       container.querySelector<HTMLTextAreaElement>('[aria-label="新评论"]')!;
+    await act(async () => input.focus());
     await act(async () => {
       Object.getOwnPropertyDescriptor(
         HTMLTextAreaElement.prototype,
@@ -79,7 +80,7 @@ it('preserves a failed draft and its original target until explicitly attached t
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await render(current);
-    await act(async () => button('提交评论').click());
+    await act(async () => button('发送').click());
     expect(onCreate).toHaveBeenLastCalledWith(
       original,
       'Keep this unsent draft',
@@ -90,7 +91,15 @@ it('preserves a failed draft and its original target until explicitly attached t
     expect(input.value).toBe('Keep this unsent draft');
     await act(async () => button('关联当前选区').click());
     expect(input.value).toBe('Keep this unsent draft');
-    await act(async () => button('提交评论').click());
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          ctrlKey: true,
+          bubbles: true,
+        }),
+      );
+    });
     expect(onCreate).toHaveBeenLastCalledWith(
       current,
       'Keep this unsent draft',
@@ -154,11 +163,11 @@ it('hands off only explicit selections and can explicitly hand off an archived d
         item.id === 'a' ? { ...item, status: 'resolved' } : item,
       ),
     );
-    await act(async () => button('讨论中／待完成').click());
+    await act(async () => button('进行中').click());
     await act(async () => button('将所选评论交给 Agent').click());
     expect(onAgent).toHaveBeenLastCalledWith(['b']);
     expect(container.textContent).not.toContain('将所选评论交给 Agent');
-    await act(async () => button('已归档／已完成').click());
+    await act(async () => button('已结束').click());
     await act(async () => button('交给 Agent 修改', a).click());
     expect(onAgent).toHaveBeenLastCalledWith(['a']);
     expect(onAgent).toHaveBeenCalledTimes(2);
@@ -203,6 +212,17 @@ it('keeps the deletion error visible when the workspace pauses edits during the 
       (element) => element.textContent === label,
     )!;
   try {
+    await render(false);
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="更多操作"]')!
+        .click(),
+    );
+    await render(true);
+    expect(button('删除评论').disabled).toBe(true);
+    await act(async () => button('删除评论').click());
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
     await render(false);
     await act(async () => button('删除评论').click());
     const dialog = container.querySelector('dialog');

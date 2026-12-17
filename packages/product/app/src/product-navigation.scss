@@ -170,7 +170,7 @@
   display: flex;
   flex: none;
   min-height: 38px;
-  border-bottom: 1px solid var(--vm-border);
+  border-bottom: 1px solid transparent;
   background: var(--vm-background-subtle);
 
   > .workspace-tabs {

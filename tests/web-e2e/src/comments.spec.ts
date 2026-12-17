@@ -218,9 +218,22 @@ test('document comments preserve anchors, replies and status through restart and
   await openCommentsFile(page, commentDocumentTitle);
   const pane = activeCommentsPane(page);
   const panel = await selectCommentText(page);
-  await panel
-    .getByRole('textbox', { name: '新评论', exact: true })
-    .fill(commentInput);
+  const filters = panel
+    .getByRole('navigation', { name: '评论状态' })
+    .getByRole('button');
+  await expect(filters).toHaveCount(3);
+  expect(
+    await filters.evaluateAll(
+      (buttons) =>
+        new Set(buttons.map((button) => button.getBoundingClientRect().top))
+          .size,
+    ),
+  ).toBe(1);
+  const composer = panel.getByRole('textbox', { name: '新评论', exact: true });
+  await composer.fill(commentInput);
+  await expect(
+    panel.getByRole('button', { name: '新建评论', exact: true }),
+  ).toHaveCount(0);
   await openCommentsFile(page, commentCanvasTitle);
   await openCommentsFile(page, commentDocumentTitle);
   await expect(
@@ -233,25 +246,21 @@ test('document comments preserve anchors, replies and status through restart and
     commentInput,
   );
   await expect(thread.locator('b')).toHaveCount(0);
-  await thread
-    .getByRole('textbox', { name: '回复评论', exact: true })
-    .fill('补充一条可核对的来源');
+  const reply = thread.getByRole('textbox', { name: '回复评论', exact: true });
+  await expect(reply).toBeHidden();
+  await thread.getByRole('button', { name: '回复', exact: true }).click();
+  await expect(reply).toBeFocused();
+  await reply.fill('补充一条可核对的来源');
   await thread.getByRole('button', { name: '回复', exact: true }).click();
   await expect(thread).toContainText('补充一条可核对的来源');
   await thread.getByRole('button', { name: '归档', exact: true }).click();
   await expect(thread).toContainText('已归档');
-  await panel
-    .getByRole('button', { name: '讨论中／待完成', exact: true })
-    .click();
+  await panel.getByRole('button', { name: '进行中', exact: true }).click();
   await expect(thread).toBeHidden();
-  await panel
-    .getByRole('button', { name: '已归档／已完成', exact: true })
-    .click();
+  await panel.getByRole('button', { name: '已结束', exact: true }).click();
   await expect(thread).toBeVisible();
   await thread.getByRole('button', { name: '取消归档', exact: true }).click();
-  await panel
-    .getByRole('button', { name: '讨论中／待完成', exact: true })
-    .click();
+  await panel.getByRole('button', { name: '进行中', exact: true }).click();
   await expect(thread).toBeVisible();
   await panel.getByRole('button', { name: '关闭', exact: true }).click();
   const editor = pane.locator('.tiptap');
@@ -301,9 +310,11 @@ test('document comments preserve anchors, replies and status through restart and
   await expect(editor.locator('.document-comment-range')).toHaveText('Review');
 
   const confirmation = page.getByRole('dialog', { name: '删除这条评论？' });
+  await thread.getByRole('button', { name: '更多操作', exact: true }).click();
   await thread.getByRole('button', { name: '删除评论', exact: true }).click();
   await confirmation.getByRole('button', { name: '取消', exact: true }).click();
   await expect(thread).toContainText('补充一条可核对的来源');
+  await thread.getByRole('button', { name: '更多操作', exact: true }).click();
   await thread.getByRole('button', { name: '删除评论', exact: true }).click();
   await confirmation
     .getByRole('button', { name: '确认删除', exact: true })
@@ -530,6 +541,7 @@ test.describe('comment Agent tasks', () => {
     await openCommentsFile(page, commentDocumentTitle);
     const panel = await selectCommentText(page);
     const thread = await postComment(panel, '按注释补充清晰的说明');
+    await thread.getByRole('button', { name: '更多操作', exact: true }).click();
     await thread.getByRole('button', { name: '转为待办', exact: true }).click();
     await thread.getByRole('button', { name: '标为完成', exact: true }).click();
     await expect(thread).toContainText('已完成');
@@ -674,12 +686,11 @@ test('each new comment uses the current selection and can be opened from the wor
     'A',
   );
 
+  await second.getByRole('button', { name: '更多操作', exact: true }).click();
   await second.getByRole('button', { name: '转为待办', exact: true }).click();
   await second.getByRole('button', { name: '标为完成', exact: true }).click();
   await expect(second).toContainText('已完成');
-  await panel
-    .getByRole('button', { name: '已归档／已完成', exact: true })
-    .click();
+  await panel.getByRole('button', { name: '已结束', exact: true }).click();
   await editor.locator('p').nth(1).click();
   await postComment(panel, '整页结构讨论', '整份文件');
   await expect
@@ -721,6 +732,7 @@ test('each new comment uses the current selection and can be opened from the wor
     'A',
   );
   await moveCommentTextCursor(editor, 'end');
+  await first.getByRole('button', { name: '更多操作', exact: true }).click();
   await first
     .getByRole('button', { name: '重新关联目标', exact: true })
     .click();
@@ -813,7 +825,7 @@ test('a canvas marker groups only the discussions on its element and lets a surv
   await expect(panel.getByRole('article')).toHaveCount(26);
   await panel.getByRole('article').last().scrollIntoViewIfNeeded();
   await expect(
-    panel.getByRole('button', { name: '新建评论', exact: true }),
+    panel.getByRole('textbox', { name: '新评论', exact: true }),
   ).toBeInViewport();
   await postComment(panel, '长列表后的整份画布评论');
   await expect(panel.getByRole('article').last()).toHaveAttribute(

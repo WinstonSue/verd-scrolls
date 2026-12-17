@@ -52,7 +52,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--vm-border);
+  border-right: 1px solid color-mix(in srgb, var(--vm-border) 62%, transparent);
   background: var(--vm-background-subtle);
 
   position: relative;
@@ -103,7 +103,7 @@
 }
 
 .workspace-sidebar > .product-navigation + .workspace-switcher {
-  border-top: 1px solid var(--vm-border);
+  border-top: 1px solid transparent;
 }
 
 .workspace-sidebar-header {
@@ -454,7 +454,7 @@ button.workspace-reference-action,
 }
 .workspace-tabs {
   flex: none;
-  border-bottom: 1px solid var(--vm-border);
+  border-bottom: 1px solid transparent;
   --tabs-height: 38px;
   --tabs-font: var(--vm-text-md) var(--vm-font);
   --tabs-background: var(--vm-background-subtle);
@@ -467,7 +467,7 @@ button.workspace-reference-action,
   --tab-hover-background: var(--vm-fill-hover);
   --tab-active-background: var(--vm-background);
   --tab-background: var(--vm-background);
-  --tab-divider-color: var(--vm-border);
+  --tab-divider-color: color-mix(in srgb, var(--vm-border) 62%, transparent);
   --tab-close-hover-background: var(--vm-border);
   --tabs-menu-background: var(--vm-background);
   --tabs-menu-text-color: var(--vm-foreground);
@@ -557,7 +557,7 @@ button.workspace-reference-action,
   min-width: 0;
   padding: 0 12px;
   background: var(--vm-background);
-  border-bottom: 1px solid var(--vm-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--vm-border) 62%, transparent);
   color: var(--vm-foreground);
   font: var(--vm-text-md)/1.5 var(--vm-font);
 }
