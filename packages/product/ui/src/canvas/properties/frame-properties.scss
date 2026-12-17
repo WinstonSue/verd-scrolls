@@ -10,7 +10,7 @@
   box-sizing: border-box;
   overflow: hidden;
   border: 0;
-  border-left: 1px solid var(--vm-border);
+  border-left: 1px solid color-mix(in srgb, var(--vm-border) 62%, transparent);
   border-radius: 0;
   box-shadow: none;
   padding: 0;
@@ -324,7 +324,7 @@
   gap: 10px;
   flex: 0 0 auto;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--vm-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--vm-border) 62%, transparent);
   background: var(--vm-background);
   font-size: var(--vm-text-md);
   font-weight: 600;
@@ -375,7 +375,7 @@
 }
 .frame-property-group {
   margin: 0;
-  border-bottom: 1px solid var(--vm-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--vm-border) 62%, transparent);
 }
 .verd-frame .frame-inspector .frame-property-group__toggle {
   display: flex;

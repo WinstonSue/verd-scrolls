@@ -54,6 +54,7 @@ test('Desktop persists comments across restart and deletes them from the workspa
     await openCommentsFile(page, commentDocumentTitle);
     const panel = await selectCommentText(page);
     const thread = await postComment(panel, commentInput);
+    await thread.getByRole('button', { name: '回复', exact: true }).click();
     await thread
       .getByRole('textbox', { name: '回复评论', exact: true })
       .fill('Desktop 已确认需要补充');
@@ -136,6 +137,9 @@ test('Desktop persists comments across restart and deletes them from the workspa
     const canvasThread = overview
       .getByRole('article')
       .filter({ hasText: 'Desktop 元素评论' });
+    await canvasThread
+      .getByRole('button', { name: '更多操作', exact: true })
+      .click();
     await canvasThread
       .getByRole('button', { name: '删除评论', exact: true })
       .click();
@@ -240,6 +244,7 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     const unsentComment = 'Desktop 尚未发送的后续评论';
     const unsentReply = 'Desktop 尚未发送的回复草稿';
     await draft.fill(unsentComment);
+    await thread.getByRole('button', { name: '回复', exact: true }).click();
     await replyDraft.fill(unsentReply);
     const editor = activeCommentsPane(page).locator('.tiptap').first();
     const pendingInput = ' Desktop draft saved before Agent review.';
@@ -277,8 +282,11 @@ test('Desktop holds comment proposals under IPC leases, revokes an old review on
     await expect(draft).toBeDisabled();
     await expect(replyDraft).toBeDisabled();
     await expect(
-      thread.getByRole('button', { name: '删除评论', exact: true }),
+      thread.getByRole('button', { name: '更多操作', exact: true }),
     ).toBeDisabled();
+    await expect(
+      thread.getByRole('button', { name: '删除评论', exact: true }),
+    ).toBeHidden();
     await expect(draft).toHaveValue(unsentComment);
     await expect(replyDraft).toHaveValue(unsentReply);
     const firstLease = await leaseState();

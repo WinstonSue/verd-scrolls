@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, MoreHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   commentKind,
   originalCommentQuote,
@@ -89,6 +90,66 @@ function locationLabel(location: CommentLocation, locale: Locale) {
   return undefined;
 }
 
+function sendShortcut(
+  event: KeyboardEvent<HTMLTextAreaElement>,
+  send: () => void,
+) {
+  if (
+    event.key !== 'Enter' ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.nativeEvent.isComposing
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) send();
+}
+
+function Quote({
+  text,
+  zh,
+  draft = false,
+}: {
+  text: string;
+  zh: boolean;
+  draft?: boolean;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || expanded) return;
+    const check = () => setOverflow(node.scrollHeight > node.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+  return (
+    <blockquote className="comment-quote">
+      <span
+        ref={ref}
+        data-testid={draft ? 'comment-draft-target' : undefined}
+        className={expanded ? undefined : 'is-clamped'}
+      >
+        {text}
+      </span>
+      {overflow && (
+        <WorkspaceButton
+          intent="ghost"
+          size="small"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? (zh ? '收起' : 'Collapse') : zh ? '展开' : 'Expand'}
+        </WorkspaceButton>
+      )}
+    </blockquote>
+  );
+}
+
 export function CommentCard({
   thread,
   surface,
@@ -115,6 +176,13 @@ export function CommentCard({
   fileLabel?: string;
 }) {
   const zh = locale === 'zh';
+  const [replying, setReplying] = useState(false);
+  const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const replyInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (replying) replyInput.current?.focus();
+  }, [replying]);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -131,6 +199,7 @@ export function CommentCard({
   );
   const perform = async (action: () => Promise<void>) => {
     if (readonly || busy) return;
+    setMore(false);
     setBusy(true);
     setError('');
     try {
@@ -142,10 +211,19 @@ export function CommentCard({
     }
   };
 
+  const sendReply = () => {
+    if (!reply.trim()) return;
+    void perform(async () => {
+      await surface.onReply(thread.id, reply.trim());
+      setReply('');
+      setReplying(false);
+    });
+  };
   return (
     <article
       className="comment-card"
       data-comment-id={thread.id}
+      data-closed={closed}
       aria-current={active || undefined}
       hidden={hidden}
     >
@@ -162,6 +240,8 @@ export function CommentCard({
         <small>{commentStatus(thread, locale)}</small>
         {onLocate && (
           <WorkspaceButton
+            intent="ghost"
+            size="small"
             disabled={
               !fileLabel && (location === 'stale' || location === 'detached')
             }
@@ -176,28 +256,18 @@ export function CommentCard({
                 : 'Show content'}
           </WorkspaceButton>
         )}
-        {onReattach && (
-          <WorkspaceButton
-            disabled={readonly || busy}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void perform(onReattach)}
-          >
-            {zh ? '重新关联目标' : 'Reattach target'}
-          </WorkspaceButton>
-        )}
       </div>
       {thread.anchor.kind === 'text' ? (
-        <blockquote>{summary}</blockquote>
+        <Quote text={summary} zh={zh} />
       ) : (
         <small>{summary}</small>
       )}
       {quote !== undefined &&
         (quote !== summary || location !== 'attached') && (
-          <blockquote>
+          <>
             <small>{zh ? '原文引用' : 'Original quote'}</small>
-            <br />
-            {quote}
-          </blockquote>
+            <Quote text={quote} zh={zh} />
+          </>
         )}
       {locationLabel(location, locale) && (
         <p role="status">{locationLabel(location, locale)}</p>
@@ -215,41 +285,50 @@ export function CommentCard({
           <p>{message.body}</p>
         </div>
       ))}
-      <textarea
-        aria-label={zh ? '回复评论' : 'Reply to comment'}
-        value={reply}
-        disabled={readonly || busy}
-        onChange={(event) => setReply(event.target.value)}
-      />
-      <div className="comments-panel__thread-heading">
-        <WorkspaceButton
-          disabled={readonly || busy || !reply.trim()}
-          onClick={() =>
-            void perform(async () => {
-              await surface.onReply(thread.id, reply.trim());
-              setReply('');
-            })
-          }
-        >
-          {zh ? '回复' : 'Reply'}
-        </WorkspaceButton>
-        <WorkspaceButton
+      {replying && (
+        <textarea
+          ref={replyInput}
+          aria-label={zh ? '回复评论' : 'Reply to comment'}
+          placeholder={zh ? '写下回复…' : 'Write a reply…'}
+          value={reply}
           disabled={readonly || busy}
-          onClick={() =>
-            void perform(() =>
-              surface.onKind(thread.id, todo ? 'comment' : 'todo'),
-            )
-          }
-        >
-          {todo
-            ? zh
-              ? '转为评论'
-              : 'Convert to comment'
-            : zh
-              ? '转为待办'
-              : 'Convert to todo'}
-        </WorkspaceButton>
+          onKeyDown={(event) => sendShortcut(event, sendReply)}
+          onChange={(event) => setReply(event.target.value)}
+        />
+      )}
+      <div className="comment-card__actions">
+        {replying ? (
+          <>
+            <WorkspaceButton
+              size="small"
+              intent="primary"
+              disabled={readonly || busy || !reply.trim()}
+              onClick={sendReply}
+            >
+              {zh ? '回复' : 'Reply'}
+            </WorkspaceButton>
+            <WorkspaceButton
+              intent="ghost"
+              size="small"
+              disabled={busy}
+              onClick={() => setReplying(false)}
+            >
+              {zh ? '收起' : 'Collapse'}
+            </WorkspaceButton>
+          </>
+        ) : (
+          <WorkspaceButton
+            intent="ghost"
+            size="small"
+            disabled={readonly || busy}
+            onClick={() => setReplying(true)}
+          >
+            {reply ? (zh ? '继续回复' : 'Resume reply') : zh ? '回复' : 'Reply'}
+          </WorkspaceButton>
+        )}
         <WorkspaceButton
+          intent="ghost"
+          size="small"
           disabled={readonly || busy}
           onClick={() =>
             void perform(() =>
@@ -275,24 +354,92 @@ export function CommentCard({
         </WorkspaceButton>
         {surface.onAgent && (
           <WorkspaceButton
+            intent="ghost"
+            size="small"
             disabled={readonly || busy}
             onClick={() => surface.onAgent?.([thread.id])}
           >
             {zh ? '交给 Agent 修改' : 'Ask Agent to edit'}
           </WorkspaceButton>
         )}
-        {deleteThread && (
+        <div
+          className="comment-card__more"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              setMore(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && more) {
+              event.stopPropagation();
+              setMore(false);
+              moreButton.current?.focus();
+            }
+          }}
+        >
           <WorkspaceButton
-            danger
+            ref={moreButton}
             disabled={readonly || busy}
+            intent="ghost"
+            size="small"
+            aria-label={zh ? '更多操作' : 'More actions'}
+            aria-expanded={more}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              setError('');
-              setConfirmDelete(true);
+              moreButton.current?.focus({ preventScroll: true });
+              setMore(!more);
             }}
           >
-            {zh ? '删除评论' : 'Delete comment'}
+            <MoreHorizontal size={16} aria-hidden="true" />
           </WorkspaceButton>
-        )}
+          {more && (
+            <div className="comment-card__options">
+              <WorkspaceButton
+                intent="ghost"
+                size="small"
+                disabled={readonly || busy}
+                onClick={() =>
+                  void perform(() =>
+                    surface.onKind(thread.id, todo ? 'comment' : 'todo'),
+                  )
+                }
+              >
+                {todo
+                  ? zh
+                    ? '转为评论'
+                    : 'Convert to comment'
+                  : zh
+                    ? '转为待办'
+                    : 'Convert to todo'}
+              </WorkspaceButton>
+              {onReattach && (
+                <WorkspaceButton
+                  intent="ghost"
+                  size="small"
+                  disabled={readonly || busy}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => void perform(onReattach)}
+                >
+                  {zh ? '重新关联目标' : 'Reattach target'}
+                </WorkspaceButton>
+              )}
+              {deleteThread && (
+                <WorkspaceButton
+                  intent="ghost"
+                  size="small"
+                  danger
+                  disabled={readonly || busy}
+                  onClick={() => {
+                    setError('');
+                    setMore(false);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  {zh ? '删除评论' : 'Delete comment'}
+                </WorkspaceButton>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {confirmDelete && deleteThread ? (
         <WorkspaceActionConfirmation
@@ -440,20 +587,50 @@ export function CommentsPanel({
     >
       <header>
         <strong>{zh ? '评论' : 'Comments'}</strong>
-        <WorkspaceButton onClick={onClose}>
-          {zh ? '关闭' : 'Close'}
+        <WorkspaceButton
+          intent="ghost"
+          size="small"
+          aria-label={zh ? '关闭' : 'Close'}
+          onClick={onClose}
+        >
+          <X size={16} aria-hidden="true" />
         </WorkspaceButton>
       </header>
+      <nav aria-label={zh ? '评论状态' : 'Comment status'}>
+        {(
+          [
+            ['all', '全部', 'All'],
+            ['open', '进行中', 'Open'],
+            ['resolved', '已结束', 'Closed'],
+          ] as const
+        ).map(([status, cn, en]) => (
+          <WorkspaceButton
+            intent="ghost"
+            size="small"
+            key={status}
+            aria-pressed={filter === status && !hasCandidates}
+            onClick={() => {
+              setFilter(status);
+              setCandidates([]);
+            }}
+          >
+            {zh ? cn : en}
+          </WorkspaceButton>
+        ))}
+      </nav>
       <div className="comments-panel__compose">
-        <WorkspaceButton
-          disabled={readonly || busy}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => begin(capture())}
-        >
-          {zh ? '新建评论' : 'New comment'}
-        </WorkspaceButton>
+        {draftAnchor && (
+          <Quote
+            key={JSON.stringify(draftAnchor)}
+            draft
+            text={commentAnchorSummary(draftAnchor, locale, surface.summarize)}
+            zh={zh}
+          />
+        )}
         <textarea
           ref={input}
+          placeholder={zh ? '添加评论…' : 'Add a comment…'}
+          onKeyDown={(event) => sendShortcut(event, () => void submit())}
           aria-label={zh ? '新评论' : 'New comment'}
           value={draft}
           disabled={readonly || busy}
@@ -476,75 +653,59 @@ export function CommentsPanel({
             if (!event.target.value) setDraftAnchor(null);
           }}
         />
-        {draftAnchor && (
-          <small data-testid="comment-draft-target">
-            {commentAnchorSummary(draftAnchor, locale, surface.summarize)}
-          </small>
-        )}
-        {!!draft.trim() && (
+        <div className="comments-panel__send">
+          {!!draft.trim() && (
+            <WorkspaceButton
+              intent="ghost"
+              size="small"
+              disabled={readonly || busy}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const anchor = capture();
+                if (!anchor) {
+                  setError(
+                    zh
+                      ? '当前选区无法关联。'
+                      : 'The current selection cannot be attached.',
+                  );
+                  return;
+                }
+                setDraftAnchor(anchor);
+                setError('');
+              }}
+            >
+              {zh ? '关联当前选区' : 'Attach current selection'}
+            </WorkspaceButton>
+          )}
           <WorkspaceButton
-            disabled={readonly || busy}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const anchor = capture();
-              if (!anchor) {
-                setError(
-                  zh
-                    ? '当前选区无法关联。'
-                    : 'The current selection cannot be attached.',
-                );
-                return;
-              }
-              setDraftAnchor(anchor);
-              setError('');
-            }}
+            intent="primary"
+            size="small"
+            aria-label={zh ? '提交评论' : 'Submit comment'}
+            title={zh ? '发送 (⌘/Ctrl + Enter)' : 'Send (⌘/Ctrl + Enter)'}
+            disabled={readonly || busy || !draft.trim() || !draftAnchor}
+            onClick={() => void submit()}
           >
-            {zh ? '关联当前选区' : 'Attach current selection'}
+            {zh ? '发送' : 'Send'}
+            <ArrowUp size={14} aria-hidden="true" />
           </WorkspaceButton>
-        )}
-        <WorkspaceButton
-          disabled={readonly || busy || !draft.trim() || !draftAnchor}
-          onClick={() => void submit()}
-        >
-          {zh ? '提交评论' : 'Submit comment'}
-        </WorkspaceButton>
+        </div>
         {error && <p role="alert">{error}</p>}
       </div>
-      <nav aria-label={zh ? '评论状态' : 'Comment status'}>
-        {(
-          [
-            ['all', '全部', 'All'],
-            ['open', '讨论中／待完成', 'Discussion / To do'],
-            ['resolved', '已归档／已完成', 'Archived / Completed'],
-          ] as const
-        ).map(([status, cn, en]) => (
-          <WorkspaceButton
-            key={status}
-            aria-pressed={filter === status && !hasCandidates}
-            onClick={() => {
-              setFilter(status);
-              setCandidates([]);
-            }}
-          >
-            {zh ? cn : en}
-          </WorkspaceButton>
-        ))}
-        {hasCandidates && (
-          <small>{zh ? '此处的评论' : 'Comments at this location'}</small>
-        )}
-        {!readonly && surface.onAgent && explicitlySelected.length > 0 && (
-          <WorkspaceButton
-            onClick={() => {
-              surface.onAgent?.(explicitlySelected.map(({ id }) => id));
-              setSelected([]);
-            }}
-          >
-            {zh
-              ? '将所选评论交给 Agent'
-              : 'Ask Agent to edit from selected comments'}
-          </WorkspaceButton>
-        )}
-      </nav>
+      {hasCandidates && (
+        <small>{zh ? '此处的评论' : 'Comments at this location'}</small>
+      )}
+      {!readonly && surface.onAgent && explicitlySelected.length > 0 && (
+        <WorkspaceButton
+          onClick={() => {
+            surface.onAgent?.(explicitlySelected.map(({ id }) => id));
+            setSelected([]);
+          }}
+        >
+          {zh
+            ? '将所选评论交给 Agent'
+            : 'Ask Agent to edit from selected comments'}
+        </WorkspaceButton>
+      )}
       <div className="comments-panel__threads" ref={list}>
         {surface.threads.map((thread) => (
           <CommentCard
