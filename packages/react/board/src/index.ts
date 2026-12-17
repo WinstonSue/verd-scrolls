@@ -1,4 +1,5 @@
 export * from './frame-canvas';
+export { useFrameWheelPortal } from './frame-wheel';
 export * from './frame-theme';
 export * from './frame-appearance';
 export * from './frame-color-input';

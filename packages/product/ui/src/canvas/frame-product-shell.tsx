@@ -1990,19 +1990,56 @@ export function FrameProductShell({
           <div className="frame-canvas-fill">
             <FrameCanvas
               overlays={
-                commentSurface ? (
-                  <FrameCommentMarkers
-                    threads={commentSurface.threads}
-                    controller={controller}
-                    view={viewStateStore}
-                    locale={language}
-                    activeId={commentsOpen ? activeCommentId : undefined}
-                    open={(threadIds) => {
-                      setCommentActivation({ threadIds });
-                      setCommentsOpen(true);
-                    }}
-                  />
-                ) : undefined
+                <>
+                  {cell &&
+                    (isNodeCell(cell) || isGroupCell(cell)) &&
+                    !cell.hidden &&
+                    !cell.locked &&
+                    !readonly &&
+                    !actions &&
+                    !instanceSelection &&
+                    !presenting &&
+                    !suspended &&
+                    !myOpen &&
+                    !placing &&
+                    pointer === 'select' && (
+                      <FrameNodeTools
+                        view={viewStateStore}
+                        zh={zh}
+                        more={setActionsPoint}
+                        inspectorOpen={inspectorOpen}
+                        properties={() => runAction('product.inspector.toggle')}
+                        edit={
+                          isNodeCell(cell) &&
+                          selectionAllows(
+                            store,
+                            [cell.id],
+                            registry,
+                            'edit',
+                            frameId,
+                          )
+                            ? () =>
+                                runAction('canvas.selection.edit', {
+                                  cellId: cell.id,
+                                })
+                            : undefined
+                        }
+                      />
+                    )}
+                  {commentSurface && (
+                    <FrameCommentMarkers
+                      threads={commentSurface.threads}
+                      controller={controller}
+                      view={viewStateStore}
+                      locale={language}
+                      activeId={commentsOpen ? activeCommentId : undefined}
+                      open={(threadIds) => {
+                        setCommentActivation({ threadIds });
+                        setCommentsOpen(true);
+                      }}
+                    />
+                  )}
+                </>
               }
               appearance={appearance}
               referenceInteraction={scene ? 'direct' : 'activate'}
@@ -2084,33 +2121,6 @@ export function FrameProductShell({
               onFailure={reportFailure}
             />
           </div>
-          {cell &&
-            (isNodeCell(cell) || isGroupCell(cell)) &&
-            !cell.hidden &&
-            !cell.locked &&
-            !readonly &&
-            !actions &&
-            !instanceSelection &&
-            !presenting &&
-            !suspended &&
-            !myOpen &&
-            !placing &&
-            pointer === 'select' && (
-              <FrameNodeTools
-                view={viewStateStore}
-                zh={zh}
-                more={setActionsPoint}
-                inspectorOpen={inspectorOpen}
-                properties={() => runAction('product.inspector.toggle')}
-                edit={
-                  isNodeCell(cell) &&
-                  selectionAllows(store, [cell.id], registry, 'edit', frameId)
-                    ? () =>
-                        runAction('canvas.selection.edit', { cellId: cell.id })
-                    : undefined
-                }
-              />
-            )}
           {!tutorialSkipped &&
             frameId === store.rootId &&
             isFrameCell(frame) &&

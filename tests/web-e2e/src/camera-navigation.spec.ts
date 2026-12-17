@@ -281,6 +281,17 @@ for (const width of [1280, 800])
       })
       .toBe(true);
     const before = await writes();
+    const nodeTools = page.getByRole('toolbar', {
+      name: '节点工具',
+      exact: true,
+    });
+    await expect(nodeTools).toBeVisible();
+    const startX = (await first.boundingBox())!.x;
+    await nodeTools.hover();
+    await page.mouse.wheel(20, 0);
+    await expect
+      .poll(async () => (await first.boundingBox())!.x)
+      .toBeLessThan(startX);
     const box = (await canvas(page).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(2400, 1800);

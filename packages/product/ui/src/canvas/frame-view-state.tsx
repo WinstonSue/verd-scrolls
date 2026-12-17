@@ -7,9 +7,10 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react';
-import type {
-  FrameCanvasController,
-  FrameCanvasViewState,
+import {
+  useFrameWheelPortal,
+  type FrameCanvasController,
+  type FrameCanvasViewState,
 } from '@w-sue/board-react';
 import { FrameIconButton } from './toolbar/frame-icon-button';
 import { FrameTooltip } from './toolbar/frame-tooltip';
@@ -204,6 +205,7 @@ export function FrameNodeTools({
     view.showNodeTools,
   );
   const tools = useRef<HTMLDivElement>(null);
+  useFrameWheelPortal(tools);
   useLayoutEffect(() => {
     const bar = tools.current;
     const area = bar?.parentElement;
@@ -219,23 +221,52 @@ export function FrameNodeTools({
       const w = bar.offsetWidth,
         h = bar.offsetHeight;
       const margin = 8;
+      const left = Math.max(
+        margin,
+        Math.min(
+          (Math.max(0, x) + Math.min(rect.width, right) - w) / 2,
+          rect.width - w - margin,
+        ),
+      );
+      const middle = y + (bounds.height - h) / 2;
       const above = y - h - 28;
-      const below = bottom + 18;
-      const top =
-        above >= 54 ? above : below + h < rect.height - 48 ? below : 54;
+      const below = bottom + 22;
+      const candidates = [
+        { left, top: above },
+        { left, top: below },
+        { left: right + 22, top: middle },
+        { left: x - w - 22, top: middle },
+      ].filter(
+        (p) =>
+          p.left >= margin &&
+          p.left + w <= rect.width - margin &&
+          p.top >= 54 &&
+          p.top + h <= rect.height - 48,
+      );
+      // Check the button hit areas without measuring every node in a large scene.
+      const free = candidates.find((p) =>
+        [0.18, 0.5, 0.82].every(
+          (fraction) =>
+            !document
+              .elementsFromPoint?.(
+                rect.left + p.left + w * fraction,
+                rect.top + p.top + h / 2,
+              )
+              .some((element) =>
+                element.closest(
+                  '[data-node-shape], [data-port-id], .frame-tools, .frame-top-actions',
+                ),
+              ),
+        ),
+      );
+      const anchor = free ??
+        candidates[0] ?? { left, top: above >= 54 ? above : 54 };
       bar.style.visibility =
         right <= 0 || bottom <= 0 || x >= rect.width || y >= rect.height
           ? 'hidden'
           : 'visible';
-      bar.style.left =
-        Math.max(
-          margin,
-          Math.min(
-            (Math.max(0, x) + Math.min(rect.width, right) - w) / 2,
-            rect.width - w - margin,
-          ),
-        ) + 'px';
-      bar.style.top = top + 'px';
+      bar.style.left = anchor.left + 'px';
+      bar.style.top = anchor.top + 'px';
     };
     position();
     const unsubscribe = view.subscribe(position);

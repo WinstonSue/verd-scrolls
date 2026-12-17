@@ -1207,11 +1207,13 @@ test('saves a mind note before closing its editor and hides collapsed descendant
   await page.goto('/');
   await openActiveFile(page);
   await createAt(page, '思维导图');
+  const detail = page.locator('.verd-frame[data-testid="verd-mind"]:visible');
   await cells(page, 'frame').locator('[data-frame-title-id]').first().click();
   await page.getByTestId('frame-open').locator('visible=true').click();
-  await cells(page, 'mind-root').click();
+  await expect(detail).toBeVisible();
+  await detail.locator('[data-cell-kind="mind-root"]').click();
   await canvas(page).press('Tab');
-  await cells(page, 'mind-child').click();
+  await detail.locator('[data-cell-kind="mind-child"]').click();
   await canvas(page).press('Tab');
   await expect(cells(page, 'mind-child')).toHaveCount(2);
   const parentId = (await cells(page, 'mind-child')
@@ -1249,7 +1251,8 @@ test('saves a mind note before closing its editor and hides collapsed descendant
   await expect(cells(page, 'mind-child')).toHaveCount(1);
   await cells(page, 'frame').locator('[data-frame-title-id]').first().click();
   await page.getByTestId('frame-open').locator('visible=true').click();
-  await cells(page, 'mind-child').click();
+  await expect(detail).toBeVisible();
+  await detail.locator('[data-cell-kind="mind-child"]').click();
   await page.getByLabel('Collapse topic', { exact: true }).uncheck();
   await expect(cells(page, 'mind-child')).toHaveCount(2);
   await expect(parent.locator('[data-mind-note]')).toContainText(
