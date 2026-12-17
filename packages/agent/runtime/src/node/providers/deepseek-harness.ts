@@ -1,4 +1,5 @@
 import * as fs from 'node:fs/promises';
+import { harnessModelPatch } from './deepseek-profile';
 import os from 'node:os';
 import path from 'node:path';
 import type { CliProviderConfig } from '@w-sue/verd-board-workspace';
@@ -46,22 +47,14 @@ export function createDeepSeekHarnessProvider(
   async function execute(request: AgentExecutionRequest) {
     const bin = await resolve(request.root);
     const args = ['headless'];
-    const dir = config.model
+    const modelPatch = await harnessModelPatch(config.model);
+    const dir = modelPatch
       ? await fs.mkdtemp(path.join(os.tmpdir(), 'verd-dsh-'))
       : undefined;
     try {
       if (dir) {
         const patch = path.join(dir, 'model.yml');
-        await fs.writeFile(
-          patch,
-          JSON.stringify([
-            {
-              id: 'agent-default-model',
-              config: { provider: 'deepseek-official', model: config.model },
-            },
-          ]),
-          { mode: 0o600 },
-        );
+        await fs.writeFile(patch, JSON.stringify(modelPatch), { mode: 0o600 });
         args.push('--patch', patch);
       }
       args.push(
@@ -141,7 +134,7 @@ export function createDeepSeekHarnessProvider(
                 'Connection test. Return answer OK and operationsJson null.',
               schema: AGENT_OUTPUT_SCHEMA,
               signal: signal ?? new AbortController().signal,
-              timeoutMs: 60000,
+              timeoutMs: 120000,
             });
           } finally {
             await fs.rm(scratch, { recursive: true, force: true });

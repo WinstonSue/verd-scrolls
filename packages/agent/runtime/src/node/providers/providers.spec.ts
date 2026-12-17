@@ -6,9 +6,10 @@ import {
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBlockText } from '@w-sue/board-common';
 import { createDocumentFile } from '@w-sue/verd-board-workspace';
+import { harnessModelPatch } from './deepseek-profile';
 import { createFsWorkspaceHost } from '../workspace-host-fs';
 import {
   AGENT_OUTPUT_SCHEMA,
@@ -78,6 +79,7 @@ async function startHttpStub(
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(
     tempDirs
       .splice(0)
@@ -543,6 +545,7 @@ it('passes T3 prompts over stdin, selects projects and checks structured replies
 
 it('runs DeepSeek Harness with a private model patch, stdin and read-only permissions', async () => {
   const dir = await makeTempDir('verd-dsh-');
+  vi.stubEnv('DSH_HOME', dir);
   const bin = await writeMockCli(
     dir,
     'dsh',
@@ -590,4 +593,56 @@ console.log(JSON.stringify({answer:patch,operationsJson:null}));
       mode: 'start',
     }),
   ).rejects.toThrow('AGENT_AUTH_REQUIRED');
+});
+
+it('follows only the active Harness desktop route and delegates credentials to dsh', async () => {
+  const home = await makeTempDir('verd-desktop-profile-');
+  vi.stubEnv('DSH_HOME', home);
+  const dir = path.join(home, 'profiles', 'desktop');
+  await fs.mkdir(dir, { recursive: true });
+  const file = path.join(dir, 'cordis.patch.yml');
+  expect(await harnessModelPatch()).toBeUndefined();
+  await fs.writeFile(
+    file,
+    `
+- id: agent-default-model
+  config: {provider: custom, model: ds/flash}
+- id: llm-pi-ai
+  config:
+    providers:
+      other: {apiKeyEnv: OTHER}
+      custom:
+        apiKeyEnv: CUSTOM_KEY
+        apiKey: never-copy
+        baseURL: https://example.test
+        models: [{id: ds/flash, name: Flash, headers: {secret: private}}, {id: other}]
+- id: unrelated
+  config: {permission: write}
+`,
+  );
+  expect(await harnessModelPatch()).toEqual([
+    {
+      id: 'agent-default-model',
+      config: { provider: 'custom', model: 'ds/flash' },
+    },
+    {
+      id: 'llm-pi-ai',
+      config: {
+        providers: {
+          custom: {
+            apiKeyEnv: 'CUSTOM_KEY',
+            baseURL: 'https://example.test',
+            models: [{ id: 'ds/flash', name: 'Flash' }],
+          },
+        },
+      },
+    },
+    { id: 'credentials', disabled: false },
+  ]);
+  await fs.writeFile(file, '- id: agent-default-model\n  config: [');
+  await expect(harnessModelPatch()).rejects.toThrow('DSH_INVALID_PROFILE');
+  expect((await harnessModelPatch('manual'))?.[0]).toEqual({
+    id: 'agent-default-model',
+    config: { provider: 'deepseek-official', model: 'manual' },
+  });
 });

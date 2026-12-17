@@ -153,6 +153,10 @@ export function knownAgentError(locale: Locale, message: string) {
       '找不到所选 Agent CLI。请在设置中确认本机安装或选择可执行文件。',
       'The selected Agent CLI was not found. Install it locally or select its executable in settings.',
     ],
+    DSH_INVALID_PROFILE: [
+      '无法读取 DeepSeek Harness 桌面端模型配置，请检查默认模型。',
+      'Check the default model in DeepSeek Harness Desktop.',
+    ],
     AGENT_CLI_UNSUPPORTED: [
       '当前 Agent CLI 版本不支持所需的非交互参数，请升级后重试。',
       'This Agent CLI version does not support the required non-interactive flags.',
@@ -632,7 +636,7 @@ export function WorkspaceOptimizationDialog({
       )}
       {state.state === 'failed' &&
         onSettings &&
-        /AGENT_TOOLS_REQUIRED|AGENT_CLI_NOT_FOUND|AGENT_AUTH_REQUIRED|AGENT_INVALID_BASE_URL|AGENT_MODEL_REQUIRED/.test(
+        /DSH_INVALID_PROFILE|AGENT_TOOLS_REQUIRED|AGENT_CLI_NOT_FOUND|AGENT_AUTH_REQUIRED|AGENT_INVALID_BASE_URL|AGENT_MODEL_REQUIRED/.test(
           state.message,
         ) && (
           <WorkspaceButton onClick={onSettings}>

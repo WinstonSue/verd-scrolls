@@ -438,9 +438,12 @@ export function AgentProviderSettings({
         ? await localAgent.testProvider(activeProvider, workspaceHandle)
         : await localAgent.testProvider(activeProvider);
       const connectionErrors: Record<string, string> = {
+        DSH_INVALID_PROFILE: zh
+          ? '无法读取 Harness 桌面端模型配置，请检查桌面端默认模型或在此指定官方模型。'
+          : 'Check the Harness desktop default model or specify an official model here.',
         AGENT_AUTH_REQUIRED: zh
-          ? '请在 DeepSeek Harness 的模型页面配置 API Key，或为 dsh 设置 DEEPSEEK_API_KEY。'
-          : 'Set the API key in Harness Models or provide DEEPSEEK_API_KEY to dsh.',
+          ? '请在 DeepSeek Harness 中检查当前模型对应的凭据，或为 dsh 设置该服务所需的环境变量。'
+          : 'Check credentials for the selected Harness model or set its provider environment variable for dsh.',
         AGENT_CLI_NOT_FOUND: harness
           ? zh
             ? '请安装 DeepSeek Harness 或选择 dsh 可执行文件。'
@@ -617,8 +620,8 @@ export function AgentProviderSettings({
             {harness && (
               <p>
                 {zh
-                  ? '应用内任务以只读模式运行。留空沿用 Harness 配置，指定模型时使用 DeepSeek 官方服务。外部交接使用 dsh web。测试模型会按已保存配置发送一次请求，可能产生费用。'
-                  : 'In-app tasks run in read-only mode. Leave the model blank for Harness defaults or specify an official DeepSeek model. Handoffs use dsh web. Testing the saved model sends one potentially billable request.'}
+                  ? '应用内任务以只读模式运行。模型留空时自动使用 Harness 桌面端默认模型，未设置时沿用 headless 配置。手动指定模型时使用 DeepSeek 官方服务。外部交接使用 dsh web。测试模型会按已保存配置发送一次请求，可能产生费用。'
+                  : 'In-app tasks run in read-only mode. Leave the model blank to follow Harness Desktop, falling back to headless defaults. Enter a model to use the official DeepSeek service. Handoffs use dsh web. Testing the saved model sends one potentially billable request.'}
               </p>
             )}
             {activeProvider === 't3-code' && (
