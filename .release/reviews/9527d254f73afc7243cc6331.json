@@ -133,7 +133,7 @@
   ],
   "previous": "33bc17a0a9fc0ef3e73357cf.json",
   "previousDigest": "5333c352516a330df2145f05e42a77496e446a8b378cb68ec220ac2857118923",
-  "sourceDigest": "494adc812ea68a264f72be569bc996ede48a6c47eac4cfd98f4ee950d9cff027",
+  "sourceDigest": "509d77a76bb2bdeb7ef8793e5078732c1501f06be09bf580f493428557d0ab65",
   "versions": {
     "@w-sue/board-architecture": "0.2.2",
     "@w-sue/board-common": "0.2.1",
