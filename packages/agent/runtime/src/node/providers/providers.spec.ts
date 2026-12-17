@@ -22,6 +22,7 @@ import {
   createMemorySecretStore,
   createOpenAiCompatibleProvider,
   createOpenCodeCliProvider,
+  createDeepSeekHarnessProvider,
   createReadOnlyWorkspaceToolSet,
   maskApiKey,
 } from './index';
@@ -538,4 +539,55 @@ it('passes T3 prompts over stdin, selects projects and checks structured replies
   await expect(
     createT3CodeProvider({ executablePath: bin }).execute(req),
   ).resolves.toMatchObject({ answer: dir + ' hello' });
+});
+
+it('runs DeepSeek Harness with a private model patch, stdin and read-only permissions', async () => {
+  const dir = await makeTempDir('verd-dsh-');
+  const bin = await writeMockCli(
+    dir,
+    'dsh',
+    `
+const fs=require('node:fs');
+const a=process.argv.slice(2);
+if(a[0]==='--version'){console.log('0.3.0');process.exit(0)}
+const prompt=fs.readFileSync(0,'utf8');
+if(!prompt.includes('check sample')||a[0]!=='headless'||a.slice(-5).join(' ')!=='--permission-mode read-only --approval-policy never -') process.exit(10);
+if(!a.includes('--patch')){console.error('MISSING_CREDENTIAL');process.exit(1)}
+const patch=a[a.indexOf('--patch')+1];
+if(JSON.parse(fs.readFileSync(patch))[0].config.model!=='deepseek-flash')process.exit(11);
+console.log(JSON.stringify({answer:patch,operationsJson:null}));
+`,
+  );
+  const provider = createDeepSeekHarnessProvider({
+    executablePath: bin,
+    model: 'deepseek-flash',
+  });
+  expect(await provider.probe(dir)).toMatchObject({
+    available: true,
+    version: '0.3.0',
+  });
+  expect(await provider.buildHandoff(dir, 'private')).toMatchObject({
+    mode: 'cli-command',
+    command: expect.stringMatching(/dsh web$/),
+    prompt: 'private',
+  });
+  const request = {
+    mode: 'optimize' as const,
+    root: dir,
+    prompt: 'check sample',
+    schema: AGENT_OUTPUT_SCHEMA,
+    signal: new AbortController().signal,
+    timeoutMs: 10000,
+  };
+  const result = await provider.execute(request);
+  expect(result.operationsJson).toBeNull();
+  await expect(fs.stat(result.answer)).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
+  await expect(
+    createDeepSeekHarnessProvider({ executablePath: bin }).execute({
+      ...request,
+      mode: 'start',
+    }),
+  ).rejects.toThrow('AGENT_AUTH_REQUIRED');
 });

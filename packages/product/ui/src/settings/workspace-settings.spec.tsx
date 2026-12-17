@@ -626,6 +626,7 @@ it('configures BYOK Agent providers, tests connectivity, and shows MCP setup sni
     codex: {},
     claude: {},
     gemini: {},
+    'deepseek-harness': {},
     opencode: {},
     'openai-compatible': {
       baseUrl: 'https://api.openai.com/v1',

@@ -1,3 +1,4 @@
+import { createDeepSeekHarnessProvider } from './deepseek-harness';
 import { createT3CodeProvider } from './t3-code';
 import type {
   AgentProviderId,
@@ -25,6 +26,8 @@ export function createAgentProvider(
       return createClaudeCliProvider(settings.claude);
     case 'gemini':
       return createGeminiCliProvider(settings.gemini);
+    case 'deepseek-harness':
+      return createDeepSeekHarnessProvider(settings['deepseek-harness']);
     case 'opencode':
       return createOpenCodeCliProvider(settings.opencode);
     case 'openai-compatible':
@@ -51,3 +54,5 @@ export * from './gemini-cli';
 export * from './opencode-cli';
 export * from './openai-compatible';
 export * from './anthropic-compatible';
+
+export * from './deepseek-harness';

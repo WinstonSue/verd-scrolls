@@ -3,6 +3,7 @@ export const CLI_AGENT_PROVIDER_IDS = [
   'codex',
   'claude',
   'gemini',
+  'deepseek-harness',
   'opencode',
 ] as const;
 
@@ -45,6 +46,7 @@ export interface AgentProvidersSettings {
   codex: CliProviderConfig;
   claude: CliProviderConfig;
   gemini: CliProviderConfig;
+  'deepseek-harness': CliProviderConfig;
   opencode: CliProviderConfig;
   'openai-compatible': ByokProviderConfig;
   'anthropic-compatible': ByokProviderConfig;
@@ -102,6 +104,7 @@ export const AGENT_PROVIDER_LABELS: Record<
   codex: { zh: 'Codex CLI', en: 'Codex CLI' },
   claude: { zh: 'Claude Code', en: 'Claude Code' },
   gemini: { zh: 'Gemini CLI', en: 'Gemini CLI' },
+  'deepseek-harness': { zh: 'DeepSeek Harness', en: 'DeepSeek Harness' },
   opencode: { zh: 'OpenCode', en: 'OpenCode' },
   'openai-compatible': {
     zh: 'OpenAI 兼容 API',
@@ -150,6 +153,7 @@ export function defaultAgentProvidersSettings(): AgentProvidersSettings {
     codex: {},
     claude: {},
     gemini: {},
+    'deepseek-harness': {},
     opencode: {},
     'openai-compatible': {
       baseUrl: 'https://api.openai.com/v1',
@@ -251,6 +255,7 @@ export function normalizeAgentProvidersSettings(
     codex: normalizeCliConfig(record['codex']),
     claude: normalizeCliConfig(record['claude']),
     gemini: normalizeCliConfig(record['gemini']),
+    'deepseek-harness': normalizeCliConfig(record['deepseek-harness']),
     opencode: normalizeCliConfig(record['opencode']),
     'openai-compatible': normalizeByokConfig(
       record['openai-compatible'],

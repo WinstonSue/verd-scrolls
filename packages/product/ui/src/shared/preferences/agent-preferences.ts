@@ -5,6 +5,7 @@ export const agentNames = {
   codex: 'Codex CLI',
   claude: 'Claude Code',
   gemini: 'Gemini CLI',
+  'deepseek-harness': 'DeepSeek Harness',
   opencode: 'OpenCode',
   'openai-compatible': 'OpenAI-compatible API',
   'anthropic-compatible': 'Anthropic-compatible API',

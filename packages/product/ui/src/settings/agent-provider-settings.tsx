@@ -17,7 +17,8 @@ import {
   WorkspaceTag,
 } from '../shared/workspace-design';
 
-type CliAgentId = 't3-code' | 'codex' | 'claude' | 'gemini' | 'opencode';
+type CliAgentId =
+  't3-code' | 'codex' | 'claude' | 'gemini' | 'deepseek-harness' | 'opencode';
 type ByokAgentId = 'openai-compatible' | 'anthropic-compatible';
 
 const ALL_PROVIDERS: readonly AgentId[] = [
@@ -25,6 +26,7 @@ const ALL_PROVIDERS: readonly AgentId[] = [
   'codex',
   'claude',
   'gemini',
+  'deepseek-harness',
   'opencode',
   'openai-compatible',
   'anthropic-compatible',
@@ -35,6 +37,7 @@ const isCliProvider = (id: AgentId): id is CliAgentId =>
   id === 'codex' ||
   id === 'claude' ||
   id === 'gemini' ||
+  id === 'deepseek-harness' ||
   id === 'opencode';
 
 export interface AgentCliConfigView {
@@ -61,6 +64,7 @@ export interface AgentProvidersSettingsView {
   codex: AgentCliConfigView;
   claude: AgentCliConfigView;
   gemini: AgentCliConfigView;
+  'deepseek-harness': AgentCliConfigView;
   opencode: AgentCliConfigView;
   'openai-compatible': AgentByokConfigView;
   'anthropic-compatible': AgentByokConfigView;
@@ -423,19 +427,27 @@ export function AgentProviderSettings({
     }
   };
 
+  const harness = activeProvider === 'deepseek-harness';
+  const testsModel = harness || activeProvider === 't3-code';
   const handleTestConnection = async () => {
     if (!localAgent?.testProvider) return;
     setTesting(true);
     setFeedback(null);
     try {
-      const status =
-        activeProvider === 't3-code'
-          ? await localAgent.testProvider(activeProvider, workspaceHandle)
-          : await localAgent.testProvider(activeProvider);
+      const status = testsModel
+        ? await localAgent.testProvider(activeProvider, workspaceHandle)
+        : await localAgent.testProvider(activeProvider);
       const connectionErrors: Record<string, string> = {
-        AGENT_CLI_NOT_FOUND: zh
-          ? '找不到 t3，请安装 T3 Code CLI 或选择可执行文件。'
-          : 'Install the T3 Code CLI or choose the t3 executable.',
+        AGENT_AUTH_REQUIRED: zh
+          ? '请在 DeepSeek Harness 的模型页面配置 API Key，或为 dsh 设置 DEEPSEEK_API_KEY。'
+          : 'Set the API key in Harness Models or provide DEEPSEEK_API_KEY to dsh.',
+        AGENT_CLI_NOT_FOUND: harness
+          ? zh
+            ? '请安装 DeepSeek Harness 或选择 dsh 可执行文件。'
+            : 'Install DeepSeek Harness or select dsh.'
+          : zh
+            ? '找不到 t3，请安装 T3 Code CLI 或选择可执行文件。'
+            : 'Install the T3 Code CLI or choose the t3 executable.',
         T3_PROJECT_MISSING: zh
           ? '请先在 T3 Code 中添加当前目录，或指定已有项目。'
           : 'Add the current folder to T3 Code or enter an existing project.',
@@ -466,19 +478,18 @@ export function AgentProviderSettings({
         status.available
           ? {
               type: 'success',
-              message:
-                activeProvider === 't3-code'
-                  ? zh
-                    ? '模型测试通过'
-                    : 'Model test passed'
-                  : zh
-                    ? `连接正常${status.version ? `（${status.version}）` : ''}`
-                    : `Connected${status.version ? ` (${status.version})` : ''}`,
+              message: testsModel
+                ? zh
+                  ? '模型测试通过'
+                  : 'Model test passed'
+                : zh
+                  ? `连接正常${status.version ? `（${status.version}）` : ''}`
+                  : `Connected${status.version ? ` (${status.version})` : ''}`,
             }
           : {
               type: 'error',
               message:
-                (activeProvider === 't3-code'
+                (testsModel
                   ? connectionErrors[status.code ?? '']
                   : undefined) ??
                 status.message ??
@@ -531,20 +542,22 @@ export function AgentProviderSettings({
             {activeStatus && (
               <WorkspaceTag
                 color={
-                  activeStatus.available && activeProvider !== 't3-code'
-                    ? 'success'
-                    : undefined
+                  activeStatus.available && !testsModel ? 'success' : undefined
                 }
                 data-testid="agent-provider-status-tag"
               >
                 {activeStatus.available
-                  ? activeProvider === 't3-code'
+                  ? harness
                     ? zh
-                      ? '项目可连接'
-                      : 'Project reachable'
-                    : zh
-                      ? '已就绪'
-                      : 'Ready'
+                      ? '已找到 dsh'
+                      : 'dsh detected'
+                    : activeProvider === 't3-code'
+                      ? zh
+                        ? '项目可连接'
+                        : 'Project reachable'
+                      : zh
+                        ? '已就绪'
+                        : 'Ready'
                   : zh
                     ? '未就绪'
                     : 'Unavailable'}
@@ -579,9 +592,13 @@ export function AgentProviderSettings({
                   data-testid="agent-cli-executable"
                   value={cliPathDraft}
                   placeholder={
-                    zh
-                      ? `留空自动从 PATH 查找 ${activeProvider}`
-                      : `Leave blank to resolve ${activeProvider} from PATH`
+                    harness
+                      ? zh
+                        ? '自动查找 dsh 或 macOS 应用内置版本'
+                        : 'Find dsh on PATH or in the macOS app'
+                      : zh
+                        ? `留空自动从 PATH 查找 ${activeProvider}`
+                        : `Leave blank to resolve ${activeProvider} from PATH`
                   }
                   onChange={(event) => setCliPathDraft(event.target.value)}
                 />
@@ -597,6 +614,13 @@ export function AgentProviderSettings({
                 )}
               </div>
             </SettingsRow>
+            {harness && (
+              <p>
+                {zh
+                  ? '应用内任务以只读模式运行。留空沿用 Harness 配置，指定模型时使用 DeepSeek 官方服务。外部交接使用 dsh web。测试模型会按已保存配置发送一次请求，可能产生费用。'
+                  : 'In-app tasks run in read-only mode. Leave the model blank for Harness defaults or specify an official DeepSeek model. Handoffs use dsh web. Testing the saved model sends one potentially billable request.'}
+              </p>
+            )}
             {activeProvider === 't3-code' && (
               <>
                 <SettingsRow
@@ -670,7 +694,7 @@ export function AgentProviderSettings({
                     ? zh
                       ? '检测中…'
                       : 'Testing…'
-                    : activeProvider === 't3-code'
+                    : testsModel
                       ? zh
                         ? '测试模型'
                         : 'Test model'
