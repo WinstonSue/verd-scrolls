@@ -483,6 +483,7 @@ it('passes T3 prompts over stdin, selects projects and checks structured replies
  if(args[1]==='list'){console.log('[]');process.exit(0)}
  if(args[0]==='app'){require('node:fs').writeFileSync('opened',args[1]);process.exit(0)}
  const prompt=require('node:fs').readFileSync(0,'utf8');
+ if(args.at(-2)==='no-default'){console.error('Pass modelSelection: the project has no default model.');process.exit(1)}
  if(prompt==='wait')process.exit(2);
  if(prompt==='bad'){console.log('{}');process.exit(0)}
  if(args.at(-1)!=='-'||args.includes(prompt))process.exit(1);
@@ -498,7 +499,19 @@ it('passes T3 prompts over stdin, selects projects and checks structured replies
     provider: 'p',
     model: 'm',
   });
-  expect((await provider.probe(dir)).available).toBe(true);
+  expect((await provider.probe(dir, undefined, 'model')).available).toBe(true);
+  const missing = createT3CodeProvider({
+    executablePath: bin,
+    projects: { [dir]: 'no-default' },
+  });
+  expect((await missing.probe(dir)).available).toBe(true);
+  await expect(missing.probe(dir, undefined, 'model')).resolves.toMatchObject({
+    available: false,
+    code: 'AGENT_MODEL_REQUIRED',
+  });
+  await expect(missing.buildHandoff(dir, 'handoff')).rejects.toThrow(
+    'AGENT_MODEL_REQUIRED',
+  );
   expect(await provider.buildHandoff(dir, 'handoff')).toMatchObject({
     mode: 'started',
   });

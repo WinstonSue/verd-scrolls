@@ -8,6 +8,7 @@ import {
   spawnCliProcess,
 } from './cli-utils';
 import {
+  AGENT_OUTPUT_SCHEMA,
   parseAgentOutputObject,
   type AgentProvider,
   type AgentExecutionRequest,
@@ -73,6 +74,7 @@ export function createT3CodeProvider(config: CliProviderConfig): AgentProvider {
     root: string,
     prompt: string,
     request?: AgentExecutionRequest,
+    testing = false,
   ) {
     const signal = request?.signal ?? new AbortController().signal;
     const bin = request ? await executable(root) : await check(root, signal);
@@ -86,7 +88,11 @@ export function createT3CodeProvider(config: CliProviderConfig): AgentProvider {
         'start',
         '--json',
         '--title',
-        request ? 'VerdBoard review' : 'VerdBoard',
+        testing
+          ? 'VerdBoard model test'
+          : request
+            ? 'VerdBoard review'
+            : 'VerdBoard',
       ];
       if (config.provider) args.push('--provider', config.provider);
       if (config.model) args.push('--model', config.model);
@@ -105,6 +111,11 @@ export function createT3CodeProvider(config: CliProviderConfig): AgentProvider {
         timeoutCode: 'T3_TIMEOUT',
         outputLimitCode: 'AGENT_OUTPUT_TOO_LARGE',
       });
+      if (
+        result.code !== 0 &&
+        /project has no default model/i.test(result.stderr + result.stdout)
+      )
+        throw new Error('AGENT_MODEL_REQUIRED');
       if (result.code === 2) throw new Error('T3_INPUT_REQUIRED');
       if (result.code !== 0) throw new Error('T3_RUN_FAILED');
       if (!request) {
@@ -135,7 +146,7 @@ export function createT3CodeProvider(config: CliProviderConfig): AgentProvider {
   }
   return {
     id: 't3-code',
-    async probe(root, signal) {
+    async probe(root, signal, mode) {
       const base = {
         provider: 't3-code' as const,
         handoffMode: 'in-app' as const,
@@ -144,6 +155,23 @@ export function createT3CodeProvider(config: CliProviderConfig): AgentProvider {
       try {
         if (!root) throw new Error('T3_PROJECT_MISSING');
         const bin = await check(root, signal ?? new AbortController().signal);
+        if (mode === 'model') {
+          const prompt =
+            'Connection test. Do not use tools or modify files. Return answer OK and operationsJson null.';
+          await start(
+            root,
+            prompt,
+            {
+              root,
+              mode: 'start',
+              prompt,
+              schema: AGENT_OUTPUT_SCHEMA,
+              signal: signal ?? new AbortController().signal,
+              timeoutMs: 60000,
+            },
+            true,
+          );
+        }
         const version = await probeCliVersion(bin, ['--version'], {
           cwd: root,
           signal,

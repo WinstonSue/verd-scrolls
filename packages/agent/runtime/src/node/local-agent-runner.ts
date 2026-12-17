@@ -795,7 +795,11 @@ export function createLocalAgentRunner(
     },
     async testProvider(provider: AgentProviderId, root?: string) {
       const settings = await resolveSettings();
-      return createAgentProvider(provider, settings, secretStore).probe(root);
+      return createAgentProvider(provider, settings, secretStore).probe(
+        root,
+        undefined,
+        'model',
+      );
     },
     readMcpSetup: (workspaceRoot?: string) => buildMcpSetupInfo(workspaceRoot),
   };

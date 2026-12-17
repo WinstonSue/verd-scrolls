@@ -762,4 +762,10 @@ it('configures BYOK Agent providers, tests connectivity, and shows MCP setup sni
   });
   await click(testId('agent-provider-test'));
   expect(localAgent.testProvider).toHaveBeenCalledWith('t3-code', handle);
+  expect(testId('agent-provider-feedback').textContent).toContain(
+    '模型测试通过',
+  );
+  expect(testId('agent-provider-status-tag').textContent).toContain(
+    '项目可连接',
+  );
 });

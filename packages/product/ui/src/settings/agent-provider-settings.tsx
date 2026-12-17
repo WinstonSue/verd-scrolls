@@ -446,17 +446,34 @@ export function AgentProviderSettings({
           ? '请检查项目、Provider 和模型。'
           : 'Check the project, provider and model.',
         AGENT_MODEL_REQUIRED: zh
-          ? '指定 Provider 时需要填写模型。'
-          : 'A provider override requires a model.',
+          ? '请填写模型并保存，或清空 Provider 和模型并在 T3 项目中设置默认模型。'
+          : 'Save a model or clear both overrides and set a default model in T3.',
+        T3_RUN_FAILED: zh
+          ? '模型测试失败，请检查 Provider、模型和登录状态。'
+          : 'Check the provider, model and sign-in status.',
+        T3_TIMEOUT: zh
+          ? '模型测试超时，请在 T3 中查看会话。'
+          : 'Model test timed out. Check the thread in T3.',
+        T3_INPUT_REQUIRED: zh
+          ? '请在 T3 中处理待确认请求。'
+          : 'Respond to the pending request in T3.',
+        T3_INVALID_OUTPUT: zh
+          ? '模型未返回有效的结构化结果。'
+          : 'The model returned invalid structured output.',
       };
       setStatuses((prev) => ({ ...prev, [activeProvider]: status }));
       setFeedback(
         status.available
           ? {
               type: 'success',
-              message: zh
-                ? `连接正常${status.version ? `（${status.version}）` : ''}`
-                : `Connected${status.version ? ` (${status.version})` : ''}`,
+              message:
+                activeProvider === 't3-code'
+                  ? zh
+                    ? '模型测试通过'
+                    : 'Model test passed'
+                  : zh
+                    ? `连接正常${status.version ? `（${status.version}）` : ''}`
+                    : `Connected${status.version ? ` (${status.version})` : ''}`,
             }
           : {
               type: 'error',
@@ -513,13 +530,21 @@ export function AgentProviderSettings({
             <span>{zh ? '默认 Provider' : 'Default provider'}</span>
             {activeStatus && (
               <WorkspaceTag
-                color={activeStatus.available ? 'success' : undefined}
+                color={
+                  activeStatus.available && activeProvider !== 't3-code'
+                    ? 'success'
+                    : undefined
+                }
                 data-testid="agent-provider-status-tag"
               >
                 {activeStatus.available
-                  ? zh
-                    ? '已就绪'
-                    : 'Ready'
+                  ? activeProvider === 't3-code'
+                    ? zh
+                      ? '项目可连接'
+                      : 'Project reachable'
+                    : zh
+                      ? '已就绪'
+                      : 'Ready'
                   : zh
                     ? '未就绪'
                     : 'Unavailable'}
@@ -607,8 +632,8 @@ export function AgentProviderSettings({
                 </SettingsRow>
                 <p>
                   {zh
-                    ? '保存后可检测项目连接。模型在发起任务时验证。任务将遵循 T3 项目权限，停止等待不会终止远端线程。'
-                    : 'Save before testing the project connection. Models are checked on execution. T3 project permissions apply. Stopping the wait does not stop the thread.'}
+                    ? '测试模型会用已保存的配置在 T3 项目中创建会话并发送一次测试请求，可能产生费用。任务遵循项目权限，停止等待不会终止会话。'
+                    : 'Testing the saved model creates a T3 thread and sends one request. Charges may apply. T3 project permissions apply. Stopping the wait does not stop the thread.'}
                 </p>
               </>
             )}
@@ -645,9 +670,13 @@ export function AgentProviderSettings({
                     ? zh
                       ? '检测中…'
                       : 'Testing…'
-                    : zh
-                      ? '测试连接'
-                      : 'Test connection'}
+                    : activeProvider === 't3-code'
+                      ? zh
+                        ? '测试模型'
+                        : 'Test model'
+                      : zh
+                        ? '测试连接'
+                        : 'Test connection'}
                 </WorkspaceButton>
               )}
             </div>
