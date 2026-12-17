@@ -264,6 +264,10 @@ describe('local canvas view subscriptions', () => {
 
   it('updates zoom and keeps recenter available without rerendering the page or inspector', async () => {
     const test = await mount();
+    const bar = test.container.querySelector<HTMLElement>(
+      '.frame-selection-toolbar',
+    )!;
+    const initialTop = bar.style.top;
     const pageRenders = renders.canvas.mock.calls.length;
     const editorRenders = renders.field.mock.calls.length;
     expect(editorRenders).toBe(0);
@@ -274,7 +278,9 @@ describe('local canvas view subscriptions', () => {
       '[data-testid="canvas-recenter"]',
     );
     expect(recenter?.textContent).toBe('重新居中');
-    expect(test.container.querySelector('.frame-selection-toolbar')).toBeNull();
+    expect(
+      test.container.querySelector('.frame-selection-toolbar'),
+    ).not.toBeNull();
     for (let i = 1; i <= 12; i++) {
       await test.publish(
         view({
@@ -292,6 +298,7 @@ describe('local canvas view subscriptions', () => {
       test.container.querySelector('[data-testid="canvas-zoom-label"]')
         ?.textContent,
     ).toBe('220%');
+    expect(bar.style.top).not.toBe(initialTop);
     expect(renders.canvas).toHaveBeenCalledTimes(pageRenders);
     expect(renders.field).toHaveBeenCalledTimes(editorRenders);
     expect(

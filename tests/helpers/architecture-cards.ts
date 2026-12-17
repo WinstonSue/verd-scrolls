@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { nodePort } from './port-controls';
+import { cellBodyPoint, nodePort } from './port-controls';
 import { selectPropertyValue } from './property-select';
 import { expandPropertyGroup } from '../web-e2e/src/property-group';
 import {
@@ -190,11 +190,74 @@ export function architectureCardsFixture() {
     derived: false,
   };
   const m = createArchitectureModuleCell('module-a');
-  m.content = { label: '订单服务' };
+  m.name = '订单服务';
+  const label = '订单服务\n校验请求';
+  m.content = {
+    label,
+    text: {
+      id: 'module-a-text',
+      schemaVersion: 1,
+      kind: 'inline',
+      plainText: label,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: '订单服务',
+                marks: [
+                  {
+                    type: 'textStyle',
+                    attrs: { fontSize: '20px', color: '#263c54' },
+                  },
+                  { type: 'bold' },
+                ],
+              },
+              { type: 'hardBreak' },
+              { type: 'text', text: '校验请求' },
+            ],
+          },
+        ],
+      },
+    },
+  };
   m.geometry = { ...m.geometry, x: 100, y: 160, width: 180, derived: false };
   m.data = { shape: 'box', placed: true };
   a.data!.memberIds = [m.id];
-  frame.children.push(b.id, m.id);
+  const base = createArchitectureModuleCell('module-b');
+  base.geometry = {
+    ...base.geometry,
+    x: 740,
+    y: 140,
+    width: 260,
+    height: 140,
+    derived: false,
+  };
+  base.content = { label: '' };
+  base.data = { shape: 'box', placed: true };
+  b.data!.memberIds = [base.id];
+  const heading: NodeCell = {
+    id: 'module-title',
+    kind: 'geometry',
+    cellType: 'node',
+    geometry: { x: 760, y: 150, width: 220, height: 50, outline: 'text' },
+    appearance: { fill: 'none', strokeColor: 'none', strokeWidth: 0 },
+    content: { label: '分组标题' },
+  };
+  const group = 'module-stack';
+  frame.groups = [group];
+  snapshot.store.cells[group] = {
+    id: group,
+    cellType: 'group',
+    kind: 'group',
+    members: [base.id, heading.id],
+  };
+  snapshot.store.cells[base.id] = base;
+  snapshot.store.cells[heading.id] = heading;
+  frame.children.push(b.id, m.id, base.id, heading.id);
   snapshot.store.cells[b.id] = b;
   snapshot.store.cells[m.id] = m;
   return {
@@ -233,6 +296,44 @@ export async function exerciseArchitectureCards(
   readCells: () => Promise<Record<string, Cell>>,
 ) {
   await expect(node(page, 'layer-a')).toBeVisible();
+  const moduleNode = node(page, 'module-a');
+  const tools = page.getByRole('toolbar', { name: '节点工具', exact: true });
+  const panel = node(page, 'module-b');
+  const title = node(page, 'module-title');
+  const bottom = await point(page, 850, 250);
+  await page.mouse.click(bottom.x, bottom.y);
+  await expect(tools).toBeVisible();
+  await expect(tools.getByRole('button', { name: '编辑节点文字' })).toHaveCount(
+    0,
+  );
+  await page.mouse.dblclick(bottom.x, bottom.y);
+  await expect(panel).toBeVisible();
+  await expect(
+    tools.getByRole('button', { name: '编辑节点文字' }),
+  ).toBeVisible();
+  await expect(title).toContainText('分组标题');
+  await title.click({ trial: true, timeout: 3000 });
+  await canvas(page).press('Escape');
+  const original = (await readCells())['module-a'] as NodeCell;
+  await moduleNode.click();
+  await expect(tools).toBeVisible();
+  const body = moduleNode.locator('.ProseMirror');
+  for (const entry of ['double-click', 'button']) {
+    if (entry === 'double-click') {
+      const hit = await cellBodyPoint(moduleNode);
+      await page.mouse.dblclick(hit.x, hit.y);
+    } else await tools.getByRole('button', { name: '编辑节点文字' }).click();
+    await expect(body).toBeFocused();
+    await expect(tools).toHaveCount(0);
+    await expect(body.locator('strong')).toHaveText('订单服务');
+    await expect(body).toContainText('校验请求');
+    await body.press('Escape');
+    await expect(moduleNode).toContainText('校验请求');
+    await expect(tools).toBeVisible();
+    expect(((await readCells())['module-a'] as NodeCell).content).toEqual(
+      original.content,
+    );
+  }
   const toolbar = page.getByRole('toolbar', { name: 'Drawing tools' });
   await expect(
     toolbar.getByRole('button', { name: '泳道', exact: true }),

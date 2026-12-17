@@ -231,6 +231,10 @@ test('document comments preserve anchors, replies and status through restart and
   ).toBe(1);
   const composer = panel.getByRole('textbox', { name: '新评论', exact: true });
   await composer.fill(commentInput);
+  await expect(composer).toHaveCSS('outline-style', 'none');
+  const submit = panel.getByRole('button', { name: '提交评论', exact: true });
+  await expect(submit).toHaveText('提交');
+  await expect(submit.locator('svg')).toHaveCount(0);
   await expect(
     panel.getByRole('button', { name: '新建评论', exact: true }),
   ).toHaveCount(0);

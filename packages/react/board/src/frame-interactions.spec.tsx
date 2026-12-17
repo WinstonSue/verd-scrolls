@@ -752,7 +752,15 @@ describe('arrangement and group interaction', () => {
     await test.fire(node, 'pointerdown', 20, 110);
     await test.fire(test.svg, 'pointerup', 20, 110);
     expect(test.controller.current!.runtime.selection.ids).toEqual(['outer']);
+    const order = () =>
+      Array.from(
+        test.container.querySelectorAll('[data-frame-paint-item]'),
+        (item) => item.getAttribute('data-frame-paint-item'),
+      ).filter((id) => id === 'a' || id === 'b' || id === 'c');
+    const groupedOrder = order();
+    expect(groupedOrder).toHaveLength(3);
     await test.fire(node, 'dblclick', 20, 110);
+    expect(order()).toEqual(groupedOrder);
     expect(test.controller.current!.runtime.selection).toEqual({
       focus: ['root', 'outer'],
       ids: ['inner'],
@@ -762,6 +770,7 @@ describe('arrangement and group interaction', () => {
       focus: ['root', 'outer', 'inner'],
       ids: ['a'],
     });
+    expect(order()).toEqual(groupedOrder);
     await act(async () =>
       test.svg.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),

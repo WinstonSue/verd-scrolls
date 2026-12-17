@@ -48,7 +48,7 @@
     }
     button[aria-pressed='true'] {
       background: var(--vm-background);
-      color: var(--vm-primary);
+      color: var(--vm-foreground);
       font-weight: 600;
       box-shadow: var(--vm-shadow-card);
     }
@@ -71,8 +71,7 @@
     border: 1px solid var(--vm-border);
     border-radius: 12px;
     &:focus-within {
-      border-color: var(--vm-focus);
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--vm-focus) 14%, transparent);
+      border-color: var(--vm-foreground-secondary);
     }
     textarea {
       display: block;
@@ -84,7 +83,9 @@
       background: transparent;
       color: inherit;
       border: 0;
-      outline: none;
+      &:focus-visible {
+        outline: none;
+      }
       padding: 0;
       resize: none;
       font: inherit;
@@ -101,10 +102,14 @@
 .comment-quote {
   margin: 0 0 8px;
   padding: 6px 8px;
-  border-inline-start: 2px solid var(--vm-focus-border);
+  border-inline-start: 2px solid var(--vm-border);
   border-radius: 0 6px 6px 0;
   color: var(--vm-foreground-secondary);
-  background: color-mix(in srgb, var(--vm-primary) 6%, transparent);
+  button {
+    color: inherit;
+    font-size: inherit;
+    padding-inline: 0;
+  }
   font-size: var(--vm-text-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -128,8 +133,8 @@
     background: var(--vm-background-subtle);
   }
   &[aria-current='true'] {
-    background: color-mix(in srgb, var(--vm-primary) 8%, transparent);
-    box-shadow: inset 2px 0 var(--vm-primary);
+    background: var(--vm-background-subtle);
+    box-shadow: inset 2px 0 var(--vm-border);
   }
   .comments-panel__thread-heading,
   &__actions,
@@ -183,8 +188,9 @@
     border: 1px solid var(--vm-border);
     border-radius: 8px;
     font: inherit;
-    &:focus {
-      outline: 1px solid var(--vm-focus);
+    &:focus-visible {
+      outline: none;
+      border-color: var(--vm-foreground-secondary);
     }
   }
   p {
