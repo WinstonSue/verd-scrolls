@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -110,6 +111,17 @@ export function useQuickFileTabs(
         : undefined,
     [api],
   );
+  const focusAfterClose = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterClose.current) return;
+    focusAfterClose.current = false;
+    if (visible && state.activeKey === null)
+      target
+        ?.querySelector<HTMLElement>(
+          '[data-testid="quick-file-create-document"]',
+        )
+        ?.focus();
+  }, [state, target, visible]);
   const slot = useCallback(
     (node: HTMLDivElement | null) => {
       if (node && target) node.append(target);
@@ -199,15 +211,8 @@ export function useQuickFileTabs(
         activeKey === key
           ? ((remaining[index] ?? remaining[index - 1])?.handle.key ?? null)
           : activeKey;
+      focusAfterClose.current = nextKey === null;
       update({ tabs: remaining, activeKey: nextKey });
-      if (nextKey === null)
-        requestAnimationFrame(() => {
-          target
-            ?.querySelector<HTMLElement>(
-              '[data-testid="quick-file-create-document"]',
-            )
-            ?.focus();
-        });
     });
   const rename = useCallback(
     (key: string, displayName: string) => {

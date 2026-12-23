@@ -1626,9 +1626,10 @@ it('keeps the creation form open without creating a directory when the current s
   });
   expect(parent.value).toBe('/parent');
   expect(button(dialog, '创建').disabled).toBe(false);
-  await act(async () => {
-    button(dialog, '创建').click();
-    await new Promise((resolve) => setTimeout(resolve, 15));
+  await act(async () => button(dialog, '创建').click());
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(dialog.querySelector('[role="alert"]')).toBeTruthy();
   });
   expect(host.createWorkspace).not.toHaveBeenCalled();
   expect(dialog.open).toBe(true);
