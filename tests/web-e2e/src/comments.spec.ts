@@ -170,7 +170,8 @@ test('an outdated text-comment draft stays intact until the user explicitly asso
   const body = '保留这段草稿并关联新的选区';
   await draft.fill(body);
   const editor = activeCommentsPane(page).locator('.tiptap');
-  await editor.focus();
+  await editor.locator('p').first().click();
+  await expect(editor).toBeFocused();
   await moveCommentTextCursor(editor, 'start');
   for (let index = 0; index < 'Review'.length; index++)
     await editor.press('Shift+ArrowRight');

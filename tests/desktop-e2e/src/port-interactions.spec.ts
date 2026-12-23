@@ -41,18 +41,18 @@ interface NativeCursorProbe {
 type ProbeGlobal = typeof globalThis & { portCursorProbe?: NativeCursorProbe };
 
 async function focusDesktopWindow(desktop: ElectronApplication, page: Page) {
-  await desktop.evaluate(({ app, BrowserWindow }) => {
-    const window = BrowserWindow.getAllWindows()[0];
-    app.focus({ steal: true });
-    window.show();
-    window.focus();
-  });
   await page.bringToFront();
   await expect
     .poll(() =>
-      desktop.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].isFocused(),
-      ),
+      desktop.evaluate(({ app, BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window.isFocused()) {
+          app.focus({ steal: true });
+          window.show();
+          window.focus();
+        }
+        return window.isFocused();
+      }),
     )
     .toBe(true);
 }
