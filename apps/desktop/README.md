@@ -8,9 +8,9 @@
 
 从仓库根目录运行：
 
-日常验收按根级 `AGENTS.md` 选择远程专项或定向测试；`pnpm test:remote doctor` 检查连接与运行时。开发机上的 `check:dev`、`check:ci`、`check:release` 和 `package:desktop` 默认委托远程。发布按受影响架构边界验收，未变化上游引用有效证明；缺少证明才补跑。直接提交一次 package，由执行器完成发布计划、当前构建、应用/DMG 与真实安装包 E2E；Agent 等待终态汇总，断连用 wait <任务ID> 接管。Desktop 同一 GUI 会话保持单 worker。直接 Desktop E2E 缺少执行上下文时会在启动 Electron 前拒绝。
+日常验收按根级 `AGENTS.md` 选择本机隔离专项或定向测试；`pnpm test:remote doctor` 检查本机执行器与运行时。开发机上的 `check:dev`、`check:ci`、`check:release` 和 `package:desktop` 统一委托本机隔离执行器，保留 `test:remote` 命令名。发布按受影响架构边界验收，未变化上游引用有效证明；缺少证明才补跑。直接提交一次 package，由执行器完成发布计划、当前构建、应用/DMG 与真实安装包 E2E；Agent 等待终态汇总，断连用 wait <任务ID> 接管。Desktop 同一 GUI 会话保持单 worker。直接 Desktop E2E 缺少执行上下文时会在启动 Electron 前拒绝。
 
-未提交修改随独立快照传输，断连后可用 `status`、`logs`、`fetch` 和任务 ID 恢复操作。统一配置位于 `~/.config/remote-test/config.json`，仓库只派生稳定任务定义，不修改连接配置；主机 `cacheDir` 管理缓存。完整过程 trace 保留三轮，`artifacts` 查看、`fetch <任务ID> --raw` 按需回收；最终安装包与证明随默认结果回传，当前快照核对通过后更新安装包输出。配置与 SSH 密钥接入见[原生开发指南](../../workspace/文档/开发/开发指南.verd-doc.json)的“Tailscale 远程开发验收”；下面的原始验证命令由测试 worker、CI 执行，用户明确要求本机调试时可使用 `VERD_TEST_EXECUTION=local`。
+未提交修改随独立快照在本机执行，断连后可用 `status`、`logs`、`fetch` 和任务 ID 恢复操作。统一配置位于 `~/.config/remote-test/config.json`，仓库只派生稳定任务定义，不修改连接配置；主机 `cacheDir` 管理缓存。完整过程 trace 保留三轮，`artifacts` 查看、`fetch <任务ID> --raw` 按需回收；最终安装包与证明随默认结果回传，当前快照核对通过后更新安装包输出。开发机使用 `local-mac`，无需连接部署服务器。下面的原始验证命令由测试 worker、CI 执行，用户明确要求本机调试时可使用 `VERD_TEST_EXECUTION=local`。
 
 ```bash
 pnpm install
