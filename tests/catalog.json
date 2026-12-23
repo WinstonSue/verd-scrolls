@@ -577,6 +577,7 @@
         "apps/desktop/electron/migrate-storage.spec.ts",
         "apps/desktop/electron/shutdown.spec.ts",
         "apps/desktop/electron/storage-file.spec.ts",
+        "apps/desktop/electron/sharing.spec.ts",
         "apps/desktop/electron/workspace-host-fs.spec.ts",
         "apps/desktop/electron/workspace-resources.spec.ts",
         "apps/desktop/electron/workspace-startup.spec.ts"
@@ -2827,7 +2828,10 @@
       "host": "desktop",
       "runtime": "production",
       "packages": ["@w-sue/verd-board-app", "@w-sue/verd-board-ui", "desktop"],
-      "tests": ["tests/desktop-e2e/src/workspace-switching.spec.ts"],
+      "tests": [
+        "tests/desktop-e2e/src/workspace-switching.spec.ts",
+        "tests/desktop-e2e/src/desktop-sharing.spec.ts"
+      ],
       "inputDirectories": ["workspace"],
       "inputs": ["scripts/test-agent-resources.mjs"]
     },

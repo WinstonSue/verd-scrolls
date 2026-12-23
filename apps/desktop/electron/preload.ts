@@ -278,6 +278,12 @@ if (process.isMainFrame)
       reset: (record: Record<string, unknown>) =>
         ipcRenderer.invoke('storage:reset', record),
     },
+    presence: (h: unknown, req: unknown) =>
+      ipcRenderer.invoke('workspace-host:presence', h, req),
+    remoteDraft: (h: unknown, writes: unknown) =>
+      ipcRenderer.invoke('workspace-host:draft', h, writes),
+    sharing: (cmd: unknown) =>
+      ipcRenderer.invoke('workspace-host:sharing', cmd),
     workspaceHost: {
       readWorkspaceLocation: (h: unknown) =>
         ipcRenderer.invoke('workspace-host:location', h),

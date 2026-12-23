@@ -406,6 +406,11 @@ const isValidDocument = (value: unknown): boolean => {
 const createFsWorkspaceHostInner = (
   options: FsWorkspaceHostOptions,
 ): WorkspaceHost & {
+  commitGuarded(
+    handle: WorkspaceHandle,
+    request: CommitRequest,
+    authorize: () => Promise<void>,
+  ): Promise<CommitReceipt>;
   workspaces: Map<string, FsWorkspace>;
   assertWritable: (handle: WorkspaceHandle) => void;
   suspendWorkspaceWatch: (handle: WorkspaceHandle) => () => void;
@@ -862,7 +867,9 @@ const createFsWorkspaceHostInner = (
   const applyCommit = async (
     workspace: FsWorkspace,
     request: CommitRequest,
+    authorize?: () => Promise<void>,
   ): Promise<CommitReceipt> => {
+    await authorize?.();
     if (
       workspace.closing ||
       workspace.generation !== (await readWorkspaceGeneration(workspace.root))
@@ -1326,6 +1333,15 @@ const createFsWorkspaceHostInner = (
         }),
       );
     }
+    // The write may have spent time queued or staging large assets. Recheck
+    // before publishing a journal that could be replayed after restart.
+    if (authorize)
+      try {
+        await authorize();
+      } catch (error) {
+        await removeDir(stage);
+        throw error;
+      }
     const journal: TransactionJournal = {
       transactionId: request.transactionId,
       authoringPlanIntegrity: request.authoringPlanIntegrity,
@@ -2015,6 +2031,15 @@ const createFsWorkspaceHostInner = (
         version: sha256(content),
         content: new Uint8Array(content),
       };
+    },
+    async commitGuarded(handle, request, authorize) {
+      assertWritable(handle);
+      const workspace = workspaceOf(handle);
+      return workspace.queue(() =>
+        withWorkspaceLock(workspace.root, () =>
+          applyCommit(workspace, request, authorize),
+        ),
+      );
     },
     async commit(handle, request) {
       const workspace = workspaceOf(handle);

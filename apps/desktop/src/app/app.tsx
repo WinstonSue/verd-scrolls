@@ -1,3 +1,4 @@
+import { SharingDialog } from './sharing-dialog';
 import { useMemo, useEffect, useState } from 'react';
 import {
   WorkspaceApp,
@@ -74,6 +75,7 @@ function DesktopFileEditor({ binding }: { binding: ExternalFileBinding }) {
 }
 
 export function App() {
+  const [sharing, setSharing] = useState(false);
   const [binding, setBinding] = useState<
     ExternalFileBinding | null | undefined
   >();
@@ -107,18 +109,24 @@ export function App() {
   if (binding === undefined) return null;
   if (binding) return <DesktopFileEditor binding={binding} />;
   return (
-    <WorkspaceApp
-      host={host}
-      localAgent={window.electronAPI.localAgent}
-      onSetDefaultFileApplications={window.electronAPI.files.setDefaults}
-      subscribeOpenFile={window.electronAPI.files.onOpenWorkspaceFile}
-      productNavigation={productNavigation}
-      allowWorkspaceSwitching
-      importLegacy={async () => {
-        if (!(await legacyAdapter.listKeys()).length) return null;
-        return migrateLegacyCellWorkspace(legacyAdapter);
-      }}
-    />
+    <>
+      {sharing && <SharingDialog close={() => setSharing(false)} />}
+      <WorkspaceApp
+        filePresence={window.electronAPI.presence}
+        saveRemoteDraft={window.electronAPI.remoteDraft}
+        onSharing={() => setSharing(true)}
+        host={host}
+        localAgent={window.electronAPI.localAgent}
+        onSetDefaultFileApplications={window.electronAPI.files.setDefaults}
+        subscribeOpenFile={window.electronAPI.files.onOpenWorkspaceFile}
+        productNavigation={productNavigation}
+        allowWorkspaceSwitching
+        importLegacy={async () => {
+          if (!(await legacyAdapter.listKeys()).length) return null;
+          return migrateLegacyCellWorkspace(legacyAdapter);
+        }}
+      />
+    </>
   );
 }
 

@@ -276,10 +276,26 @@ import {
   type LocalOptimizationScope,
   type LocalOptimizationTarget,
   type WorkspaceFile,
+  serializeWorkspaceFile,
+  type FileWriteOp,
   formatLocalAgentPrompt,
 } from '@w-sue/verd-board-workspace';
 
+type FilePresence = {
+  blocked?: boolean;
+  waiting?: boolean;
+  ticket?: string;
+  target?: string;
+  shared?: boolean;
+  offline?: boolean;
+};
+type PresenceAction =
+  'poll' | 'request' | 'accept' | 'decline' | 'publish' | 'release';
 export interface WorkspaceAppProps {
+  filePresence?(
+    handle: WorkspaceHandle,
+    request: { path?: string; action: PresenceAction; ticket?: string },
+  ): Promise<FilePresence>;
   host: WorkspaceHost;
   localAgent?: LocalAgentClient;
   workspace?: OpenWorkspaceRequest;
@@ -300,6 +316,11 @@ export interface WorkspaceAppProps {
   ): () => void;
   productNavigation?: ProductNavigationHost;
   /** Desktop directory picker and return-to-built-in actions. */
+  saveRemoteDraft?(
+    handle: WorkspaceHandle,
+    writes: FileWriteOp[],
+  ): Promise<void>;
+  onSharing?(): void;
   allowWorkspaceSwitching?: boolean;
   /** Optional migration action for hosts with existing browser workspaces. */
   onMigrateBrowserData?(): void;
@@ -349,7 +370,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
 
 function WorkspaceAppShell({
   host,
-  localAgent,
+  localAgent: suppliedAgent,
   workspace,
   registry,
   parseLegacy,
@@ -359,6 +380,9 @@ function WorkspaceAppShell({
   onSetDefaultFileApplications,
   subscribeOpenFile,
   productNavigation,
+  filePresence,
+  onSharing,
+  saveRemoteDraft,
   allowWorkspaceSwitching = false,
   onMigrateBrowserData,
 }: WorkspaceAppProps) {
@@ -419,11 +443,16 @@ function WorkspaceAppShell({
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   }, [locale]);
   const [session, setSession] = useState<WorkspaceSession | null>(null);
+  const [remoteWorkspace, setRemoteWorkspace] = useState(false);
+  const [presence, setPresence] = useState<FilePresence>({});
+  const localAgent = remoteWorkspace ? undefined : suppliedAgent;
   const workspaceReadonly = session?.getState().readonly === true;
   const editPhase = session?.getState().editLease?.phase;
   const readonly =
     presentationReadonly ||
     workspaceReadonly ||
+    !!presence.blocked ||
+    !!presence.offline ||
     editPhase === 'active' ||
     editPhase === 'recovering';
   const [commentTask, setCommentTask] = useState<CommentTaskRun>();
@@ -1656,11 +1685,43 @@ function WorkspaceAppShell({
         registry: registryRef.current ?? undefined,
       });
       let observed = opened.getState();
+      const isRemote = handle.key.startsWith('remote:');
+      setRemoteWorkspace(isRemote);
+      let draftFiles: WorkspaceFileEntry[] = [];
+      let wasLocked = false;
       activeWorkspace.current = {
         handle,
         session: opened,
         unsubscribe: opened.subscribe(() => {
           const next = opened.getState();
+          if (isRemote && saveRemoteDraft && !handle.readonly) {
+            const dirty = [
+              ...next.files.values(),
+              ...next.documents.values(),
+            ].filter((entry) => entry.dirty || entry.conflicted);
+            if (
+              dirty.length !== draftFiles.length ||
+              dirty.some(
+                (entry, i) =>
+                  entry.file !== draftFiles[i]?.file ||
+                  entry.version !== draftFiles[i]?.version ||
+                  entry.path !== draftFiles[i]?.path,
+              )
+            ) {
+              draftFiles = dirty;
+              void saveRemoteDraft(
+                handle,
+                dirty.map((entry) => ({
+                  path: entry.path,
+                  expectedVersion: entry.version ?? null,
+                  content: serializeWorkspaceFile(entry.file),
+                })),
+              ).catch(() => notify('无法保留本机草稿，请勿关闭窗口', 'error'));
+            }
+            if (wasLocked && !next.contentLocked)
+              queueMicrotask(() => void opened.flush());
+            wasLocked = !!next.contentLocked;
+          }
           const urgent =
             next.contentLocked !== observed.contentLocked ||
             JSON.stringify(next.editLease) !==
@@ -2070,6 +2131,111 @@ function WorkspaceAppShell({
     },
     [session, persistNav, locale],
   );
+
+  const focusPath = activeTabId
+    ? (snapshot?.files.get(activeTabId) ?? snapshot?.documents.get(activeTabId))
+        ?.path
+    : undefined;
+  const presenceSequence = useRef(0);
+  const presenceBusy = useRef(false);
+  useEffect(() => {
+    setPresence({});
+    const current = activeWorkspace.current;
+    if (!filePresence || !session || !current || current.session !== session)
+      return;
+    let running = false,
+      disposed = false,
+      wasBlocked = false;
+    async function refresh() {
+      if (
+        running ||
+        disposed ||
+        presenceBusy.current ||
+        !current ||
+        !filePresence
+      )
+        return;
+      running = true;
+      const sequence = ++presenceSequence.current;
+      try {
+        const response = await filePresence(current.handle, {
+          action: 'poll',
+          path: focusPath,
+        });
+        if (wasBlocked && !response.blocked)
+          await current.session.syncFromHost();
+        if (!disposed && sequence === presenceSequence.current) {
+          wasBlocked = !!response.blocked;
+          setPresence((old) =>
+            JSON.stringify(old) === JSON.stringify(response) ? old : response,
+          );
+        }
+      } catch {
+        if (
+          !disposed &&
+          sequence === presenceSequence.current &&
+          current.handle.key.startsWith('remote:')
+        )
+          setPresence({ offline: true });
+      } finally {
+        running = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [filePresence, session, focusPath]);
+  const coordinate = async (action: PresenceAction) => {
+    const current = activeWorkspace.current;
+    if (!current || !filePresence || presenceBusy.current || !focusPath) return;
+    const sequence = ++presenceSequence.current;
+    presenceBusy.current = true;
+    try {
+      if (action === 'accept' || action === 'publish') {
+        const editing = await workspaceEditing.current()();
+        if (
+          !['completed', 'noop'].includes(editing.status) ||
+          !(await current.session.flush())
+        )
+          throw new Error('请先完成当前文件的保存');
+      }
+      if (
+        activeWorkspace.current !== current ||
+        current.session.getState().session.activeTabId !== activeTabId
+      )
+        return;
+      const result = await filePresence(current.handle, {
+        action,
+        path: focusPath,
+        ticket: presence.ticket,
+      });
+      if (
+        sequence === presenceSequence.current &&
+        activeWorkspace.current === current
+      )
+        setPresence(result);
+      if (action === 'publish')
+        notify('另一台电脑可在此工作区打开当前文件，有效期 10 分钟', 'info');
+    } catch (e) {
+      notify(String(e), 'error');
+    } finally {
+      presenceBusy.current = false;
+    }
+  };
+  const continueFile = async () => {
+    if (!session || !presence.target) return;
+    try {
+      await session.syncFromHost();
+      const id = session.getState().fileIdByPath.get(presence.target);
+      if (!id) throw new Error('接续文件已移动或不可用');
+      await openFile(id);
+    } catch (e) {
+      notify(String(e), 'error');
+    }
+  };
 
   const showFailedFile = async (
     path: string,
@@ -5090,35 +5256,41 @@ function WorkspaceAppShell({
       data-testid="workspace-edit-lock"
     >
       <span>
-        {locale === 'zh'
-          ? snapshot.editLease?.phase === 'preparing'
-            ? '正在保存并交给 Agent…'
-            : snapshot.editLease?.phase === 'recovering'
-              ? '正在同步工作区，暂时不能编辑。'
-              : snapshot.editLease?.phase === 'idle'
-                ? '有窗口连接中断，可确认收回编辑权后重新交给 Agent。'
-                : 'Agent 正在编辑工作区，可继续查看。'
-          : snapshot.editLease?.phase === 'idle'
-            ? 'A window disconnected. Take over editing before starting an Agent.'
-            : 'Agent workspace editing is active. You can continue reading.'}{' '}
+        {remoteWorkspace && snapshot.editLease?.phase === 'idle'
+          ? locale === 'zh'
+            ? '连接中断，已暂停编辑。请在共享面板查看本机草稿。'
+            : 'Disconnected. Check local drafts in Sharing.'
+          : locale === 'zh'
+            ? snapshot.editLease?.phase === 'preparing'
+              ? '正在保存并交给 Agent…'
+              : snapshot.editLease?.phase === 'recovering'
+                ? '正在同步工作区，暂时不能编辑。'
+                : snapshot.editLease?.phase === 'idle'
+                  ? '有窗口连接中断，可确认收回编辑权后重新交给 Agent。'
+                  : 'Agent 正在编辑工作区，可继续查看。'
+            : snapshot.editLease?.phase === 'idle'
+              ? 'A window disconnected. Take over editing before starting an Agent.'
+              : 'Agent workspace editing is active. You can continue reading.'}{' '}
         {snapshot.editLease?.label}
       </span>
-      <WorkspaceButton
-        onClick={() => {
-          if (
-            window.confirm(
-              locale === 'zh'
-                ? '收回编辑权会使 Agent 尚未应用的建议失效。继续？'
-                : 'Taking over invalidates the Agent’s unapplied proposal. Continue?',
+      {!remoteWorkspace && (
+        <WorkspaceButton
+          onClick={() => {
+            if (
+              window.confirm(
+                locale === 'zh'
+                  ? '收回编辑权会使 Agent 尚未应用的建议失效。继续？'
+                  : 'Taking over invalidates the Agent’s unapplied proposal. Continue?',
+              )
             )
-          )
-            void session
-              .takeOverEditing?.()
-              .catch((cause) => notify(String(cause), 'error'));
-        }}
-      >
-        {locale === 'zh' ? '收回编辑权' : 'Take over editing'}
-      </WorkspaceButton>
+              void session
+                .takeOverEditing?.()
+                .catch((cause) => notify(String(cause), 'error'));
+          }}
+        >
+          {locale === 'zh' ? '收回编辑权' : 'Take over editing'}
+        </WorkspaceButton>
+      )}
     </div>
   );
   const content = (
@@ -5442,6 +5614,7 @@ function WorkspaceAppShell({
               <aside className="workspace-sidebar">
                 {productNav}
                 <WorkspaceSwitcher
+                  onSharing={onSharing}
                   name={workspaceName}
                   readonly={workspaceReadonly}
                   history={
@@ -5492,6 +5665,51 @@ function WorkspaceAppShell({
                   }
                   onSettings={() => openSettings('workspace.project')}
                 />
+                {(presence.shared || presence.offline) && (
+                  <div className="desktop-file-presence" aria-live="polite">
+                    {presence.offline ? (
+                      '主机离线 · 暂停编辑'
+                    ) : (
+                      <>
+                        {presence.target && presence.target !== focusPath && (
+                          <button
+                            title={presence.target}
+                            onClick={() => void continueFile()}
+                          >
+                            继续打开 · {presence.target.split('/').pop()}
+                          </button>
+                        )}
+                        {presence.blocked ? (
+                          <button
+                            disabled={presence.waiting}
+                            onClick={() => void coordinate('request')}
+                          >
+                            {presence.waiting
+                              ? '等待对方保存并交接'
+                              : '其他电脑正在编辑 · 请求接管'}
+                          </button>
+                        ) : presence.ticket ? (
+                          <>
+                            <span>另一台电脑请求编辑</span>
+                            <button onClick={() => void coordinate('accept')}>
+                              保存并交接
+                            </button>
+                            <button onClick={() => void coordinate('decline')}>
+                              拒绝
+                            </button>
+                          </>
+                        ) : (
+                          focusPath &&
+                          !workspaceReadonly && (
+                            <button onClick={() => void coordinate('publish')}>
+                              在其他电脑继续
+                            </button>
+                          )
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
                 <WorkspaceManagementSidebar />
                 <WorkspaceManagementResize />
 
@@ -6428,6 +6646,7 @@ function WorkspaceAppShell({
                           onBusyChange={onBusyChange}
                           purgeEntryIds={versionPurgeIds}
                           gitAdmin={
+                            !remoteWorkspace &&
                             !!host.git &&
                             (!host.versions ||
                               host.versionProvider?.id === 'git')

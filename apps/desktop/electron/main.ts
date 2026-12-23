@@ -1,3 +1,4 @@
+import { createSharing, type SharingCommand } from './sharing';
 import { readFileSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -310,6 +311,51 @@ const workspaceHost = createFsWorkspaceHost({
     return agentResources;
   },
 });
+const sharing = createSharing(
+  workspaceHost,
+  path.join(app.getPath('userData'), 'desktop-sharing'),
+  {
+    approve: async (name, workspace, editable) =>
+      (
+        await dialog.showMessageBox({
+          type: 'question',
+          buttons: ['拒绝', '允许'],
+          defaultId: 0,
+          cancelId: 0,
+          message: '允许这台电脑访问工作区？',
+          detail: [
+            name,
+            workspace,
+            editable ? '可以查看和编辑' : '仅查看',
+          ].join(' · '),
+        })
+      ).response === 1,
+    encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
+    decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64')),
+    exportDraft: async (req) => {
+      const result = await dialog.showOpenDialog({
+        properties: ['openDirectory', 'createDirectory'],
+        title: '导出草稿到新文件夹',
+      });
+      if (result.canceled) return;
+      const folder = await fs.mkdtemp(
+        path.join(result.filePaths[0], 'VerdBoard-'),
+      );
+      for (const op of [...(req.writes ?? []), ...(req.resourceWrites ?? [])]) {
+        const dest = path.join(folder, normalizeWorkspacePath(op.path));
+        await fs.mkdir(path.dirname(dest), { recursive: true });
+        await fs.writeFile(dest, op.content, { flag: 'wx' });
+      }
+      await fs.writeFile(
+        path.join(folder, 'transaction.json'),
+        JSON.stringify(req),
+        { flag: 'wx' },
+      );
+      await shell.openPath(folder);
+    },
+  },
+);
+app.on('will-quit', () => sharing.stop());
 const patternWorkspaceRoot = () =>
   path.join(app.getPath('userData'), 'workspaces', 'agent-patterns');
 
@@ -447,7 +493,24 @@ const handleTrusted: typeof ipcMain.handle = (channel, listener) =>
     }
     let result;
     try {
-      result = await listener(event, ...args);
+      const key = args[0]?.key;
+      const remote =
+        channel.startsWith('workspace-host:') &&
+        typeof key === 'string' &&
+        key.startsWith('remote:');
+      result = remote
+        ? await sharing.remote(
+            channel.slice('workspace-host:'.length),
+            key,
+            args[1],
+          )
+        : await listener(event, ...args);
+      if (
+        remote &&
+        channel === 'workspace-host:close' &&
+        record.activeHandle === key
+      )
+        record.activeHandle = undefined;
     } catch (error) {
       if (channel === 'workspace-host:open') record.completeWorkspaceOpen?.();
       throw error;
@@ -1676,7 +1739,22 @@ function registerWorkspaceHostIpc() {
     (_, value: Record<string, unknown>, expectedVersion: number) =>
       workspaceHost.writeGlobalConfig(value, expectedVersion),
   );
+  handleTrusted(
+    'workspace-host:presence',
+    (event, h, req) =>
+      sharing.rooms
+        .get(h.key)
+        ?.owners.presence('local:' + event.sender.id, req, true) ?? {},
+  );
+  handleTrusted('workspace-host:draft', () => {
+    throw new Error('Remote workspace required');
+  });
+  handleTrusted('workspace-host:sharing', (event, cmd: SharingCommand) =>
+    sharing.management(windows.get(event.sender.id)?.activeHandle, cmd),
+  );
   handleTrusted('workspace-host:open', async (_, request) => {
+    if (request?.historyId?.startsWith('remote:'))
+      return sharing.open(request.historyId);
     await builtinUpdater.recover();
     return workspaceManager.open(request);
   });
@@ -1692,9 +1770,14 @@ function registerWorkspaceHostIpc() {
     workspaceManager.create(request),
   );
   handleTrusted('workspace-host:update-history', (_, request) =>
-    workspaceManager.updateHistory(request),
+    request.id.startsWith('remote:')
+      ? sharing.update(request)
+      : workspaceManager.updateHistory(request),
   );
-  handleTrusted('workspace-host:history', () => workspaceManager.listHistory());
+  handleTrusted('workspace-host:history', async () => [
+    ...(await workspaceManager.listHistory()),
+    ...(await sharing.history()),
+  ]);
   handleTrusted('workspace-host:snapshot', (_, handle) =>
     workspaceHost.readSnapshot(handle),
   );
@@ -1741,6 +1824,13 @@ function registerWorkspaceHostIpc() {
       workspaceEditScope(event.sender.id, handle.key),
       request,
     );
+    const room = sharing.rooms.get(handle.key);
+    if (room && !room.owners.acquire('local:' + event.sender.id, request))
+      return {
+        transactionId: request.transactionId,
+        outcome: 'rejected',
+        reason: 'edit-locked',
+      };
     return workspaceHost.commit(handle, request);
   });
   handleTrusted('workspace-host:versions', async (_, handle, request) => {
@@ -1779,6 +1869,10 @@ function registerWorkspaceHostIpc() {
     if (agentHandoffs.get(event.sender.id)?.key === handle.key)
       agentHandoffs.delete(event.sender.id);
     await codex.release(codexScope(event.sender.id, handle.key));
+    if (sharing.shared(handle.key)) {
+      sharing.rooms.get(handle.key)?.owners.release('local:' + event.sender.id);
+      return;
+    }
     return workspaceHost.closeWorkspace(handle);
   });
   ipcMain.on(
@@ -1789,10 +1883,17 @@ function registerWorkspaceHostIpc() {
       const record = windows.get(event.sender.id)!;
       if (record.external || !record.handles.has(handle.key)) return;
       const sender = event.sender;
-      const unsub = workspaceHost.subscribe(handle as never, (hint) => {
+      const connection = sharing.connections.get(handle.key);
+      const listener = (
+        hint: import('@w-sue/verd-board-app/headless').ChangeHint,
+      ) => {
         if (!sender.isDestroyed())
           sender.send(`workspace-host:change:${subId}`, hint);
-      });
+      };
+      if (connection) connection.listeners.add(listener);
+      const unsub = connection
+        ? () => connection.listeners.delete(listener)
+        : workspaceHost.subscribe(handle as never, listener);
       let subs = workspaceSubscriptions.get(sender.id);
       if (!subs) {
         subs = new Map();
@@ -2133,6 +2234,11 @@ function createWindow(external?: ExternalHost) {
     workspaceSubscriptions.delete(windowId);
     windows.delete(windowId);
     for (const key of record.handles) {
+      if (sharing.connections.delete(key)) continue;
+      if (sharing.shared(key)) {
+        sharing.rooms.get(key)?.owners.release('local:' + windowId);
+        continue;
+      }
       if (
         ![...windows.values()].some((remaining) => remaining.handles.has(key))
       )

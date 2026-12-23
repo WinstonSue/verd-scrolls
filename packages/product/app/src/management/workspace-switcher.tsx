@@ -34,6 +34,7 @@ interface WorkspaceSwitcherProps {
   ): Promise<void>;
   onCreate?(): void;
   onOpenFolder?(): void;
+  onSharing?(): void;
   onSettings(): void;
 }
 
@@ -284,6 +285,12 @@ export function WorkspaceSwitcher(p: WorkspaceSwitcherProps) {
               label: t('导入工作区', 'Import workspace'),
               run: p.onOpenFolder,
               testId: 'workspace-open-folder',
+            },
+            {
+              icon: FolderOpen,
+              label: t('共享与连接电脑', 'Share or connect to a computer'),
+              run: p.onSharing,
+              testId: 'workspace-sharing',
             },
             {
               icon: Settings,

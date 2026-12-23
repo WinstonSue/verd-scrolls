@@ -1,6 +1,17 @@
 declare global {
   interface Window {
     electronAPI: {
+      presence(
+        h: import('@w-sue/verd-board-app').WorkspaceHandle,
+        req: import('../electron/sharing-protocol').PresenceRequest,
+      ): Promise<import('../electron/sharing-protocol').Presence>;
+      remoteDraft(
+        handle: import('@w-sue/verd-board-app').WorkspaceHandle,
+        writes: import('@w-sue/verd-board-app').FileWriteOp[],
+      ): Promise<void>;
+      sharing(
+        cmd: import('../electron/sharing').SharingCommand,
+      ): Promise<import('../electron/sharing').SharingStatus>;
       localAgent: import('@w-sue/verd-board-app').LocalAgentClient;
       files: import('./external-file-types').DesktopFilesApi;
       onShutdown: (
