@@ -114,7 +114,7 @@ async function observeNativeCursor(desktop: ElectronApplication, page: Page) {
 
 async function runDesktopPorts(
   fixture: ReturnType<typeof portFixture>,
-  exercise: typeof exercisePortInteractions,
+  exercise: typeof exerciseWorkflowEndpoints,
   edgeCount: number,
   verify: (cells: Record<string, any>, page: Page) => void | Promise<void>,
 ) {
@@ -211,7 +211,9 @@ async function runDesktopPorts(
     const saved = async () =>
       JSON.parse(await readFile(filename, 'utf8')).cells;
     try {
-      await exercise(page, saved, nativeCursor);
+      await exercise(page, saved, nativeCursor, () =>
+        focusDesktopWindow(desktop!, page),
+      );
     } catch (error) {
       if (!page.isClosed())
         await page

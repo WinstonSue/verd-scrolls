@@ -204,6 +204,7 @@ export async function exerciseWorkflowEndpoints(
   page: Page,
   saved: () => Promise<Record<string, any>>,
   nativeCursor?: PortCursorCheck,
+  focusWindow?: () => Promise<void>,
 ) {
   const canvas = portCanvas(page);
   const edgeId = 'rg-release-e-merge-block';
@@ -285,9 +286,14 @@ export async function exerciseWorkflowEndpoints(
   expect(await saved()).toEqual(original);
   // Reproduce top -> right on a real Workflow edge: the pointer must pass
   // through a border/interior preview, and only pointerup chooses the closest port.
+  await focusWindow?.();
   const top = await world({ x: 990, y: 1100 });
   const right = await world({ x: 1310, y: 1185 });
   await page.mouse.move(right.x, right.y);
+  await expect(source.locator('..')).toHaveAttribute(
+    'data-control-hovered',
+    'true',
+  );
   await page.mouse.down();
   await page.mouse.move(top.x, top.y, { steps: 12 });
   await page.mouse.up();
@@ -342,6 +348,7 @@ export async function exerciseWorkflowEndpoints(
     .toBe('top');
   await selectHistoryAction(page, '撤销');
   await expect.poll(saved).toEqual(original);
+  await focusWindow?.();
   const start = await world({ x: 1310, y: 1185 });
   const drop = await world({ x: 670, y: 1185 });
   await expectMoveCursor(page, { x: start.x + 16, y: start.y }, nativeCursor);
