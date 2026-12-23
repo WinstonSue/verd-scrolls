@@ -200,7 +200,7 @@ test('ordinary originals are visible, preview without copies and keep their byte
         ],
         session: {
           ...(snapshot.session ?? { tabs: [], activeTabId: null }),
-          expandedDirs: ['资源'],
+          expandedDirs: [],
         },
       });
       if (receipt.outcome !== 'applied') throw new Error('Seed failed');
@@ -208,7 +208,10 @@ test('ordinary originals are visible, preview without copies and keep their byte
     { modulePath, assets },
   );
   await page.reload();
-  await directoryRow(page, '资源').locator('.file-tree-dir-toggle').click();
+  const resources = directoryRow(page, '资源').locator('.file-tree-dir-toggle');
+  await expect(resources).toHaveAttribute('aria-expanded', 'false');
+  await resources.click();
+  await expect(resources).toHaveAttribute('aria-expanded', 'true');
   await expect(
     page.locator('.file-tree-row[data-entry-kind="resource"]'),
   ).toHaveCount(3);
