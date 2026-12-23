@@ -96,6 +96,10 @@
     margin: 0;
     min-width: 0;
   }
+  .vm-settings-row > code {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .settings-storage-location {
     display: flex;
     flex: 1;
