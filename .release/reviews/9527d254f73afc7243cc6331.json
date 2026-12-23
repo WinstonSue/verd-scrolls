@@ -133,7 +133,7 @@
   ],
   "previous": "33bc17a0a9fc0ef3e73357cf.json",
   "previousDigest": "5333c352516a330df2145f05e42a77496e446a8b378cb68ec220ac2857118923",
-  "sourceDigest": "8d44026c3c9dc3d629389844a2109a84d0a312bfe140e9fba60115105da57b0c",
+  "sourceDigest": "0ed644a6160ebe0d42e43b6ad660e01b2d27eb0087646f7214b39d10580031b5",
   "versions": {
     "@w-sue/board-architecture": "0.2.2",
     "@w-sue/board-common": "0.2.1",
@@ -173,7 +173,7 @@
     "project-doc:development/README": "65fbdadf225359ad94d6c8b3318aa65731610eee65477976ce10547d711fd796",
     "project-doc:DOCUMENTATION_GUIDE": "d9fa1b9dd57b16941dc191d3bf88de1fe3ccff80bb5b5df672e9947b314e97fb",
     "project-doc:guides/ai-canvas-data-spec": "83ed2832e3aa021ee7d2d12ea82ad2c917a18fc37ab24650a8438eaa8599e3b6",
-    "project-doc:guides/SETUP": "6cb823f4140c392f54398030aea02cef0a83283efc264ae0beda74892fd729f1",
+    "project-doc:guides/SETUP": "11941b0d845d702b5d233926960a69c779365dd044d6507937259afc681d3615",
     "project-doc:guides/体验回归验收": "4eb8e5c5eb9b3d90e4386436af9e7fa97640e7c4c6cd97e9c79ea2a6b5b6f4f2",
     "project-doc:guides/配置与源码索引": "a167a6f32faf2ccc1db4f2ff7f8716ad4073be044e6e08db0c539022700c703a",
     "project-doc:packages/board/arrangement": "c2cf271f6e5d2123ff24ffac63f233fe0bf46b845a315298c07b2c6e36e9d1f5",
@@ -194,22 +194,18 @@
   "reviews": {
     "agent": {
       "status": "updated",
-      "reason": "核对了 verd mcp 的工作区入口、评论处理权限和 Agent 编写指引。DeepSeek Harness 接入沿用工作区的模型与凭据设置。",
-      "files": [
-        "packages/agent/runtime/src/mcp.ts",
-        "packages/agent/runtime/src/node/providers/deepseek-harness.ts",
-        "packages/agent/patterns/agent/skills/verd-authoring/SKILL.md"
-      ]
+      "reason": "文件宿主为远程提交增加授权复核，在进入写入队列后的执行阶段和发布事务日志前检查工作区与授权。Agent 原有的本地提交和编写规则保持不变。",
+      "files": ["packages/agent/runtime/src/node/workspace-host-fs.ts"]
     },
     "recommendations": {
       "status": "reviewed",
-      "reason": "已核对推荐库的工作区编写说明。此次变更涉及编辑入口、评论交互和服务选择，现有文档结构及编写示例仍适用。",
+      "reason": "共享入口和设备授权由 Desktop 提供，文档结构、画布格式和推荐库中的本地编写流程保持不变。",
       "files": ["packages/agent/patterns/workspace/AGENTS.md"]
     },
     "introduction": {
       "status": "updated",
-      "reason": "产品概览补充了 Markdown 原文件编辑、评论提交、节点工具与分组层级，以及 T3 Code 和 DeepSeek Harness 的设置要求。",
-      "files": ["workspace/文档/产品/产品概览.verd-doc.json"]
+      "reason": "桌面使用指南补充电脑配对、文件接续、编辑权交接、离线草稿恢复和撤销授权。",
+      "files": ["workspace/文档/指南/桌面安装与使用.verd-doc.json"]
     }
   }
 }
