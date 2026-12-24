@@ -1,5 +1,13 @@
 # service
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @w-sue/verd-board-app@0.2.4
+  - @w-sue/verd-board-agent@0.2.4
+
 ## 0.2.3
 
 ### Patch Changes
