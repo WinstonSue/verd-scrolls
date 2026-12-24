@@ -94,8 +94,16 @@ test('read-only system introduction follows native links and upgrades without ch
       desktop = undefined;
     };
     let page = await launch();
-    await expect(page.getByTestId('product-home')).toBeVisible();
-    await page.getByTestId('workspace-open-builtin').click();
+    await expect(page.getByTestId('workspace-menu-trigger')).toHaveText(
+      /^(我的工作区|My workspace)$/,
+    );
+    await expect(page.getByTestId('workspace-readonly')).toHaveCount(0);
+    await expect(page.getByRole('tab', { selected: true })).toHaveCount(1);
+    const firstMenu = await openWorkspaceMenu(page);
+    await expect(
+      firstMenu.getByTestId('workspace-open-patterns'),
+    ).toBeVisible();
+    await firstMenu.getByTestId('workspace-open-builtin').click();
     await expect(page.getByTestId('workspace-readonly')).toBeVisible();
     await setAppLanguage(page, 'zh');
     const active = () => page.locator('.workspace-pane.is-active');
@@ -125,7 +133,7 @@ test('read-only system introduction follows native links and upgrades without ch
       Object.keys(original).length,
     );
     const switcher = await openWorkspaceMenu(page);
-    await expect(switcher.getByTestId('workspace-open-builtin')).toHaveCount(0);
+    await expect(switcher.getByTestId('workspace-open-builtin')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.screenshot({
       path: info.outputPath(`builtin-${browserName}-overview.png`),

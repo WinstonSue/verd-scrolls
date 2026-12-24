@@ -1421,22 +1421,8 @@ function registerExternalFileIpc() {
       key,
     );
   });
-  handleTrusted('application:startup', async () => {
-    if (process.env['VERDBOARD_WORKSPACE_PATH']) return true;
-    const existing = [defaultWorkspaceRoot(), storagePath];
-    if (legacyUserDataRoot)
-      existing.push(path.join(legacyUserDataRoot, 'workspaces/default'));
-    return (
-      await Promise.all(
-        existing.map((location) =>
-          fs.access(location).then(
-            () => true,
-            () => false,
-          ),
-        ),
-      )
-    ).some(Boolean);
-  });
+  // Desktop always has a workspace, including a clean installation.
+  handleTrusted('application:startup', () => true);
   handleTrusted('application:workspace-idle', (event) => {
     windows.get(event.sender.id)?.completeWorkspaceOpen?.();
   });
@@ -1571,6 +1557,22 @@ function registerExternalFileIpc() {
     subscription.unsubscribe();
     record.fileSubscriptions.delete(subId);
   });
+}
+
+// Preserve legacy migration and the existing read-only system introduction.
+async function hasPreviousWorkspace() {
+  const locations = [defaultWorkspaceRoot(), storagePath];
+  if (legacyUserDataRoot)
+    locations.push(path.join(legacyUserDataRoot, 'workspaces/default'));
+  for (const location of locations) {
+    try {
+      await fs.access(location);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  return false;
 }
 
 function registerWorkspaceHostIpc() {
@@ -1756,6 +1758,19 @@ function registerWorkspaceHostIpc() {
     if (request?.historyId?.startsWith('remote:'))
       return sharing.open(request.historyId);
     await builtinUpdater.recover();
+    if (!request && !process.env['VERDBOARD_WORKSPACE_PATH']) {
+      const { value } = await workspaceHost.readGlobalConfig();
+      if (!value['desktopWorkspace'] && !(await hasPreviousWorkspace())) {
+        const name = app.getLocale().startsWith('zh')
+          ? '我的工作区'
+          : 'My workspace';
+        return workspaceManager.open({
+          path: path.join(app.getPath('userData'), 'workspaces', 'personal'),
+          name,
+          create: true,
+        });
+      }
+    }
     return workspaceManager.open(request);
   });
   handleTrusted('workspace-host:activate', async (_, handle) => {

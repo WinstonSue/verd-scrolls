@@ -29,8 +29,8 @@ test('fresh home finishes navigation and exposes filesystem workspace entries', 
   await expect(switcher.getByTestId('workspace-open-folder')).toHaveText(
     '导入工作区',
   );
-  await expect(switcher.getByTestId('workspace-open-builtin')).toHaveCount(0);
-  await expect(switcher.getByTestId('workspace-open-patterns')).toHaveCount(0);
+  await expect(switcher.getByTestId('workspace-open-builtin')).toBeVisible();
+  await expect(switcher.getByTestId('workspace-open-patterns')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(
     home.getByRole('button', { name: '导入工作区', exact: true }),

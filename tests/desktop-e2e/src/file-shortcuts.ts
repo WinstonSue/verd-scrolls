@@ -80,7 +80,7 @@ export async function checkFileShortcuts() {
       document.locator('[contenteditable="true"]').first().click(),
     );
     await check(board, () =>
-      board.locator('svg[aria-label="Frame canvas"]').click(),
+      board.locator('svg[aria-label="Frame canvas"]:visible').click(),
     );
     await calls.dispose();
   } finally {

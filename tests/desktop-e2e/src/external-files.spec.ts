@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { electron, writeDesktopLauncher } from './desktop-launcher';
+import { openProductHome } from '../../web-e2e/src/app-actions';
 import { activeTabTitle } from '../../web-e2e/src/tab-actions';
 import { checkFileShortcuts } from './file-shortcuts';
 
@@ -150,7 +151,7 @@ test('keeps the tray after closing all windows and restores the product page', a
       },
     }));
     const page = await application.firstWindow();
-    await expect(page.getByTestId('product-home')).toBeVisible();
+    await expect(await openProductHome(page)).toBeVisible();
     await quickCreate(page).click();
     await expect(page.getByTestId('quick-create-page')).toBeVisible();
     await closeNativeWindow(application, page);
@@ -1616,6 +1617,7 @@ test('a workspace takeover preserves an independent editor when saving fails', a
     const reopening = desktop.waitForEvent('window');
     await clickFileMenu(desktop, 'show-primary-window');
     const main = await reopening;
+    await openProductHome(main);
     await stubFilePicker(desktop, [owner]);
     await main
       .getByTestId('product-home')

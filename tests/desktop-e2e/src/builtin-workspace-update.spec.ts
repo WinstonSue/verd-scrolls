@@ -32,9 +32,8 @@ for (const kind of ['project', 'agent-patterns'] as const) {
     const desktop = await electron.launch({ args: [launcher], env });
     try {
       const page = await desktop.firstWindow();
-      const home = page.getByTestId('product-home');
-      await expect(home).toBeVisible();
-      await home
+      const menu = await openWorkspaceMenu(page);
+      await menu
         .getByTestId(
           kind === 'project'
             ? 'workspace-open-builtin'

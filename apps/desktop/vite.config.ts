@@ -1,6 +1,7 @@
 import { pdfAssets } from '../../scripts/pdf-assets';
 /// <reference types='vitest' />
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import electron from 'vite-plugin-electron';
 import renderer from 'vite-plugin-electron-renderer';
@@ -42,6 +43,11 @@ export default defineConfig(({ command, mode }) => {
         ...process.env,
         VERDBOARD_INTERACTIVE_DEV: '1',
       };
+      // A checkout-local preview can use a fresh profile without resetting Dev.
+      const profile = loadEnv(mode, __dirname, 'VERDBOARD_USER_DATA_PATH')[
+        'VERDBOARD_USER_DATA_PATH'
+      ];
+      if (profile) env['VERDBOARD_USER_DATA_PATH'] = profile;
       delete env['ELECTRON_RUN_AS_NODE'];
       devProcess[devLaunch] = true;
       const child = spawn(executable, [mainEntry], {

@@ -5615,6 +5615,20 @@ function WorkspaceAppShell({
                 {productNav}
                 <WorkspaceSwitcher
                   onSharing={onSharing}
+                  onOpenBuiltin={
+                    allowWorkspaceSwitching &&
+                    !presentationReadonly &&
+                    workspaceHostSupports(host, 'openBuiltinWorkspace')
+                      ? () => void productOpenWorkspace({ default: true })
+                      : undefined
+                  }
+                  onOpenPatterns={
+                    allowWorkspaceSwitching &&
+                    !presentationReadonly &&
+                    workspaceHostSupports(host, 'openPatternWorkspace')
+                      ? () => void productOpenWorkspace({ patterns: true })
+                      : undefined
+                  }
                   name={workspaceName}
                   readonly={workspaceReadonly}
                   history={

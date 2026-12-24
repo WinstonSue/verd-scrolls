@@ -97,3 +97,4 @@ Thumbs.db
 
 # Generated macOS file association helper.
 /apps/desktop/build/default-file-handler*
+/apps/desktop/.env.development.local

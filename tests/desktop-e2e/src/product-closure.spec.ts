@@ -45,10 +45,8 @@ test('Desktop native attachment packages cross workspaces and preserve saved nam
     let page = await launch('source');
     const switcher = await openWorkspaceMenu(page);
     await expect(switcher.getByTestId('workspace-open-folder')).toBeVisible();
-    await expect(switcher.getByTestId('workspace-open-builtin')).toHaveCount(0);
-    await expect(switcher.getByTestId('workspace-open-patterns')).toHaveCount(
-      0,
-    );
+    await expect(switcher.getByTestId('workspace-open-builtin')).toBeVisible();
+    await expect(switcher.getByTestId('workspace-open-patterns')).toBeVisible();
     const home = await openProductHome(page);
     await expect(home.getByTestId('workspace-open-builtin')).toBeVisible();
     await expect(home.getByTestId('workspace-open-patterns')).toBeVisible();

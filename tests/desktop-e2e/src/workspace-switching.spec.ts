@@ -178,7 +178,7 @@ test('Desktop remembers a selected folder, recovers a missing folder and returns
       .getByTestId('workspace-open-builtin')
       .click();
     menu = await openWorkspaceMenu(page);
-    await expect(menu.getByTestId('workspace-open-builtin')).toHaveCount(0);
+    await expect(menu.getByTestId('workspace-open-builtin')).toBeVisible();
     await page.getByTestId('workspace-open-folder').focus();
     await expect(page.getByTestId('workspace-open-folder')).toBeFocused();
     await page.keyboard.press('Escape');
@@ -272,7 +272,7 @@ test('Desktop remembers a selected folder, recovers a missing folder and returns
       ),
     ).toHaveCount(diagramPaths.length);
     menu = await openWorkspaceMenu(page);
-    await expect(menu.getByTestId('workspace-open-builtin')).toHaveCount(0);
+    await expect(menu.getByTestId('workspace-open-builtin')).toBeVisible();
     await page.getByTestId('workspace-open-folder').focus();
     await expect(page.getByTestId('workspace-open-folder')).toBeFocused();
     await page.keyboard.press('Escape');

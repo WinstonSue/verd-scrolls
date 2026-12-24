@@ -1,6 +1,15 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { IconButton } from '@w-sue/verd-board-ui';
-import { FolderOpen, Pin, PinOff, Plus, Settings, X } from 'lucide-react';
+import {
+  BookOpen,
+  Library,
+  FolderOpen,
+  Pin,
+  PinOff,
+  Plus,
+  Settings,
+  X,
+} from 'lucide-react';
 import type { ActionResult } from '@w-sue/board-common';
 import type { WorkspaceHistoryEntry } from '@w-sue/verd-board-workspace';
 
@@ -35,6 +44,8 @@ interface WorkspaceSwitcherProps {
   onCreate?(): void;
   onOpenFolder?(): void;
   onSharing?(): void;
+  onOpenBuiltin?(): void;
+  onOpenPatterns?(): void;
   onSettings(): void;
 }
 
@@ -291,6 +302,18 @@ export function WorkspaceSwitcher(p: WorkspaceSwitcherProps) {
               label: t('共享与连接电脑', 'Share or connect to a computer'),
               run: p.onSharing,
               testId: 'workspace-sharing',
+            },
+            {
+              icon: BookOpen,
+              label: t('系统介绍', 'System introduction'),
+              run: p.onOpenBuiltin,
+              testId: 'workspace-open-builtin',
+            },
+            {
+              icon: Library,
+              label: t('文档编写推荐库', 'Document authoring recommendations'),
+              run: p.onOpenPatterns,
+              testId: 'workspace-open-patterns',
             },
             {
               icon: Settings,

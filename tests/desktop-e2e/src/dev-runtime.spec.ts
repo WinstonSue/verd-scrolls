@@ -8,6 +8,7 @@ import {
   electron,
   writeDesktopLauncher,
 } from './desktop-launcher';
+import { openWorkspaceMenu } from '../../web-e2e/src/app-actions';
 import { checkFileShortcuts } from './file-shortcuts';
 
 const root = path.resolve(__dirname, '../../..');
@@ -52,15 +53,14 @@ test('real dev isolates its persistent workspace and hot-updates modules and sty
   const launch = async () => {
     desktop = await electron.launch({ args: [launcher], env });
     const page = await desktop.firstWindow();
-    await expect(
-      page.locator('.workspace-shell').or(page.getByTestId('product-home')),
-    ).toBeVisible();
-    if (await page.getByTestId('product-home').isVisible())
-      await page
-        .getByTestId('product-home')
-        .getByRole('button', { name: /^(系统介绍|System introduction)$/ })
-        .click();
     await expect(page.locator('.workspace-shell')).toBeVisible();
+    if (!(await page.getByTestId('workspace-readonly').isVisible()))
+      await (
+        await openWorkspaceMenu(page)
+      )
+        .getByTestId('workspace-open-builtin')
+        .click();
+    await expect(page.getByTestId('workspace-readonly')).toBeVisible();
     await expect
       .poll(() =>
         desktop!.evaluate(({ BrowserWindow }) =>
