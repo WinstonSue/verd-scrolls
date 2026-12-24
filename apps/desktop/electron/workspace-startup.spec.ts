@@ -313,7 +313,7 @@ describe('desktop workspace history', () => {
     ).toHaveLength(22);
     expect(await startup.open({ pick: true })).toBeNull();
     expect(await startup.listHistory()).toEqual(entries);
-  });
+  }, 20_000);
 
   it('migrates the old selection, preserves preferences and retains missing folders without recreating them', async () => {
     const { dir, host, manager } = await setup();

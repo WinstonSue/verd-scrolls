@@ -123,7 +123,16 @@ test('hands off and reviews quick documents and canvases using their on-disk ver
       'svg[data-surface="root"][aria-label="Frame canvas"]',
     );
     const shape = canvas.locator('[data-cell-id="shape-request"]').first();
-    await shape.click({ button: 'right' });
+    const openShapeMenu = async () => {
+      await expect(shape).toBeVisible();
+      const bounds = (await shape.boundingBox())!;
+      // On narrow canvases the top and bottom ports overlap the shape center.
+      await shape.click({
+        button: 'right',
+        position: { x: bounds.width * 0.3, y: bounds.height / 2 },
+      });
+    };
+    await openShapeMenu();
     await page
       .getByRole('menuitem', { name: '发起 Agent', exact: true })
       .click();
@@ -135,7 +144,7 @@ test('hands off and reviews quick documents and canvases using their on-disk ver
     expect(canvasPrompt).toContain('shape-request');
 
     await canvas.click({ position: { x: 20, y: 20 } });
-    await shape.click({ button: 'right' });
+    await openShapeMenu();
     await page.getByRole('menuitem', { name: 'AI 优化', exact: true }).click();
     await expect(
       dialog.getByText('Codex read shape-request', { exact: true }),

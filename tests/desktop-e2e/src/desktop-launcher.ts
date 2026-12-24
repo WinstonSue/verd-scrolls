@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../../..');
 type DesktopLaunchOptions = Omit<
   NonNullable<Parameters<typeof _electron.launch>[0]>,
   'env'
-> & { env?: NodeJS.ProcessEnv };
+> & { env?: NodeJS.ProcessEnv; observeStartup?: boolean };
 
 /** Every launch, including restarts, must use the test's own data directory. */
 export async function writeDesktopLauncher(
@@ -80,8 +80,9 @@ export const electron = {
       const executablePath =
         options.executablePath ??
         process.env['VERDBOARD_E2E_ELECTRON_EXECUTABLE'];
+      const { observeStartup, ...launchOptions } = options;
       const desktop = await _electron.launch({
-        ...options,
+        ...launchOptions,
         ...(executablePath ? { executablePath } : {}),
         env,
       });
@@ -154,6 +155,23 @@ export const electron = {
         })();
         return closing;
       };
+      // A fresh VM profile installs the bundled tools before mounting the workspace.
+      // Wait for the initial render separately from the first user interaction.
+      if (!observeStartup && options.args?.length === 1) {
+        try {
+          const page = await desktop.firstWindow();
+          await page.waitForFunction(
+            () =>
+              document.querySelector('#root')?.childElementCount &&
+              !document.querySelector('.workspace-loading'),
+            undefined,
+            { timeout: 60_000 },
+          );
+        } catch (error) {
+          await desktop.close();
+          throw error;
+        }
+      }
       return desktop;
     } finally {
       launching = false;

@@ -665,6 +665,11 @@ test('architecture layer sorting and module ownership changes survive undo, casc
     .getByRole('button', { name: '删除', exact: true })
     .click();
   await expect(module).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await savedKind(page, 'architecture-layer')).map((cell) => cell.id),
+    )
+    .toEqual([firstId]);
   await selectHistoryAction(page, '撤销');
   await expect(module).toHaveCount(1);
   await expect

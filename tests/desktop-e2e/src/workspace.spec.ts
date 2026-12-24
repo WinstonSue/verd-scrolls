@@ -368,6 +368,9 @@ test('Desktop preserves device interaction preferences across a restart without 
   ).toHaveAttribute('aria-valuenow', '3');
 });
 
+// A fresh profile and multiple real Electron restarts share one test budget.
+test.describe.configure({ timeout: 120_000 });
+
 test.beforeEach(async () => {
   directory = await mkdtemp(path.join(tmpdir(), 'verd-desktop-e2e-'));
   userData = path.join(directory, 'user-data');
@@ -426,7 +429,7 @@ test('Desktop saves pending drawing and a focused mind note before close, then r
   await cells(page, 'frame-reference')
     .locator(':scope > [data-frame-header] > rect')
     .first()
-    .click({ position: { x: 12, y: 12 } });
+    .click({ position: { x: 5, y: 5 } });
   await page.getByTestId('frame-open').click();
   await expect(
     cells(page, 'mind-child').locator('[data-mind-note]'),
@@ -725,9 +728,10 @@ test('Desktop previews real shapes and curves, cancels drafts and persists only 
 
   await selectDrawingTool(page, '形状');
   await page.getByTestId('shape-rectangle').click();
-  await page.mouse.move(box.x + 600, box.y + 170);
+  box = (await canvas(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.35, box.y + 170);
   await page.mouse.down();
-  await page.mouse.move(box.x + 800, box.y + 300, { steps: 8 });
+  await page.mouse.move(box.x + box.width * 0.75, box.y + 300, { steps: 8 });
   await expect(draft).toBeVisible();
   await page.keyboard.press('Escape');
   await page.mouse.up();

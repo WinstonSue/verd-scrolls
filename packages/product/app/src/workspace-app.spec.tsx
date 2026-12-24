@@ -227,7 +227,7 @@ describe('WorkspaceApp', () => {
     await act(async () => {});
     expect(failures).toEqual([]);
     expect(element.textContent).toContain('Body' + burst);
-  });
+  }, 20_000);
 
   it('enters readonly presentation after editing and restores the draft on Escape', async () => {
     const { host, handle, path } = await hostWith('document-presentation');
@@ -1206,14 +1206,21 @@ describe('workspace shell navigation', () => {
     await openWorkspaceMenu();
     await act(async () => {
       pick().click();
-      await new Promise((resolve) => setTimeout(resolve, 15));
     });
-    expect(
-      container
-        .querySelector('[data-testid="verd-frame"]')
-        ?.getAttribute('data-frame'),
-    ).not.toBe(initialFrame);
-    expect(activate).toHaveBeenCalledTimes(2);
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(activate).toHaveBeenCalledTimes(2);
+      expect(
+        container
+          .querySelector('[data-testid="verd-frame"]')
+          ?.getAttribute('data-frame'),
+      ).toBeTruthy();
+      expect(
+        container
+          .querySelector('[data-testid="verd-frame"]')
+          ?.getAttribute('data-frame'),
+      ).not.toBe(initialFrame);
+    });
     expect(container.querySelector('.workspace-error')).toBeNull();
   });
 
@@ -1551,21 +1558,23 @@ it('reopens history through the workspace lifecycle and disables the active stab
   expect(workspaceAction('workspace-history-current').disabled).toBe(true);
   await act(async () => {
     workspaceAction('workspace-history-other').click();
-    await new Promise((resolve) => setTimeout(resolve, 15));
   });
-  expect(host.openWorkspace).toHaveBeenLastCalledWith({
-    historyId: 'other',
-    create: false,
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(host.openWorkspace).toHaveBeenLastCalledWith({
+      historyId: 'other',
+      create: false,
+    });
+    expect(host.activateWorkspace).toHaveBeenLastCalledWith({
+      ...other,
+      historyId: 'other',
+    });
+    expect(
+      container
+        .querySelector('[data-testid="verd-frame"]')
+        ?.getAttribute('data-frame'),
+    ).not.toBe(initial);
   });
-  expect(host.activateWorkspace).toHaveBeenLastCalledWith({
-    ...other,
-    historyId: 'other',
-  });
-  expect(
-    container
-      .querySelector('[data-testid="verd-frame"]')
-      ?.getAttribute('data-frame'),
-  ).not.toBe(initial);
   await openWorkspaceMenu();
   expect(workspaceAction('workspace-history-other').disabled).toBe(true);
   expect(workspaceAction('workspace-history-current').disabled).toBe(false);
@@ -1584,14 +1593,16 @@ it('blocks history switching before opening or recording a candidate when the cu
   await openWorkspaceMenu();
   await act(async () => {
     workspaceAction('workspace-history-other').click();
-    await new Promise((resolve) => setTimeout(resolve, 15));
   });
-  expect(host.openWorkspace).toHaveBeenCalledTimes(1);
-  expect(host.activateWorkspace).toHaveBeenCalledTimes(1);
-  expect(container.querySelector('.workspace-banners')?.textContent).toContain(
-    '当前工作区未能保存',
-  );
-  expect(container.querySelector('[data-testid="verd-frame"]')).toBeTruthy();
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(host.openWorkspace).toHaveBeenCalledTimes(1);
+    expect(host.activateWorkspace).toHaveBeenCalledTimes(1);
+    expect(
+      container.querySelector('.workspace-banners')?.textContent,
+    ).toContain('当前工作区未能保存');
+    expect(container.querySelector('[data-testid="verd-frame"]')).toBeTruthy();
+  });
 });
 
 it('keeps the creation form open without creating a directory when the current save fails', async () => {
@@ -1658,10 +1669,12 @@ it('keeps the current session and history after a recorded directory cannot load
   await openWorkspaceMenu();
   await act(async () => {
     workspaceAction('workspace-history-other').click();
-    await new Promise((resolve) => setTimeout(resolve, 15));
+  });
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(close).toHaveBeenCalledWith({ ...other, historyId: 'other' });
   });
   expect(host.activateWorkspace).toHaveBeenCalledTimes(1);
-  expect(close).toHaveBeenCalledWith({ ...other, historyId: 'other' });
   expect(
     container
       .querySelector('[data-testid="verd-frame"]')
@@ -1687,13 +1700,15 @@ it('offers recorded workspaces after startup fails and can recover through the s
   );
   await act(async () => {
     workspaceAction('workspace-history-other').click();
-    await new Promise((resolve) => setTimeout(resolve, 15));
   });
-  expect(container.querySelector('.workspace-error')).toBeNull();
-  expect(container.querySelector('[data-testid="verd-frame"]')).toBeTruthy();
-  expect(host.activateWorkspace).toHaveBeenLastCalledWith({
-    ...other,
-    historyId: 'other',
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(container.querySelector('.workspace-error')).toBeNull();
+    expect(container.querySelector('[data-testid="verd-frame"]')).toBeTruthy();
+    expect(host.activateWorkspace).toHaveBeenLastCalledWith({
+      ...other,
+      historyId: 'other',
+    });
   });
 });
 

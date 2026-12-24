@@ -29,7 +29,7 @@
   ],
   "previous": "9527d254f73afc7243cc6331.json",
   "previousDigest": "671a4a5614acfacf3de63103d5cda8f7cfc6f8929ea0958653df40c951be2af6",
-  "sourceDigest": "bf4e075b805303cc046ff433d1fa4f8856a093a0e6356e3ba2ed80ebf0d9de57",
+  "sourceDigest": "802af27f23a17fd274633126778579a36f94e83741bf3a2730f96a517bab7027",
   "versions": {
     "@w-sue/board-architecture": "0.2.2",
     "@w-sue/board-common": "0.2.1",

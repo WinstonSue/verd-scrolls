@@ -51,7 +51,9 @@ function application(blockClose = false) {
     child.exitCode = 0;
     child.emit('exit');
   });
-  const page = new EventEmitter();
+  const page = Object.assign(new EventEmitter(), {
+    waitForFunction: vi.fn().mockResolvedValue(true),
+  });
   const context = Object.assign(new EventEmitter(), {
     pages: () => [page],
     tracing: {
@@ -64,7 +66,12 @@ function application(blockClose = false) {
     close,
     context,
     page,
-    desktop: { process: () => child, context: () => context, close },
+    desktop: {
+      process: () => child,
+      context: () => context,
+      firstWindow: async () => page,
+      close,
+    },
   };
 }
 
@@ -88,6 +95,7 @@ it('allows an explicit local debugging session', async () => {
   const instance = application();
   launch.mockResolvedValueOnce(instance.desktop);
   await (await electron.launch({ args: ['test.cjs'] })).close();
+  expect(instance.page.waitForFunction).toHaveBeenCalledTimes(1);
   expect(launch).toHaveBeenCalledTimes(1);
 });
 

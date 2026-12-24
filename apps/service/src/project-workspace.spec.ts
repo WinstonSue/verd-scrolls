@@ -182,9 +182,10 @@ describe('Project SDK on an existing Node server', () => {
     expect((await session.apply({ type: 'restore-file', entryId })).ok).toBe(
       true,
     );
-    expect(
-      (await f.host.readFile(f.handle, 'empty/large.bin')).content,
-    ).toEqual(large);
+    const restored = (await f.host.readFile(f.handle, 'empty/large.bin'))
+      .content;
+    expect(restored).toBeInstanceOf(Uint8Array);
+    expect(Buffer.from(restored).equals(large)).toBe(true);
   });
   it('opens the same directory as Desktop, retains every user file and discovers project context without changing instructions', async () => {
     const f = await fixture();

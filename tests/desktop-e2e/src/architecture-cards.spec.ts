@@ -15,6 +15,7 @@ import {
 
 // eslint-disable-next-line no-empty-pattern -- Electron owns its window.
 test('Desktop architecture layers and text cards persist after a real restart', async ({}) => {
+  test.setTimeout(120_000);
   const directory = await mkdtemp(
     path.join(tmpdir(), 'verd-architecture-cards-'),
   );

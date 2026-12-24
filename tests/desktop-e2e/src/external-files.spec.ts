@@ -270,6 +270,7 @@ test('queues startup file requests and routes mixed canvas suffixes to the works
       holdWorkspaceOpen,
     );
     desktop = await electron.launch({
+      observeStartup: true,
       args: [launcher],
       env: { ...process.env, VERDBOARD_WORKSPACE_PATH: workspace },
     });

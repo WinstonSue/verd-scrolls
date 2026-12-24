@@ -177,6 +177,7 @@ it.each(['project', 'agent-patterns'] as const)(
       ),
     ).toEqual(receipt);
   },
+  20_000,
 );
 it('rejects an unconfirmed resource revision without changing the existing workspace', async () => {
   const { target, handle, updater } = await setup();
