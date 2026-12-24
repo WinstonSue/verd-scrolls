@@ -257,6 +257,7 @@ export async function unitInputs(unit, catalog, root = ROOT) {
   );
   if (unit.runtime)
     seeds.push(
+      'scripts/vm-reporter.cjs',
       `tests/${unit.host}-e2e/playwright${unit.runtime === 'production' ? '.prod' : unit.runtime === 'packaged' ? '.packaged' : ''}.config.ts`,
       ...catalog.files.filter((file) =>
         /^scripts\/(?:build-context|prepare-agent-resources)/.test(file),

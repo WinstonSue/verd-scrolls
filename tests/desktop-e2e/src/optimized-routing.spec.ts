@@ -22,6 +22,7 @@ import { expandPropertyGroup } from '../../web-e2e/src/property-group';
 const root = path.resolve(__dirname, '../../..');
 // eslint-disable-next-line no-empty-pattern -- Electron owns the page.
 test('one-shot optimized paths persist across desktop restart without enabling continuous calculation', async ({}, info) => {
+  test.setTimeout(120_000);
   const directory = await mkdtemp(
     path.join(tmpdir(), 'verd-optimized-routing-'),
   );

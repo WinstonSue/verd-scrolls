@@ -351,7 +351,7 @@ async function buildPackage(flags, channel, context, evidence) {
             },
           },
         );
-        if (process.env.REMOTE_TEST_JOB_DIR) {
+        if (process.env.VM_MANAGE_JOB_DIR) {
           evidence.diagnostics = (await gateDiagnostics()).filter(
             (report) => !previousDiagnostics.has(report.index),
           );

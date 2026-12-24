@@ -18,6 +18,8 @@ test('packaging copies the accepted bundle and rejects proof or target mismatch 
   await fs.writeFile(path.join(source, 'runtime'), 'accepted bytes', {
     mode: 0o755,
   });
+  // File creation honors the executor's umask. Pin the input we expect to preserve.
+  await fs.chmod(path.join(source, 'runtime'), 0o755);
   await fs.writeFile(path.join(destination, 'runtime'), 'previous');
   const context = {
     proof: { identity: { platform: 'darwin', arch: 'arm64' } },

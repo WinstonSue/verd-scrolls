@@ -88,7 +88,7 @@ export async function captureProof(root = ROOT) {
   };
 }
 export async function verifyProof(
-  manifestFile = process.env.REMOTE_TEST_MANIFEST,
+  manifestFile = process.env.VM_MANAGE_MANIFEST,
   root = ROOT,
 ) {
   const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'));
@@ -222,9 +222,9 @@ export async function main(args, { execute, root = ROOT } = {}) {
     );
     return 0;
   }
-  if (execute) return execute('remote-test', forwarded, { cwd: root });
+  if (execute) return execute('vm-manage', forwarded, { cwd: root });
   return new Promise((resolve, reject) => {
-    const child = spawn('remote-test', forwarded, {
+    const child = spawn('vm-manage', forwarded, {
       cwd: root,
       stdio: 'inherit',
     });

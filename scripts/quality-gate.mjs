@@ -222,8 +222,8 @@ export async function recordStep(
 }
 
 export async function gateDiagnostics(env = process.env) {
-  if (!env.REMOTE_TEST_JOB_DIR) return [];
-  const directory = path.join(env.REMOTE_TEST_JOB_DIR, 'diagnostics');
+  if (!env.VM_MANAGE_JOB_DIR) return [];
+  const directory = path.join(env.VM_MANAGE_JOB_DIR, 'diagnostics');
   const reports = [];
   for (const name of await fs.readdir(directory).catch(() => [])) {
     const file = path.join(directory, name, 'index.json');
@@ -237,7 +237,7 @@ export async function gateDiagnostics(env = process.env) {
       );
     if (report)
       reports.push({
-        index: path.relative(env.REMOTE_TEST_JOB_DIR, file),
+        index: path.relative(env.VM_MANAGE_JOB_DIR, file),
         complete: report.complete,
         issues: report.issues,
         failedTests: (report.tests ?? [])
@@ -739,7 +739,7 @@ export async function runGate(mode, args = [], { consume } = {}) {
       ['web-dev', 'desktop-dev', 'web-prod', 'desktop-prod'].includes(stage.id),
     ).length;
     const diagnosticsComplete =
-      !process.env.REMOTE_TEST_JOB_DIR ||
+      !process.env.VM_MANAGE_JOB_DIR ||
       (record.diagnostics.length >= expectedReports &&
         record.diagnostics.every((report) => report.complete));
     if (

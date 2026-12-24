@@ -207,7 +207,7 @@ test('repository entry forwards to user-level tool and preserves its exit code',
     },
   });
   assert.equal(code, 9);
-  assert.equal(call[0], 'remote-test');
+  assert.equal(call[0], 'vm-manage');
   assert.deepEqual(call[1], ['doctor']);
 });
 test('project proof binds quality record to source and task', async (t) => {
@@ -275,7 +275,7 @@ test('VM controls keep the original task ID and checkout', async () => {
     const code = await main([action, id], {
       root: '/fixture',
       execute(binary, argv, options) {
-        assert.equal(binary, 'remote-test');
+        assert.equal(binary, 'vm-manage');
         assert.deepEqual(argv, [action, id]);
         assert.equal(options.cwd, '/fixture');
         return 17;

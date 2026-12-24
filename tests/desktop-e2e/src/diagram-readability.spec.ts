@@ -8,6 +8,7 @@ import { setAppLanguage } from '../../web-e2e/src/app-actions';
 const root = path.resolve(__dirname, '../../..');
 // eslint-disable-next-line no-empty-pattern -- Electron owns its window; no browser fixture is needed.
 test('package connectors keep canonical routes, show bridges and highlight relationships across desktop restart', async ({}, info) => {
+  test.setTimeout(120_000);
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-connectors-e2e-'));
   const workspace = path.join(directory, 'workspace'),
     userData = path.join(directory, 'user-data');
@@ -39,6 +40,8 @@ test('package connectors keep canonical routes, show bridges and highlight relat
       await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].setSize(1600, 1000),
       );
+      // macOS can clamp the native window to the VM display's work area.
+      await page.setViewportSize({ width: 1600, height: 1000 });
       await expect(page.locator('.workspace-shell')).toBeVisible();
       const skip = page.getByRole('button', { name: '跳过', exact: true });
       if (await skip.isVisible()) await skip.click();

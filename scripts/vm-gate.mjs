@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = async (file) => JSON.parse(await fs.readFile(file, 'utf8'));
 const cli = (...args) =>
   JSON.parse(
-    execFileSync('remote-test', args, {
+    execFileSync('vm-manage', args, {
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
@@ -20,9 +20,10 @@ git init -q
 git add -- .
 git -c user.name=vm -c user.email=vm@localhost commit -qm snapshot
 export VERD_TEST_EXECUTION=remote REMOTE_TEST_REPORTER="$PWD/scripts/vm-reporter.cjs"
-trap 'for p in .quality "$REMOTE_TEST_JOB_DIR/diagnostics"; do if test -d "$p"; then cp -R "$p" "$REMOTE_TEST_ARTIFACTS/"; fi; done' EXIT
-cache="\${REMOTE_TEST_CACHE:?}/caches"
+trap 'for p in .quality "$VM_MANAGE_JOB_DIR/diagnostics"; do if test -d "$p"; then cp -R "$p" "$VM_MANAGE_ARTIFACTS/"; fi; done' EXIT
+cache="\${VM_MANAGE_CACHE:?}/caches"
 export pnpm_config_cache_dir="$cache/pnpm-metadata" npm_config_cache_dir="$cache/pnpm-metadata" pnpm_config_store_dir="$cache/pnpm" npm_config_store_dir="$cache/pnpm"
+export XDG_CACHE_HOME="$cache"
 export PLAYWRIGHT_BROWSERS_PATH="$cache/playwright" electron_config_cache="$cache/electron"
 pnpm install --store-dir "$cache/pnpm" --frozen-lockfile --prefer-offline
 node scripts/vm-gate.mjs "$@"`;
@@ -66,12 +67,12 @@ export async function runVmGate(task, args) {
   return result;
 }
 async function guest([task, ...args]) {
-  const out = process.env.REMOTE_TEST_ARTIFACTS;
+  const out = process.env.VM_MANAGE_ARTIFACTS;
   if (
     !out ||
-    process.env.REMOTE_TEST_EXECUTION !== 'remote' ||
-    !process.env.REMOTE_TEST_EXECUTION_TARGET ||
-    (task !== 'scripts' && process.env.REMOTE_TEST_DESKTOP !== 'isolated')
+    process.env.VM_MANAGE_EXECUTION !== 'remote' ||
+    !process.env.VM_MANAGE_EXECUTION_TARGET ||
+    (task !== 'scripts' && process.env.VM_MANAGE_DESKTOP !== 'isolated')
   )
     throw Error('Expected an isolated remote-test job');
   const run = (cmd, ...argv) => execFileSync(cmd, argv, { stdio: 'inherit' });

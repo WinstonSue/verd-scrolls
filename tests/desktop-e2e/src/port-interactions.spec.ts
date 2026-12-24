@@ -282,6 +282,9 @@ async function runDesktopPorts(
   }
 }
 
+// Each scenario launches Electron twice and verifies persisted bindings.
+test.describe.configure({ timeout: 120_000 });
+
 // eslint-disable-next-line no-empty-pattern -- Electron owns its window.
 test('Desktop ports honor selection and save only the chosen shared connection across restart', async ({}) => {
   await runDesktopPorts(

@@ -51,6 +51,7 @@ test('Desktop inserts inline references and opens insertion from the document me
 });
 
 test('Desktop reads local PDF with packaged worker and preserves attachment references', async () => {
+  test.setTimeout(120_000);
   const directory = await mkdtemp(path.join(tmpdir(), 'verd-rich-e2e-'));
   const userData = path.join(directory, 'user-data');
   await mkdir(userData);
@@ -112,6 +113,22 @@ test('Desktop reads local PDF with packaged worker and preserves attachment refe
     const node = page.locator(
       '.workspace-pane.is-active [data-cell-id="shape-request"]',
     );
+    await expect(node).toBeVisible();
+    const bounds = (await node.boundingBox())!;
+    // Zoom around the node so its link is not covered by fixed-size port handles.
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.keyboard.down('Control');
+    try {
+      await page.mouse.wheel(0, -150);
+    } finally {
+      await page.keyboard.up('Control');
+    }
+    await expect
+      .poll(async () => (await node.boundingBox())?.height)
+      .toBeGreaterThan(24);
     await node.dblclick();
     const nodeEditor = node.locator('.ProseMirror');
     await nodeEditor.press('ControlOrMeta+a');

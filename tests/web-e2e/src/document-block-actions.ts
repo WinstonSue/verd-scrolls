@@ -62,7 +62,21 @@ export async function exerciseDocumentBlockActions(page: Page) {
   const menu = pane.getByRole('dialog', { name: '段落操作' });
   const handle = pane.getByRole('button', { name: '段落操作', exact: true });
   const expectGripAtFirstLine = async (block: Locator) => {
-    await block.hover();
+    // Preserve the selection while hovering a part of the line outside its floating toolbar.
+    await block.scrollIntoViewIfNeeded();
+    const position = await block.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      for (let y = 4; y < box.height; y += 6) {
+        for (let x = 4; x < box.width; x += 12) {
+          if (
+            node.contains(document.elementFromPoint(box.left + x, box.top + y))
+          )
+            return { x, y };
+        }
+      }
+      return undefined;
+    });
+    await block.hover({ position });
     await expect
       .poll(async () => {
         const grip = await handle.boundingBox();

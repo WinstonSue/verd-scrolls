@@ -73,7 +73,7 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
-  if (!process.env.REMOTE_TEST_JOB_DIR)
+  if (!process.env.VM_MANAGE_JOB_DIR)
     throw new Error('GUI session commands require the remote-test worker');
   const record = {
     checkedAt: new Date().toISOString(),

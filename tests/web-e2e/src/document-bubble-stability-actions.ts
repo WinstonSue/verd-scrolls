@@ -51,12 +51,18 @@ export async function exerciseDocumentBubbleStability(page: Page) {
         .poll(() => content.evaluate((node) => node.scrollTop))
         .toBeGreaterThan(300);
     }
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect
+      .poll(() =>
+        content.evaluate(async (region) => {
+          const top = region.scrollTop;
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          return region.scrollTop === top;
+        }),
+      )
+      .toBe(true);
     const ids = await content.evaluate((region) => {
       const bounds = region.getBoundingClientRect();
       return [...region.querySelectorAll<HTMLElement>('.tiptap p')]
@@ -103,7 +109,16 @@ export async function exerciseDocumentBubbleStability(page: Page) {
           ) &&
           failures.length < 10
         )
-          failures.push('Document geometry changed when opening a bubble');
+          failures.push(
+            'Document geometry changed when opening a bubble: ' +
+              JSON.stringify({
+                baseline,
+                current: geometry(),
+                active: document.activeElement?.className,
+                selection:
+                  getSelection()?.anchorNode?.parentElement?.dataset['blockId'],
+              }),
+          );
         for (const host of element.querySelectorAll<HTMLElement>(
           '.document-block-popover-host',
         )) {
@@ -155,7 +170,17 @@ export async function exerciseDocumentBubbleStability(page: Page) {
     try {
       for (const blockId of [...ids, ...ids.slice().reverse()]) {
         const paragraph = pane.locator(`.tiptap [data-block-id="${blockId}"]`);
-        await paragraph.click();
+        // A previous selection toolbar can cover the next paragraph's center.
+        // Click visible text without triggering Playwright's scroll retries.
+        const point = await paragraph.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          for (let x = 30; x < box.width; x += 12) {
+            const hit = document.elementFromPoint(box.left + x, box.top + 12);
+            if (node.contains(hit)) return { x: box.left + x, y: box.top + 12 };
+          }
+          throw new Error('Paragraph first line is covered');
+        });
+        await page.mouse.click(point.x, point.y);
         await expect(toolbar).toBeHidden();
         await page.keyboard.press('ArrowLeft');
         await expect(toolbar).toBeHidden();

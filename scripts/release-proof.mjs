@@ -108,8 +108,8 @@ export async function releaseIdentity(root = ROOT, env = process.env) {
   const desktop = JSON.parse(
     await fs.readFile(path.join(root, 'apps/desktop/package.json'), 'utf8'),
   );
-  const remote = env.REMOTE_TEST_MANIFEST
-    ? JSON.parse(await fs.readFile(env.REMOTE_TEST_MANIFEST, 'utf8'))
+  const remote = env.VM_MANAGE_MANIFEST
+    ? JSON.parse(await fs.readFile(env.VM_MANAGE_MANIFEST, 'utf8'))
     : null;
   const pnpm = execFileSync('pnpm', ['--version'], {
     cwd: root,
@@ -318,7 +318,7 @@ export async function assertReleaseContext(
     /^vm-[a-f0-9-]{36}$/.test(remote?.id ?? '')
   ) {
     const receipt = JSON.parse(
-      execFileSync('remote-test', ['status', remote.id], {
+      execFileSync('vm-manage', ['status', remote.id], {
         cwd: root,
         encoding: 'utf8',
       }),

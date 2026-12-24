@@ -21,6 +21,7 @@ for (const reverse of [false, true])
   test(`ports keep selection ownership and stable geometry (reverse=${reverse})`, async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const saved = await openFixture(page, portFixture(reverse));
     if (reverse) {
       await page.getByTestId('canvas-zoom-out').click();

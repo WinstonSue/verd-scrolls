@@ -4,8 +4,8 @@ const nodeCrypto = require('node:crypto');
 
 module.exports = class RemoteReporter {
   constructor() {
-    this.job = process.env.REMOTE_TEST_JOB_DIR;
-    if (!this.job) throw new Error('REMOTE_TEST_JOB_DIR is required');
+    this.job = process.env.VM_MANAGE_JOB_DIR;
+    if (!this.job) throw new Error('VM_MANAGE_JOB_DIR is required');
     this.id = nodeCrypto.randomUUID();
     this.root = path.join(this.job, 'diagnostics', this.id);
     this.index = {

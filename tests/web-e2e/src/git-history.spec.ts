@@ -4,11 +4,14 @@ import {
   closeVersionSettings,
   openScopedVersions,
 } from './version-actions';
-import { expect, test, type Page } from './service-fixture';
+import { expect as baseExpect, test, type Page } from './service-fixture';
 import path from 'node:path';
 import { writeFile, readFile, stat } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+
+// Real Git operations in the isolated filesystem can span several seconds.
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const modulePath = () =>
   test.info().project.metadata['runtime'] === 'production'

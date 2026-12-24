@@ -352,7 +352,7 @@ test('invalid graph is rejected before any command and corrupt diagnostics canno
     path.join(root, 'diagnostics/report/index.json'),
     '{broken',
   );
-  const reports = await gateDiagnostics({ REMOTE_TEST_JOB_DIR: root });
+  const reports = await gateDiagnostics({ VM_MANAGE_JOB_DIR: root });
   assert.equal(reports.length, 1);
   assert.equal(reports[0].complete, false);
 });

@@ -44,7 +44,7 @@ async function download(url) {
       '--connect-timeout',
       '20',
       '--max-time',
-      '120',
+      url.endsWith('SHASUMS256.txt') ? '120' : '600',
       url,
     ],
     { maxBuffer: 256 * 1024 * 1024 },

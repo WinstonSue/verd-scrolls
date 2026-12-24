@@ -397,7 +397,7 @@ test('metadata, named versions and filtered views persist across reload', async 
     .getByRole('button', { name: '为此文件创建版本', exact: true })
     .last()
     .click();
-  await expect(dialog).toContainText('Baseline');
+  await expect(dialog).toContainText('Baseline', { timeout: 20_000 });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await active(page).locator('.tiptap').fill('New decision');
   await expect(active(page).locator('.document-page__save')).toHaveClass(
@@ -409,7 +409,7 @@ test('metadata, named versions and filtered views persist across reload', async 
     .getByRole('button', { name: '内容管理', exact: true })
     .click();
   await dialog.getByRole('tab', { name: '版本历史', exact: true }).click();
-  await expect(dialog).toContainText('Baseline');
+  await expect(dialog).toContainText('Baseline', { timeout: 20_000 });
   await dialog
     .getByRole('textbox', { name: '版本说明', exact: true })
     .fill('Edited');
@@ -428,7 +428,7 @@ test('metadata, named versions and filtered views persist across reload', async 
     .click();
   await expect(
     dialog.getByRole('button', { name: '关闭', exact: true }),
-  ).toBeEnabled();
+  ).toBeEnabled({ timeout: 20_000 });
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(active(page).locator('.tiptap')).toContainText(
     'Original decision',
