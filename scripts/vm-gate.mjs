@@ -21,7 +21,7 @@ git add -- .
 git -c user.name=vm -c user.email=vm@localhost commit -qm snapshot
 export VERD_TEST_EXECUTION=remote REMOTE_TEST_REPORTER="$PWD/scripts/vm-reporter.cjs"
 trap 'for p in .quality "$REMOTE_TEST_JOB_DIR/diagnostics"; do if test -d "$p"; then cp -R "$p" "$REMOTE_TEST_ARTIFACTS/"; fi; done' EXIT
-cache="$HOME/Library/Caches/remote-test/caches"
+cache="\${REMOTE_TEST_CACHE:?}/caches"
 export pnpm_config_cache_dir="$cache/pnpm-metadata" npm_config_cache_dir="$cache/pnpm-metadata" pnpm_config_store_dir="$cache/pnpm" npm_config_store_dir="$cache/pnpm"
 export PLAYWRIGHT_BROWSERS_PATH="$cache/playwright" electron_config_cache="$cache/electron"
 pnpm install --store-dir "$cache/pnpm" --frozen-lockfile --prefer-offline
@@ -43,7 +43,7 @@ export function submitGate(task, args, extra = []) {
     task,
     ...args,
   );
-  console.log('VM task ' + job.id);
+  console.log('Remote task ' + job.id);
   return job;
 }
 export function checkedResults(job) {
@@ -52,7 +52,7 @@ export function checkedResults(job) {
     status.state !== 'passed' ||
     status.transportDigest !== job.transportDigest
   )
-    throw Error('VM did not validate this snapshot');
+    throw Error('Executor did not validate this snapshot');
   return cli('fetch', job.id).dest;
 }
 export async function runVmGate(task, args) {
@@ -69,9 +69,11 @@ async function guest([task, ...args]) {
   const out = process.env.REMOTE_TEST_ARTIFACTS;
   if (
     !out ||
-    !/^vm-test(-2)?$/.test(process.env.REMOTE_TEST_EXECUTION_TARGET ?? '')
+    process.env.REMOTE_TEST_EXECUTION !== 'remote' ||
+    !process.env.REMOTE_TEST_EXECUTION_TARGET ||
+    (task !== 'scripts' && process.env.REMOTE_TEST_DESKTOP !== 'isolated')
   )
-    throw Error('VM required');
+    throw Error('Expected an isolated remote-test job');
   const run = (cmd, ...argv) => execFileSync(cmd, argv, { stdio: 'inherit' });
   const { runGate, gateDiagnostics } = await import('./quality-gate.mjs');
   if (task === 'scripts')
@@ -149,7 +151,7 @@ export async function packageGate(mode, args, { consume }) {
     context.digest !==
     hash({ proof: context.proof, artifacts: context.artifacts })
   )
-    throw Error('Damaged VM context');
+    throw Error('Damaged task context');
   let i = 0;
   for (const entry of Object.values(context.artifacts))
     entry.path = path.join(out, 'build', String(i++));

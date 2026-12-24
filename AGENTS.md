@@ -43,7 +43,7 @@
 
 ### 执行位置、并发与隔离
 
-- 使用 `pnpm test:remote` 运行日常验证、CI 和发布检查。全量测试在 vm-test 池执行。业务项目在宿主机打包、签名和发布，安装包 E2E 使用同一 DMG 在虚拟机验收。虚拟机不可用时停止，禁止回退到宿主桌面。
+- 使用 `pnpm test:remote` 运行日常验证、CI 和发布检查。全量测试交给 remote-test，由当前机器的配置选择执行环境。业务项目在宿主机打包、签名和发布，安装包 E2E 使用同一 DMG 在隔离桌面验收。执行器不可用时停止，禁止回退到宿主桌面。
 - 临时验证可用 `remote-test run --mode=start -- <命令>`，需要焦点时加 `--desktop`，回归用 snapshot，持续调试用 live。按任务 ID 查询和取回产物。
 - 普通会话的 check:dev/check:ci/check:release/package 委托项目适配器。remote-test worker 根据执行端设置 VERD_TEST_EXECUTION，GitHub Actions 直接执行。禁止自行设置执行变量、CI=1 或改用手写 Electron 绕过本机保护。
 - 保持现有包级/包内单测并发与脚本文件并发预算。Web 使用隔离端口和数据；同一 GUI 的 Desktop 保持单 worker，宿主/运行态 E2E 阶段依次执行。并发写入记录；提高默认并发需同快照、工具链和集合的单次比较，全部通过、无资源恶化且提速至少 10%。
