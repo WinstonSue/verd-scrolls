@@ -208,6 +208,13 @@ test('optimizes a selection in a standalone Markdown window', async () => {
     await expect(editor).toHaveText('Target words stay');
     await editor.click();
     await expect(editor).toBeFocused();
+    // Let ProseMirror finish restoring the focus selection before extending it.
+    await editor.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
     await standalone.keyboard.press('Home');
     const selection = () =>
       standalone.evaluate(() => getSelection()?.toString());

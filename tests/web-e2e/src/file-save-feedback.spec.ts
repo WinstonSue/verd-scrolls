@@ -252,12 +252,23 @@ test('navigation-only failure stays at workspace level and can be retried withou
   await expect(page.getByTestId('workspace-save-error')).toBeVisible();
   await expect(status(page)).toHaveAttribute('data-save-state', 'saved');
   await expect(status(page)).toHaveText('已保存');
+  const retry = page.getByTestId('workspace-save-error').getByRole('button');
+  // Keep rejecting background writes until the actual retry gesture.
   await page.evaluate(() => {
-    (
-      window as unknown as { __saveProbe: { rejectNavigation: boolean } }
-    ).__saveProbe.rejectNavigation = false;
+    const release = (event: MouseEvent) => {
+      if (!(
+        event.target instanceof Element &&
+        event.target.closest('[data-action-id="workspace.save-retry"]')
+      ))
+        return;
+      (
+        window as unknown as { __saveProbe: { rejectNavigation: boolean } }
+      ).__saveProbe.rejectNavigation = false;
+      document.removeEventListener('click', release, true);
+    };
+    document.addEventListener('click', release, true);
   });
-  await page.getByTestId('workspace-save-error').getByRole('button').click();
+  await retry.click();
   await expect(page.getByTestId('workspace-save-error')).toHaveCount(0);
   expect(
     await page.evaluate(() =>

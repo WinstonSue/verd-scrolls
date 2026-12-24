@@ -256,11 +256,23 @@ test('slow flushes show a thin strip and only the latest requested target activa
   expect(
     await strip(page).evaluate((node) => node.getBoundingClientRect().height),
   ).toBe(2);
+  // Capture the reset before the next loading delay can elapse during a driver round trip.
+  await strip(page).evaluate((node) => {
+    const observer = new MutationObserver(() => {
+      if (node.getAttribute('data-loading') !== 'false') return;
+      node.setAttribute(
+        'data-observed-reset-opacity',
+        getComputedStyle(node).opacity,
+      );
+      observer.disconnect();
+    });
+    observer.observe(node, {
+      attributes: true,
+      attributeFilter: ['data-loading'],
+    });
+  });
   await tab(page, 'feedback-c').click();
-  await expect(strip(page)).toHaveAttribute('data-loading', 'false');
-  expect(
-    await strip(page).evaluate((node) => getComputedStyle(node).opacity),
-  ).toBe('0');
+  await expect(strip(page)).toHaveAttribute('data-observed-reset-opacity', '0');
   await releaseFlush(page);
   await expect(activeTabTitle(page)).toHaveText('Feedback C');
   await expect(busy(page)).toHaveAttribute('aria-busy', 'false');

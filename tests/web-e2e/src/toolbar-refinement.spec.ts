@@ -213,7 +213,10 @@ for (const width of [800, 1440]) {
         0,
       );
     }
-    await input.press('Escape');
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(find).toHaveCount(0);
     await field.evaluate((node) =>
       node.setAttribute('data-retained-inspector-field', 'yes'),

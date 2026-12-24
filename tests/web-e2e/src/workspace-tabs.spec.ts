@@ -217,6 +217,10 @@ test('real tab menus close left, right and others after dragging, preserving the
     .locator('.file-tree-name')
     .getByText('Tab A', { exact: true })
     .click();
+  await expect(tab(page, 'a')).toHaveAttribute('aria-selected', 'true');
+  await expect
+    .poll(async () => (await persistedWorkspace(page))?.tabs)
+    .toEqual(['b', 'a']);
   await close(page, 'b', '关闭其他所有');
   await expect.poll(() => ids(page)).toEqual(['b']);
   await expect(tab(page, 'b')).toHaveAttribute('aria-selected', 'true');
