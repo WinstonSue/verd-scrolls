@@ -271,14 +271,6 @@ async function buildPackage(flags, channel, context, evidence) {
   const output = path.join(root, installerDirectory(channel));
   const staging = await mkdtemp(path.join(tmpdir(), 'verd-desktop-package-'));
   try {
-    const require = createRequire(import.meta.url);
-    const { build, Platform } = require('electron-builder');
-    const platform =
-      process.platform === 'darwin'
-        ? Platform.MAC
-        : process.platform === 'win32'
-          ? Platform.WINDOWS
-          : Platform.LINUX;
     const targets =
       process.platform === 'darwin'
         ? ['dmg', ...(flags.includes('--with-zip') ? ['zip'] : [])]
@@ -297,12 +289,15 @@ async function buildPackage(flags, channel, context, evidence) {
         JSON.stringify({ ...config.build, ...stagingConfig }),
       );
     }
-    const artifacts = await build({
-      projectDir: desktop,
-      targets: platform.createTarget(targets),
-      publish: 'never',
-      config: builderConfig,
-    });
+    // Keep electron-builder's process-wide environment and exit hooks out of
+    // the gate process that must revalidate the snapshot and report failures.
+    const receipt = path.join(staging, 'builder-artifacts.json');
+    run(process.execPath, [
+      fileURLToPath(import.meta.url),
+      '--builder-worker',
+      JSON.stringify({ targets, builderConfig, receipt }),
+    ]);
+    const artifacts = JSON.parse(await readFile(receipt, 'utf8'));
     if (process.platform === 'darwin') {
       const app = path.join(
         staging,
@@ -419,7 +414,31 @@ if (
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
   try {
-    process.exitCode = await packageDesktop(process.argv.slice(2));
+    if (process.argv[2] === '--builder-worker') {
+      const context = JSON.parse(
+        await readFile(process.env.VERD_RELEASE_CONTEXT, 'utf8'),
+      );
+      await assertReleaseContext(context);
+      const { targets, builderConfig, receipt } = JSON.parse(process.argv[3]);
+      const { build, Platform } = createRequire(import.meta.url)(
+        'electron-builder',
+      );
+      const platform =
+        process.platform === 'darwin'
+          ? Platform.MAC
+          : process.platform === 'win32'
+            ? Platform.WINDOWS
+            : Platform.LINUX;
+      const artifacts = await build({
+        projectDir: desktop,
+        targets: platform.createTarget(targets),
+        publish: 'never',
+        config: builderConfig,
+      });
+      await writeFile(receipt, JSON.stringify(artifacts), { flag: 'wx' });
+    } else {
+      process.exitCode = await packageDesktop(process.argv.slice(2));
+    }
   } catch (error) {
     console.error(error.stack);
     process.exitCode = error.exitCode ?? 1;

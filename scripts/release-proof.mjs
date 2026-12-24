@@ -336,10 +336,18 @@ export async function assertReleaseContext(
     actual.environmentDigest = expected.environmentDigest;
     actual.remote = remote;
   }
-  if (hash(actual) !== hash(context.proof.identity))
-    throw new Error(
-      'Release inputs, review, runtime or concurrency changed after validation',
+  if (hash(actual) !== hash(context.proof.identity)) {
+    const expected = context.proof.identity;
+    const changed = [
+      ...new Set([...Object.keys(actual), ...Object.keys(expected)]),
+    ].filter(
+      (key) => JSON.stringify(actual[key]) !== JSON.stringify(expected[key]),
     );
+    throw new Error(
+      'Release identity changed after validation: ' +
+        (changed.join(', ') || 'field order'),
+    );
+  }
   await verifyUnits(context.proof, root);
   for (const name of ['agent', 'builtin', 'desktop', 'electron'])
     if (!context.artifacts?.[name])

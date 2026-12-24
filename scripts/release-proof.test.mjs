@@ -97,7 +97,7 @@ test('only one complete release proof can authorize unchanged artifacts in the s
       ...options,
       identity: async () => ({ ...identity, versions: { fixture: '1.0.1' } }),
     }),
-    /changed/,
+    /changed after validation: versions/,
   );
   await fs.writeFile(path.join(directories.agent, 'extra'), 'unexpected');
   await assert.rejects(
