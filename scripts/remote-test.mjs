@@ -449,6 +449,32 @@ export async function main(args, { execute, root = ROOT, configuration } = {}) {
       if (!(await fs.stat(path.join(root, file)).catch(() => null))?.isFile())
         throw new Error('Missing script test: ' + file);
     }
+  if (!execute && !configuration) {
+    const action = args[0] ?? 'ci';
+    if (action === 'package') {
+      const { packageDesktop } = await import('./package-desktop.mjs');
+      return packageDesktop(args.slice(1));
+    }
+    if (forwarded[0] === 'submit') {
+      const { runVmGate } = await import('./vm-gate.mjs');
+      console.log(
+        'Results: ' +
+          (await runVmGate(
+            action,
+            forwarded.slice(forwarded.indexOf('--') + 1),
+          )),
+      );
+      return 0;
+    }
+    return new Promise((resolve, reject) => {
+      const child = spawn('remote-test', forwarded, {
+        cwd: root,
+        stdio: 'inherit',
+      });
+      child.on('error', reject);
+      child.on('exit', (code) => resolve(code ?? 1));
+    });
+  }
   const binary = path.join(os.homedir(), '.local', 'bin', 'remote-test');
   const original =
     configuration ??

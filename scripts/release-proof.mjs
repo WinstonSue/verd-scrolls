@@ -310,7 +310,33 @@ export async function assertReleaseContext(
       hash({ proof: context.proof, artifacts: context.artifacts })
   )
     throw new Error('Release context is incomplete or belongs to another run');
-  if (hash(await identity(root)) !== hash(context.proof.identity))
+  const actual = await identity(root);
+  const remote = context.proof.identity.remote;
+  if (
+    identity === releaseIdentity &&
+    !actual.remote &&
+    /^vm-[a-f0-9-]{36}$/.test(remote?.id ?? '')
+  ) {
+    const receipt = JSON.parse(
+      execFileSync('remote-test', ['status', remote.id], {
+        cwd: root,
+        encoding: 'utf8',
+      }),
+    );
+    if (
+      receipt.state !== 'passed' ||
+      receipt.transportDigest !== remote.transportDigest ||
+      path.resolve(receipt.root) !== path.resolve(root)
+    )
+      throw Error('Missing successful VM gate receipt');
+    const expected = await identity(root, {
+      ...process.env,
+      VERD_TEST_EXECUTION: 'remote',
+    });
+    actual.environmentDigest = expected.environmentDigest;
+    actual.remote = remote;
+  }
+  if (hash(actual) !== hash(context.proof.identity))
     throw new Error(
       'Release inputs, review, runtime or concurrency changed after validation',
     );
