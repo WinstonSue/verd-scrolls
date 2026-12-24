@@ -43,8 +43,8 @@
 
 ### 执行位置、并发与隔离
 
-- 保留 `pnpm test:remote` 命令兼容现有脚本。dev、scripts、CI、release、package 和 benchmark 统一交给本机隔离执行器 `local-mac`，禁止向部署服务器派单或回退到其他执行器。连接异常时使用原任务 ID 恢复。
-- 独立用户级 remote-test 的连接配置位于 `~/.config/remote-test/config.json`，仓库仅临时派生任务配置，不改写用户连接和凭据。主机 cacheDir 管理任务、运行时、下载和项目验证缓存。
+- 使用 `pnpm test:remote` 运行日常验证、CI 和发布检查。全量测试在 vm-test 池执行。业务项目在宿主机打包、签名和发布，安装包 E2E 使用同一 DMG 在虚拟机验收。虚拟机不可用时停止，禁止回退到宿主桌面。
+- 临时验证可用 `remote-test run --mode=start -- <命令>`，需要焦点时加 `--desktop`，回归用 snapshot，持续调试用 live。按任务 ID 查询和取回产物。
 - 普通会话的 check:dev/check:ci/check:release/package 委托项目适配器。remote-test worker 根据执行端设置 VERD_TEST_EXECUTION，GitHub Actions 直接执行。禁止自行设置执行变量、CI=1 或改用手写 Electron 绕过本机保护。
 - 保持现有包级/包内单测并发与脚本文件并发预算。Web 使用隔离端口和数据；同一 GUI 的 Desktop 保持单 worker，宿主/运行态 E2E 阶段依次执行。并发写入记录；提高默认并发需同快照、工具链和集合的单次比较，全部通过、无资源恶化且提速至少 10%。
 - 日常开发不打包、安装、替换、注册或关闭正式应用。自动 E2E 使用测试机隔离服务、临时数据和工作区，不复用手动 Dev。Desktop Agent 专项使用本轮生成并验收的资源，设置 VERD_AGENT_RESOURCES 与 VERD_AGENT_RESOURCE_TEST_PATH。

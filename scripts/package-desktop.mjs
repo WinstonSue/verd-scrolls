@@ -14,11 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import {
-  runGate,
-  localTestExecutionAllowed,
-  gateDiagnostics,
-} from './quality-gate.mjs';
+import { runGate, gateDiagnostics } from './quality-gate.mjs';
 import { assertReleaseContext, artifactFiles } from './release-proof.mjs';
 import { writeRecord } from './gate-runner.mjs';
 import { replaceReleaseDirectory } from './package-output.mjs';
@@ -228,13 +224,13 @@ async function validateMacDmg(file, config, staging, e2eApplication) {
 export async function packageDesktop(input = []) {
   const flags = parsePackageFlags(input);
   const channel = packageChannel(flags);
-  if (!localTestExecutionAllowed()) {
-    const { main } = await import('./remote-test.mjs');
-    return main(['package', ...flags]);
-  }
+  const gate =
+    process.env.GITHUB_ACTIONS === 'true'
+      ? runGate
+      : (await import('./vm-gate.mjs')).packageGate;
   if (channel === 'test' && process.platform !== 'darwin')
     throw new Error('The Test package requires a macOS runner');
-  return runGate('release', flags.includes('--full') ? ['--full'] : [], {
+  return gate('release', flags.includes('--full') ? ['--full'] : [], {
     consume: async ({ context, contextFile }) => {
       const previousContext = process.env.VERD_RELEASE_CONTEXT;
       const previousRun = process.env.VERD_RELEASE_RUN_ID;
@@ -323,38 +319,50 @@ async function buildPackage(flags, channel, context, evidence) {
           : null;
       for (const file of dmgs)
         await validateMacDmg(file, config, staging, e2eApplication);
-      const previousDiagnostics = new Set(
-        (await gateDiagnostics()).map((report) => report.index),
-      );
-      run(
-        'pnpm',
-        [
-          'exec',
-          'playwright',
-          'test',
-          '--config',
-          'tests/desktop-e2e/playwright.packaged.config.ts',
-          '--output',
-          'test-results/desktop-packaged',
-          'packaged.spec.ts',
-        ],
-        {
-          env: {
-            ...process.env,
-            VERDBOARD_PACKAGED_APP: e2eApplication ?? app,
-            VERDBOARD_PACKAGED_CHANNEL: channel,
-          },
-        },
-      );
-      if (process.env.REMOTE_TEST_JOB_DIR) {
-        evidence.diagnostics = (await gateDiagnostics()).filter(
-          (report) => !previousDiagnostics.has(report.index),
+      if (process.env.GITHUB_ACTIONS !== 'true') {
+        if (dmgs.length !== 1) throw Error('Expected one DMG for isolated E2E');
+        const { checkInstaller } = await import('./vm-gate.mjs');
+        evidence.diagnostics = await checkInstaller(
+          dmgs[0],
+          config.productName + '.app',
+          channel,
         );
-        if (
-          evidence.diagnostics.length !== 1 ||
-          evidence.diagnostics.some((report) => !report.complete)
-        )
-          throw new Error('Packaged E2E diagnostics are missing or incomplete');
+      } else {
+        const previousDiagnostics = new Set(
+          (await gateDiagnostics()).map((report) => report.index),
+        );
+        run(
+          'pnpm',
+          [
+            'exec',
+            'playwright',
+            'test',
+            '--config',
+            'tests/desktop-e2e/playwright.packaged.config.ts',
+            '--output',
+            'test-results/desktop-packaged',
+            'packaged.spec.ts',
+          ],
+          {
+            env: {
+              ...process.env,
+              VERDBOARD_PACKAGED_APP: e2eApplication ?? app,
+              VERDBOARD_PACKAGED_CHANNEL: channel,
+            },
+          },
+        );
+        if (process.env.REMOTE_TEST_JOB_DIR) {
+          evidence.diagnostics = (await gateDiagnostics()).filter(
+            (report) => !previousDiagnostics.has(report.index),
+          );
+          if (
+            evidence.diagnostics.length !== 1 ||
+            evidence.diagnostics.some((report) => !report.complete)
+          )
+            throw new Error(
+              'Packaged E2E diagnostics are missing or incomplete',
+            );
+        }
       }
     }
     evidence.validations = {
